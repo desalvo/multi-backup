@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - name: Build exact-source Debian 12-compatible Rust binaries once
@@ -27,6 +27,24 @@ jobs:
             docker cp "$ct:/build/rust-server/target/release/$name" "$RUNNER_TEMP/mb-lxc-bins/$name"
           done
           docker cp "$ct:/usr/share/keyrings/debian-archive-keyring.gpg" "$RUNNER_TEMP/mb-lxc-bins/debian-archive-keyring.gpg"
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Verify the private age package before image construction
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/lxc-age"
+          mkdir -m700 "$work" "$work/gobin"
+          GOBIN="$work/gobin" GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org GOTOOLCHAIN=local \
+            go install sigsum.org/sigsum-go/cmd/sigsum-verify@v0.13.1
+          base=https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
+          args=(--fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 120 --retry 3)
+          curl "${args[@]}" --max-filesize 19429511 "$base" -o "$work/age.tar.gz"
+          curl "${args[@]}" --max-filesize 1996 "$base.proof" -o "$work/age.tar.gz.proof"
+          python3 scripts/ci/build-age-helper-deb-candidate.py --arch amd64 --archive "$work/age.tar.gz" \
+            --proof "$work/age.tar.gz.proof" --verifier "$work/gobin/sigsum-verify" --output-directory "$work/candidate"
+          install -m0644 "$work/candidate/multi-backup-age-helper_1.4.0~candidate2_amd64.deb" "$RUNNER_TEMP/mb-lxc-bins/private-age.deb"
       - name: Build both complete system-container archives
         run: |
           set -euo pipefail
@@ -45,7 +63,7 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > lxc-assets/SOURCE_SHA
           (cd lxc-assets && sha256sum *.tar.zst SOURCE_SHA > SHA256SUMS && sha256sum -c SHA256SUMS)
           echo "Two Debian amd64 system-container archives built and chroot-tested; actual PVE boot remains pending." >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: try-${{ github.run_attempt }}-multi-backup-lxc-templates-r224
           path: lxc-assets/

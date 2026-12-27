@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "129c9d2bcf037f2748291e5c2a51611e3b02957eb7d682cc59cd6433c7e48c72",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione software dei pod e replica sincrona PostgreSQL 16 nel laboratorio isolato.",
+      "rationale": "Il server opera senza privilegi di root. Helm disattiva il token automatico e applica seccomp. Il job 160906502339 su r624 ha rifiutato il quorum ridotto e la perdita di una replica, trattenendo la conferma fino alla ripresa del replay. Ho confermato i cinque esiti positivi del run 52041287051 su r626, incluso il ripristino da un nuovo pod. La logica Rust e i manifesti del laboratorio sono invariati nella r628.",
+      "required": "Validare identità, permessi, collocazione delle repliche e isolamento nei siti destinatari. La prova su un solo host non dimostra indipendenza fisica.",
+      "evidence": [
+        "Dockerfile",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "tests/kubernetes/ci-cluster.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "scripts/ci/check-private-db-exposure.py",
+        "docs/CLUSTER_ACCEPTANCE_R599.md",
+        "docs/SECURITY_DECISIONS.md",
+        "deploy/replica-network.yaml",
+        "tests/kubernetes/test-kind-cluster.sh"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Accesso al Service autorizzato nel profilo Helm isolatedReader e, separatamente, segmentazione dei pod del laboratorio Kubernetes con due repliche API e un catalogo.",
+      "rationale": "Il profilo di rilettura limita il Service e le credenziali del gateway sono distinte. Nel job 160910375057 su r626, cinque dei dodici percorsi inizialmente funzionanti restano attivi e sette vanno in timeout dopo le regole, inclusi i collegamenti diretti fra le repliche. Il job 160910375382 applica entrambe le policy, registra due server Rust su nodi distinti con PostgreSQL TLS e verifica la sostituzione del pod. I file esaminati sono invariati.",
+      "required": "I rifiuti TCP sono osservati su pod sintetici. Il laboratorio applicativo usa anche il port forwarding. Verificare nel sito il controllo sulle etichette e sui namespace, il supporto di rete, le altre regole, il DNS, gli accessi dai nodi e gli inoltri di porta. Ripetere i test sulla topologia effettiva. Il profilo Helm di rilettura resta separato.",
+      "evidence": [
+        "rust-server/src/security.rs",
+        "scripts/ci/cluster-service-live-r251.sh",
+        "scripts/ci/check-private-db-exposure.py",
+        "deploy/helm/multi-backup/values.yaml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "scripts/ci/test-isolated-reader.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "deploy/replica-network.yaml",
+        "scripts/ci/replica-network.sh",
+        ".github/workflows/replica-network.yml",
+        "tests/kubernetes/test-kind-cluster.sh",
+        "tests/test_replica_network.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Moduli Linux con firme di prova e provenienza dei due eseguibili age 1.4.0 destinati alle nuove immagini LXC amd64.",
+      "rationale": "Restano valide le 180 righe della matrice r623 per sostituzione, ritorno ai byte autorizzati e assenza di avvii dopo revoca. La logica dei moduli è invariata. Ho verificato la prova Sigsum e la corrispondenza dei due eseguibili nel pacchetto con archivio e ricevuta. I tre test locali LXC confermano la selezione del lettore privato e la presenza del controllo di rifiuto senza ricevuta. Sigsum copre l’archivio originale. Il pacchetto Debian di prova non ha una firma di distribuzione.",
+      "required": "Eseguire su entrambe le immagini r628 i test di estrazione, avvio in chroot, rifiuto senza ricevuta e recupero classico e ibrido. I test nativi locali non dimostrano l’integrazione nelle immagini. Prima della distribuzione verificare il firmatario dei pacchetti finali, la revoca e il ripristino di versioni autorizzate compatibili. Restano esclusi avvio su Proxmox, aggiornamento degli ambienti esistenti, notarizzazione e qualifica dei singoli ruoli.",
+      "evidence": [
+        "rust/src/plugin_catalog.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/updater.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py",
+        ".github/workflows/build-rust-release.yml",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/SECURITY_DECISIONS.md",
+        "rust/src/age_runtime.rs",
+        "rust/tests/private_age_runtime.rs",
+        ".github/workflows/lxc-templates-r221.yml",
+        "deploy/lxc/build-template.sh",
+        "deploy/lxc/setup-server.sh",
+        "deploy/lxc/server.env.example",
+        "deploy/lxc/test-template.sh",
+        "deploy/lxc/test-https.sh",
+        "deploy/lxc/test-recovery.sh",
+        "tests/test_lxc_private_age.py",
+        "scripts/ci/build-age-helper-deb-candidate.py",
+        "docs/LXC_TEMPLATES_R221.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Confini di fiducia e valutazione dei rischi per i flussi documentati della versione 0.1.0.",
+      "rationale": "Il registro collega impatti, priorità, responsabili e contromisure per partizioni, replica in ritardo, scambio di archivio, credenziali e log. Restano validi i test su 168 partizioni e le quattro ricevute di recupero r624. Nella matrice r627 i lettori Debian 12 e 13 rifiutano i dati ibridi. Il lettore privato richiede provenienza e impronte valide. I test locali di recupero classico e ibrido non eliminano il rischio di usare una vecchia immagine.",
+      "required": "Conservare identità originale e registro. Verificare il recupero su immagini compatibili prima del cambio di ambiente. Le immagini r627 restano limitate al formato classico. Riesaminare ogni variazione di quorum, origine, destinazione o autorità e accettare esplicitamente i rischi residui di guasti comuni e revoche differite.",
+      "evidence": [
+        "docs/SECURITY.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "rust/src/cluster_control.rs",
+        "rust/src/lease_checkpoint.rs",
+        "rust/src/cluster_offline.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "scripts/ci/native-provider-recovery.sh",
+        "rust/src/age_runtime.rs",
+        "rust/tests/private_age_runtime.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione, titolarità, rettifica e conservazione nei flussi software provati con dati sintetici.",
+      "rationale": "Il monitoraggio espone aggregati. Il test di rettifica preserva proprietario e revoca tra siti. Le prove locali esercitano eliminazione selettiva e blocchi di conservazione. Il job 160903984153 su r623 ha verificato la revoca HTTP su due listener con cache obsoleta e la rotazione privata dei log senza cookie o token CSRF. La r628 mantiene invariati i percorsi applicativi di accesso, rettifica ed eliminazione.",
+      "required": "Il gestore del sito deve definire tempi, destinatari e vincoli di conservazione, custodire fuori dal contenitore identità e registro di recupero, verificare la rotazione e ripetere una prova dopo incidente. Resta il rischio di correlazione dei metadati. Nessuna attestazione di conformità normativa.",
+      "evidence": [
+        "rust-server/src/main.rs",
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

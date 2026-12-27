@@ -3,6 +3,11 @@
 set -euo pipefail
 umask 077
 [[ "$(id -u)" == 0 && "$(systemd-detect-virt --container)" == lxc ]] || { echo "Run as root inside a new LXC guest." >&2; exit 1; }
+export MULTI_BACKUP_AGE_MODE=private-linux
+age_base=/usr/lib/multi-backup/age/1.4.0
+sha256sum --status --strict -c "$age_base/SHA256SUMS"
+keygen="$age_base/bin/age-keygen"
+test "$("$keygen" --version)" = v1.4.0
 conf=/etc/multi-backup
 data=/var/lib/multi-backup/data
 # Serialize first-run setup to prevent concurrent credential publication.
@@ -63,7 +68,7 @@ if [[ "$storage_mode" == recover ]]; then
   chgrp multi-backup "$stage"
   chmod 0710 "$stage"
   chown multi-backup:multi-backup "$stage/age-identity" "$stage/storage-registry.json"
-  recover_native() { runuser -u multi-backup -- /usr/bin/multi-backup-native recovery "$@" --registry "$stage/storage-registry.json" --identity "$stage/age-identity"; }
+  recover_native() { runuser -u multi-backup -- /usr/bin/env MULTI_BACKUP_AGE_MODE=private-linux /usr/bin/multi-backup-native recovery "$@" --registry "$stage/storage-registry.json" --identity "$stage/age-identity"; }
   recover_native discover
   data="$(recover_native resolve-root)"
   recover_native resolve-stores > "$stage/store-paths"
@@ -74,10 +79,11 @@ if [[ "$storage_mode" == recover ]]; then
   done < "$stage/store-paths"
   echo "Reusing authenticated store at $data"
 else
-  age-keygen -o "$stage/age-identity" >/dev/null 2>&1
+  "$keygen" -o "$stage/age-identity" >/dev/null 2>&1
 fi
-recipient="$(age-keygen -y "$stage/age-identity")"
+recipient="$("$keygen" -y "$stage/age-identity")"
 [[ "$recipient" =~ ^age1[0-9a-z]+$ ]]
+if [[ "$storage_mode" == new ]]; then [[ "$recipient" == age1pq1* ]]; fi
 if [[ "$hardened" == true ]]; then
   openssl rand -hex 32 > "$stage/private-gate"
   openssl rand -hex 32 > "$stage/recovery-secret"
@@ -97,13 +103,13 @@ if [[ "$hardened" == true ]]; then
   done
 fi
 if [[ "$storage_mode" == new ]]; then
-  runuser -u multi-backup -- /usr/bin/multi-backup-native storage init --root "$data" --recipient "$recipient"
+  runuser -u multi-backup -- /usr/bin/env MULTI_BACKUP_AGE_MODE=private-linux /usr/bin/multi-backup-native storage init --root "$data" --recipient "$recipient"
   /usr/bin/multi-backup-native recovery create-registry --root "$data" --identity "$conf/secrets/age-identity" --registry "$stage/storage-registry.json"
 fi
 chown multi-backup:multi-backup "$stage/storage-registry.json"
 chmod 0600 "$stage/storage-registry.json"
 ln "$stage/storage-registry.json" "$conf/secrets/storage-registry.json"
-runuser -u multi-backup -- /usr/bin/multi-backup-native recovery discover --registry "$conf/secrets/storage-registry.json" --identity "$conf/secrets/age-identity"
+runuser -u multi-backup -- /usr/bin/env MULTI_BACKUP_AGE_MODE=private-linux /usr/bin/multi-backup-native recovery discover --registry "$conf/secrets/storage-registry.json" --identity "$conf/secrets/age-identity"
 if [[ "$storage_mode" == recover ]]; then
   # Only authenticated store roots are added to the hardened sandbox.
   install -d -m0755 /etc/systemd/system/multi-backup-server.service.d
@@ -117,12 +123,13 @@ fi
 sed -e "s|^MULTI_BACKUP_PUBLIC_ORIGIN=.*|MULTI_BACKUP_PUBLIC_ORIGIN=$origin|" \
     -e "s|^MULTI_BACKUP_HARDENED_MODE=.*|MULTI_BACKUP_HARDENED_MODE=$hardened|" \
     -e "s|^MULTI_BACKUP_DATA_ROOT=.*|MULTI_BACKUP_DATA_ROOT=$data|" \
+    -e '/^MULTI_BACKUP_AGE_MODE=/d' \
     "$conf/server.env.example" > "$stage/server.env"
 if [[ "$hardened" == false ]]; then
   sed -i '/^MULTI_BACKUP_PRIVATE_GATE_SECRET_FILE=/d; /^MULTI_BACKUP_RECOVERY_SECRET_FILE=/d' "$stage/server.env"
 fi
 chmod 0600 "$stage/server.env"
-printf '\nMULTI_BACKUP_LXC_APPLIANCE=true\nMULTI_BACKUP_LOCAL_RECOVERY_REGISTRY=/etc/multi-backup/secrets/storage-registry.json\n' >> "$stage/server.env"
+printf '\nMULTI_BACKUP_LXC_APPLIANCE=true\nMULTI_BACKUP_AGE_MODE=private-linux\nMULTI_BACKUP_LOCAL_RECOVERY_REGISTRY=/etc/multi-backup/secrets/storage-registry.json\n' >> "$stage/server.env"
 ln "$stage/server.env" "$conf/server.env"
 systemctl daemon-reload
 systemctl enable --now multi-backup-server.service

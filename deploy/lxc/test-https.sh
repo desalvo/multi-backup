@@ -29,7 +29,7 @@ chroot --userspec="$uid:$gid" "$root" /usr/bin/env -i PATH=/usr/bin:/bin \
   MULTI_BACKUP_ADMIN_USER=ciadmin MULTI_BACKUP_BIND=127.0.0.1:8080 \
   MULTI_BACKUP_PUBLIC_ORIGIN=https://127.0.0.1:19443 MULTI_BACKUP_HARDENED_MODE=true MULTI_BACKUP_LXC_APPLIANCE=true \
   MULTI_BACKUP_ADMIN_HASH_FILE=/etc/multi-backup/secrets/admin-hash \
-  MULTI_BACKUP_AGE_IDENTITY_FILE=/etc/multi-backup/secrets/age-identity \
+  MULTI_BACKUP_AGE_MODE=private-linux MULTI_BACKUP_AGE_IDENTITY_FILE=/etc/multi-backup/secrets/age-identity \
   MULTI_BACKUP_PRIVATE_GATE_SECRET_FILE=/etc/multi-backup/secrets/private-gate \
   MULTI_BACKUP_RECOVERY_SECRET_FILE=/etc/multi-backup/secrets/recovery-secret \
   MULTI_BACKUP_DATA_ROOT=/var/lib/multi-backup/data \

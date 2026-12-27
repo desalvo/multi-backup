@@ -1,3 +1,11 @@
+## r628 · Hybrid recovery on Debian / Recupero ibrido su Debian
+
+r628 ships the upstream-verified age 1.4.0 helper in disposable Debian 12 and 13 images and tests classic and hybrid recovery. Review all 18 internal AI decisions for this source. 166 of 284 roles admitted within scope, 118 Preview, 0 of 90 production-qualified modules.
+
+r627 revalidated all 156 expansion roles, passed 497 Python cases and 322 core tests. Its LXC readers failed two of 16 age combinations. Do not use those images with hybrid keys. Check r628 full CI and the exact trial receipts before using new images. A trial never authorizes release.
+
+Le immagini r627 di Debian 12 e 13 non leggono le chiavi ibride. La r628 conserva gli strumenti Debian e usa una copia privata verificata di age per Multi Backup. Il laboratorio prova la lettura del formato classico, il ripristino ibrido e il rifiuto senza ricevuta. Nessun intervento sui sistemi esistenti.
+
 ## r627 · AI review and repeatable builds / Revisione IA e build verificabili
 
 r627 refreshes the 18 internal AI control decisions for the updated source. The trial admits 166 of 284 roles within scope. The other 118 stay in Preview. None of the 90 modules has the complete production evidence. Read the current control matrix and individual reasons before any release decision.

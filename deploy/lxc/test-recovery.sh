@@ -6,8 +6,15 @@ old=/var/lib/multi-backup/data
 new=/mnt/reattached-store
 key=/etc/multi-backup/secrets/age-identity
 registry=/var/lib/multi-backup/recovery-test.json
-native() { chroot --userspec="$uid:$gid" "$root" /usr/bin/multi-backup-native "$@"; }
+native() { chroot --userspec="$uid:$gid" "$root" /usr/bin/env MULTI_BACKUP_AGE_MODE=private-linux /usr/bin/multi-backup-native "$@"; }
 id="$(native recovery identify --root "$old" --identity "$key")"
+# Refuse the missing private provenance even with Debian age still on PATH.
+proof="$root/usr/lib/multi-backup/age/1.4.0/provenance.json"
+mv "$proof" "$proof.held"
+if native recovery identify --root "$old" --identity "$key" >/dev/null 2>&1; then echo "Missing proof accepted" >&2; exit 1; fi
+mv "$proof.held" "$proof"
+test "$(native recovery identify --root "$old" --identity "$key")" = "$id"
+echo "PASS Debian classic read, private hybrid store and missing receipt refusal"
 native recovery create-registry --root "$old" --identity "$key" --registry "$registry"
 # The extraction chroot deliberately has no /proc mount; exercise only its
 # explicit recovery roots. Production still defaults to kernel mount discovery.

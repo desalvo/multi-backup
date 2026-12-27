@@ -79,7 +79,8 @@
         "py:locked_component_inventory",
         "py:python_wheel_inventory",
         "py:platform_artifacts_r217",
-        "py:verify_technical_rc"
+        "py:verify_technical_rc",
+        "py:lxc_private_age"
       ]
     },
     "B-01": {
@@ -228,7 +229,8 @@
         "lvm:fc_snapshot::raw_restore_tests::raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks",
         "nvmeof:fc_snapshot::raw_restore_tests::raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks",
         "py:native_recovery_archive",
-        "py:preview_evidence_consistency"
+        "py:preview_evidence_consistency",
+        "py:lxc_private_age"
       ]
     },
     "C-01": {
@@ -278,7 +280,8 @@
         "py:signed_catalog_matrix",
         "py:age_candidate_lifecycle_contract",
         "core:plugin_catalog::tests::signature_expiry_rollback_revocation",
-        "core:plugin_catalog::tests::verify_package_before_reporting_a_match"
+        "core:plugin_catalog::tests::verify_package_before_reporting_a_match",
+        "py:lxc_private_age"
       ]
     },
     "D-01": {

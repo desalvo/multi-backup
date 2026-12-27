@@ -2445,3 +2445,11 @@ r627 refreshes the 18 internal AI control decisions for the updated source. The 
 r626 passed the isolated traffic test with five working paths and seven denials. r627 pins 40 action references and adds the verified r624 run to evidence reconciliation. Check the exact full CI run and receipt hashes separately. No production authorization or external attestation.
 
 La prova r626 ha verificato il traffico di entrambe le repliche prima e dopo la regola di rete. La r627 vincola le azioni di build a revisioni precise e riesamina i controlli sul nuovo sorgente. Verificare sempre gli esiti IA, il risultato della CI e le prove specifiche per ciascun ruolo.
+
+## r628 · Hybrid recovery on Debian / Recupero ibrido su Debian
+
+r628 ships the upstream-verified age 1.4.0 helper in disposable Debian 12 and 13 images and tests classic and hybrid recovery. Review all 18 internal AI decisions for this source. 166 of 284 roles admitted within scope, 118 Preview, 0 of 90 production-qualified modules.
+
+r627 revalidated all 156 expansion roles, passed 497 Python cases and 322 core tests. Its LXC readers failed two of 16 age combinations. Do not use those images with hybrid keys. Check r628 full CI and the exact trial receipts before using new images. A trial never authorizes release.
+
+Le immagini r627 di Debian 12 e 13 non leggono le chiavi ibride. La r628 conserva gli strumenti Debian e usa una copia privata verificata di age per Multi Backup. Il laboratorio prova la lettura del formato classico, il ripristino ibrido e il rifiuto senza ricevuta. Nessun intervento sui sistemi esistenti.

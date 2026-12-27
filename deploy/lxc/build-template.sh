@@ -40,6 +40,16 @@ chroot "$root" apt-get update -qq
 chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends upgrade
 # Optional administration tunnel: install but do not enable SSH.
 chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install openssh-server nginx
+# Keep Debian age for existing tools. Only the appliance selects the private pair.
+[[ -f "$bins/private-age.deb" && ! -L "$bins/private-age.deb" ]]
+test "$(dpkg-deb -f "$bins/private-age.deb" Package)" = multi-backup-age-helper
+test "$(dpkg-deb -f "$bins/private-age.deb" Version)" = '1.4.0~candidate2'
+test "$(dpkg-deb -f "$bins/private-age.deb" Architecture)" = amd64
+install -m0600 "$bins/private-age.deb" "$root/tmp/private-age.deb"
+chroot "$root" dpkg -i /tmp/private-age.deb
+rm "$root/tmp/private-age.deb"
+age_base=/usr/lib/multi-backup/age/1.4.0
+chroot "$root" sha256sum "$age_base/bin/age" "$age_base/bin/age-keygen" "$age_base/provenance.json" > "$root$age_base/SHA256SUMS"
 systemctl --root="$root" disable nginx.service
 rm -f "$root/etc/nginx/sites-enabled/default"
 systemctl --root="$root" disable ssh.service

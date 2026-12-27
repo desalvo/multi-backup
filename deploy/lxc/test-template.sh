@@ -55,16 +55,28 @@ grep -qx 'kbdinteractiveauthentication no' <<< "$sshd_effective"
 grep -qx 'allowtcpforwarding local' <<< "$sshd_effective"
 grep -qx 'permitopen 127.0.0.1:8080' <<< "$sshd_effective"
 printf '%s\n' '$argon2id$v=19$m=65536,t=3,p=4$T3BlbkFJLU1CLUNJLXIwNDA$l6bp51sbsLonNBWiZD8ckafdxSbf/+nP19GSR0Tmzgc' > "$root/etc/multi-backup/secrets/admin-hash"
-chroot "$root" age-keygen -o /etc/multi-backup/secrets/age-identity >/dev/null 2>&1
+age_base=/usr/lib/multi-backup/age/1.4.0
+chroot "$root" sha256sum --status --strict -c "$age_base/SHA256SUMS"
+keygen="$age_base/bin/age-keygen"
+for tool in age age-keygen; do
+  test "$(chroot "$root" "$age_base/bin/$tool" --version)" = v1.4.0
+done
+# Read ciphertext produced by the actual Debian helper using the new reader.
+chroot "$root" /usr/bin/age-keygen -o /tmp/classic.key >/dev/null 2>&1
+old_recipient="$(chroot "$root" /usr/bin/age-keygen -y /tmp/classic.key)"
+test "$(printf 'old store' | chroot "$root" /usr/bin/age -r "$old_recipient" | chroot "$root" "$age_base/bin/age" -d -i /tmp/classic.key)" = 'old store'
+rm "$root/tmp/classic.key"
+chroot "$root" "$keygen" -o /etc/multi-backup/secrets/age-identity >/dev/null 2>&1
 chown "$uid:$gid" "$root/etc/multi-backup/secrets/"*
 chmod 0600 "$root/etc/multi-backup/secrets/"*
-recipient="$(chroot "$root" age-keygen -y /etc/multi-backup/secrets/age-identity)"
-chroot --userspec="$uid:$gid" "$root" /usr/bin/multi-backup-native storage init --root /var/lib/multi-backup/data --recipient "$recipient"
+recipient="$(chroot "$root" "$keygen" -y /etc/multi-backup/secrets/age-identity)"
+[[ "$recipient" == age1pq1* ]]
+chroot --userspec="$uid:$gid" "$root" /usr/bin/env MULTI_BACKUP_AGE_MODE=private-linux /usr/bin/multi-backup-native storage init --root /var/lib/multi-backup/data --recipient "$recipient"
 chroot --userspec="$uid:$gid" "$root" /usr/bin/env -i PATH=/usr/bin:/bin \
   MULTI_BACKUP_ADMIN_USER=ciadmin MULTI_BACKUP_BIND=127.0.0.1:18921 \
   MULTI_BACKUP_PUBLIC_ORIGIN=http://127.0.0.1:8080 MULTI_BACKUP_HARDENED_MODE=false \
   MULTI_BACKUP_ADMIN_HASH_FILE=/etc/multi-backup/secrets/admin-hash \
-  MULTI_BACKUP_AGE_IDENTITY_FILE=/etc/multi-backup/secrets/age-identity \
+  MULTI_BACKUP_AGE_MODE=private-linux MULTI_BACKUP_AGE_IDENTITY_FILE=/etc/multi-backup/secrets/age-identity \
   MULTI_BACKUP_DATA_ROOT=/var/lib/multi-backup/data \
   MULTI_BACKUP_EXPORT_ROOT=/var/lib/multi-backup/exports \
   MULTI_BACKUP_AUDIT_LOG=/var/log/multi-backup/audit.jsonl \
