@@ -1,0 +1,248 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Validazione degli ingressi dei moduli e dei lettori di metadati per il collaudo r637.",
+      "rationale": "Ho ricostruito il digest su 1.399 percorsi e riscontrato 35 riferimenti nel PDF B verificato. Il confronto con d70e7360 lascia invariati i parser e i controlli sui tipi e sulle lunghezze dei segmenti Go. Ho ripetuto i 96 test Python distinti del gruppo B e 48 prove di supporto, inclusi i rifiuti di dati troncati e duplicati. Nella verifica precedente i dodici record Go dei supporti r635 del tentativo 2 erano coerenti con i dati attesi. Ho riletto tre record per la r637.",
+      "required": "Verificare ciascun record sui supporti r637, con dipendenze vincolate e ricevute esaminate. Trattare ogni campo di metadati come un dato e impedirne l’uso diretto per avviare comandi o definire percorsi di installazione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "rust/plugins/libvirt/src/inspect.py",
+        "tests/test_libvirt_xml_security.py",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol.rs",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_component_notices.py",
+        "tests/test_runtime_inventory.py",
+        "docs/QUALIFICATION_R633.md",
+        "docs/QUALIFICATION_R635.md",
+        "rust-server/src/oidc.rs",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorizzazioni del servizio e separazione fra ruoli di prova, anteprima e produzione.",
+      "rationale": "Il delta r637 lascia inalterati i criteri del server, le revoche fra repliche e il calcolo dei ruoli. Ho rieseguito i test dei laboratori GitHub e PVE/PBS. Nel tentativo 2 r635 la matrice riesaminata copriva 284 ruoli per due architetture e distingueva le autorizzazioni mancanti. La ricevuta del piano B-02 documentava i dinieghi di lettura tra account e la persistenza della revoca dopo una rettifica. Le tre eccezioni storiche dello scanner non attribuiscono privilegi applicativi.",
+      "required": "Riconfermare i dinieghi, le revoche e le scadenze delle deleghe offline sul commit integrato. Verificare i permessi di ciascun sito prima dell’impiego su dati operativi.",
+      "evidence": [
+        "docs/QUALIFICATION_R633.md",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_windows_helpers.py",
+        "docs/QUALIFICATION_R635.md",
+        "rust-server/src/oidc.rs",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Trattamento delle credenziali e separazione delle chiavi temporanee nel collaudo interno.",
+      "rationale": "Ho ricalcolato le tre impronte oggetto del rilievo nel job 161892801037 dai record Go incorporati nei file age-keygen r635. I valori riproducono esattamente misure pubbliche di compilazione. Le eccezioni specificano il commit storico, il rapporto, la regola e la riga. Restano invariati OIDC, il profilo GitHub pubblico e la verifica dei firmatari. Il tentativo 2 r635 documentava dodici impronte distinte e i dinieghi per credenziali mancanti o file non privati. Ho ripetuto i test Python del piano B-03.",
+      "required": "Ripetere la scansione sull’intero commit r637. Verificare sul runner origine, isolamento e smaltimento delle chiavi. Tenere le chiavi di prova fuori dalla distribuzione e verificare separatamente ACL e revoche operative.",
+      "evidence": [
+        "rust-server/src/oidc.rs",
+        "rust/src/protected_config.rs",
+        "rust/src/vault.rs",
+        "rust-server/src/monitoring.rs",
+        "rust/plugins/github/src/github_native.rs",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R635.md",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità delle misure, trasporto autenticato e controllo del riuso nel laboratorio.",
+      "rationale": "Ho confrontato le tre impronte binarie con gli inventari nativi del tentativo 2 r635 prima di ricalcolare le misure Go. Il riesame precedente aveva confermato 17 ZIP di evidenza e sette pacchetti dello stesso tentativo. Ho rieseguito i test Patroni e quelli che respingono il cambio di impronta delle dipendenze e il riuso della chiave fra gruppi. Le eccezioni r637 conservano le misure originali. Restano invariati i controlli HTTPS e OIDC, già sottoposti a prove nella r635.",
+      "required": "Ripetere le prove HTTPS e OIDC sul commit r637. Autenticare origine, commit, esecuzione, tentativo e firma di distribuzione indipendentemente dalla corrispondenza delle impronte.",
+      "evidence": [
+        "docs/QUALIFICATION_R633.md",
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "rust-server/src/oidc.rs",
+        "tests/test_ha_patrontls_config.py",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/run-installed-cli-qualification.py",
+        "docs/QUALIFICATION_R635.md",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Accesso ai file di installazione e creazione dei rapporti su runner isolati.",
+      "rationale": "La r637 conserva le verifiche di tipo e contenuto e la creazione esclusiva dei rapporti introdotte o riesaminate nella r636. Ho rieseguito i test locali di famiglia, inclusi i controlli Windows e Unix. La rilettura precedente riguardava 48 file di quattro inventari del tentativo 2 r635. Le prove NTFS su permessi e collegamenti ulteriori appartengono a tale tentativo. Ho verificato nuovamente i tre eseguibili interessati senza eseguirli.",
+      "required": "Ripetere il confronto sui 52 file previsti per la nuova esecuzione. Tenere privata e stabile la directory di lavoro e scartare gli output incompleti. Esclusi arresti per perdita di alimentazione e ambienti con scrittori concorrenti non fidati.",
+      "evidence": [
+        "rust-server/src/agent_api.rs",
+        "rust/src/archive.rs",
+        "tests/test_windows_unix.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_runtime_inventory.py",
+        "docs/QUALIFICATION_R633.md",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Riservatezza dei rapporti, delle misure e dei registri del collaudo r637.",
+      "rationale": "Ho esaminato la segnalazione oscurata e verificato i valori sul rapporto storico. Le tre misure Go identificano dati di compilazione. Le nuove voci dello scanner riportano soltanto identificatori di rilevazione. I rapporti r635 esaminati in precedenza espongono impronte e ruoli, il lettore omette i parametri di compilazione e il delta conserva il monitoraggio. Ho ripetuto entrambe le prove locali di riservatezza. I dinieghi per registri non privati erano documentati nel piano r635.",
+      "required": "Tenere privati i log grezzi, i dati di esercizio e le credenziali. Ispezionare nomi, riferimenti, moduli e dichiarazioni di licenza prima di condividere i rapporti. Verificare la rotazione sui sistemi di destinazione.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md",
+        "scripts/ci/component-notices.py",
+        "tests/test_component_notices.py",
+        "scripts/ci/qualification-ledger.py",
+        "docs/QUALIFICATION_R633.md",
+        "tests/test_windows_helpers.py",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti del lettore Go e delle interfacce native dei moduli.",
+      "rationale": "Il confronto con la r636 conferma i limiti di cinque byte per la lunghezza e due milioni di byte per segmento Go. I controlli sulla disponibilità dei dati e il codice ABI sono invariati. Ho ripetuto le prove sui record troncati e duplicati e sulla matrice di firma. La prova Rust di limiti alle risposte, decompressione e terminazione del processo inattivo resta quella documentata dal tentativo 2 r635.",
+      "required": "Ripetere le prove native su entrambe le architetture. Imporre limiti di memoria ai processi e controllare la decompressione complessiva delle note delle wheel. Esclusi processi sganciati e chiamate di sistema non interrompibili.",
+      "evidence": [
+        "rust/src/dynamic_task.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/operation_timeout.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/component-notices.py",
+        "tests/test_component_notices.py",
+        "docs/QUALIFICATION_R633.md",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Conservazione e ripristino delle copie, integrità delle evidenze e validità delle tre eccezioni storiche per il solo collaudo interno.",
+      "rationale": "Ho verificato nel rapporto storico le righe 177, 323 e 527. Le misure Go di age-keygen per macOS ARM, macOS Intel e Windows coincidono con i record previsti e con il ricalcolo indipendente sui file r635. Gitleaks 8.30.1 con il filtro proposto non ha segnalato rilievi su 1.778 commit fino alla r636. Sul solo commit d70e7360 ho ottenuto di nuovo tre segnalazioni cambiando soltanto il riferimento al commit nelle eccezioni in memoria. Ho rieseguito le prove del piano B-08. La matrice del tentativo 2 r635 aveva 568 combinazioni e 12 firmatari, con 180 recuperi, 1.704 dinieghi e 21 percorsi di recupero con impronta coerente. Su Windows PG16 risultavano 34 casi e 21 confronti.",
+      "required": "Il tentativo 2 r635 resta fallito per due assegnazioni ARM mancanti e la scansione r636 ha bloccato il collaudo. Ripetere scansione e collaudo integrali sul commit r637 con prove di un solo tentativo. Restano esclusi i 118 ruoli Preview e le 270 ricevute operative mancanti. Nessuna autorizzazione alla produzione.",
+      "evidence": [
+        "rust/src/archive.rs",
+        "rust/src/dropbox_client.rs",
+        "rust/plugins/san-common/fc_snapshot.rs",
+        "rust-server/src/agent_api.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/QUALIFICATION_R633.md",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_runtime_inventory.py",
+        "docs/QUALIFICATION_R636.md",
+        ".gitleaksignore",
+        "docs/reviews/r635-supply-chain.json",
+        "scripts/ci/trial-components.py",
+        "packaging/trial/component-pins.json"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

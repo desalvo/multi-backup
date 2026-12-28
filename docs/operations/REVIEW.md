@@ -652,3 +652,9 @@ La r635 corregge un dato di prova OIDC dipendente dall’orologio. Restano invar
 [English and Italian instructions](../QUALIFICATION_R636.md) cover the component list, desktop notices, module signing keys and the native ARM test split. Verify each attempt separately.
 
 [Procedura IT e EN](../QUALIFICATION_R636.md) per distinta dei componenti, attribuzioni, chiavi dei moduli e prove ARM native. Verificare ogni tentativo separatamente.
+
+## r637 · Historical scanner findings / Riscontri storici
+
+[Three verified Go metadata hashes](../QUALIFICATION_R636.md) now have exact historical fingerprints. Recheck all controls and build from one attempt.
+
+[Tre impronte verificate dei metadati Go](../QUALIFICATION_R636.md) hanno eccezioni storiche puntuali. Ricontrollare tutti i controlli e ricostruire in un singolo tentativo.

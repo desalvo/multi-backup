@@ -22,3 +22,7 @@ a7dc6359ff51f5e55296a44c5ed293b6df210fcb:docs/DEVELOPMENT_STATUS.md:generic-api-
 abcb194efa4ed53cc1c7dbcfc43b6cb7228cc7de:docs/PROVIDER_EXPANSION_HISTORICAL_R488.json:generic-api-key:971
 b29c6fc2a0c108c5019b8af0e4c36c3201dc406d:docs/PROVIDER_EXPANSION_BACKLOG.json:generic-api-key:773
 d412c0949dc1637360f848de271b572eedcb8042:scripts/ci/stage-macos-helpers.py:generic-api-key:18
+# r636 historical Go build metadata hashes in the verified r635 application inventory.
+d70e736033bab6ee87d6e423c943e06c89019201:docs/reviews/r635-supply-chain.json:generic-api-key:177
+d70e736033bab6ee87d6e423c943e06c89019201:docs/reviews/r635-supply-chain.json:generic-api-key:323
+d70e736033bab6ee87d6e423c943e06c89019201:docs/reviews/r635-supply-chain.json:generic-api-key:527

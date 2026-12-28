@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca](https://github.com/desalvo/multi-backup/commit/e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca).
+Baseline source commit: [d70e736033bab6ee87d6e423c943e06c89019201](https://github.com/desalvo/multi-backup/commit/d70e736033bab6ee87d6e423c943e06c89019201).
 
-r636 checks trial component pins, packages desktop notices, binds 568 module role records to twelve disposable keys and separates native macOS ARM queues. Recheck all controls on this source.
+r637 limits three Gitleaks exceptions to verified Go metadata checksums in one historical commit. Repeat the complete review, module checks and native ARM trial.
 
-r635 attempt 2 produced seven packages and passed Windows–Unix. Two ARM jobs lacked runners. Repeat the integrated trial from one attempt. Production approval remains blocked.
+r636 received 18 internal approvals but its history scan failed. Three matches were independently reproduced and verified as build metadata digests. No r636 package is admitted. Production clearance remains blocked.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -26,7 +26,7 @@ r635 attempt 2 produced seven packages and passed Windows–Unix. Two ARM jobs l
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r636-a.json) · [B](docs/agid-evidence/r636-b.json) · [C and D](docs/agid-evidence/r636-c.json)
+- [A](docs/agid-evidence/r637-a.json) · [B](docs/agid-evidence/r637-b.json) · [C and D](docs/agid-evidence/r637-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)
@@ -61,7 +61,7 @@ r635 attempt 2 produced seven packages and passed Windows–Unix. Two ARM jobs l
 ## Next steps / Prossimi passi
 
 - **MB-01** (done) Windows native NTFS and Linux PG16 passed 34 cases with 21 comparisons. Repeat on each integrated source.
-- **MB-02** (in_progress) Check all 18 decisions and the new trial component report. Distribution review remains separate. Recheck MB-58 by December 30 and before the January 6 UTC expiry.
+- **MB-02** (in_progress) Confirm clean history scan, 18 source-bound decisions and new trial report. Keep distribution review separate. Recheck MB-58 by December 30 and before the January 6 UTC expiry.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Verify 180 module recoveries, 568 role checks, 1,704 denials, 12 shard keys and 21 recovery routes. Keep 118 Preview roles separate from 166 lab roles. Obtain 270 authorized production receipts.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.

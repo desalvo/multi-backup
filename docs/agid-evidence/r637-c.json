@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Confinamento del server e perimetro del controllo di sicurezza sulla storia Git della linea interna r637.",
+      "rationale": "Ho ricalcolato il digest sulla copia estratta dall’indice e verificato i riferimenti dell’allegato C. Il confronto con d70e736033bab6ee87d6e423c943e06c89019201 conferma che applicazione, immagini e workflow sono invariati. Sono state aggiunte tre sole esclusioni puntuali, corrispondenti alle impronte del rapporto oscurato. Gitleaks 8.30.1 ha esaminato la storia locale fino alla r636 con le regole proposte, contando 1.778 commit e nessuna segnalazione residua. Superati i tre test di isolamento del database e le sette regressioni di inventario. Le misure disponibili su 93 pacchetti OCI, 157 e 149 LXC si riferiscono al secondo tentativo r635.",
+      "required": "Ripetere la scansione sull’intero commit r637, il controllo dei runner ARM, le prove di replica e la verifica delle immagini dello stesso tentativo. I risultati precedenti non coprono l’avvio reale delle immagini LXC o l’isolamento fisico degli host.",
+      "evidence": [
+        ".gitleaksignore",
+        "docs/reviews/r635-supply-chain.json",
+        "scripts/ci/trial-components.py",
+        "packaging/trial/component-pins.json",
+        "Dockerfile",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_runtime_inventory.py",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione dei servizi e isolamento della rete per il lettore e le repliche della r637.",
+      "rationale": "Il trattamento delle tre segnalazioni riguarda la scansione della storia e non concede privilegi ai pod. Le policy e i controlli lato server sono invariati. Ho ripetuto entrambe le prove della rete replicata. Il lettore isolato mantiene la selezione congiunta di pod e namespace e il blocco delle uscite. Il servizio replicato conserva il gateway sulla TCP 8080 e le sole uscite previste verso catalogo e DNS. I tre riscontri Rust precedenti su origine, segreti distinti e proxy provengono dal tentativo 2 della r635.",
+      "required": "Ripetere i controlli di isolamento sulla nuova sorgente e verificare nella rete prevista l’effetto congiunto delle policy, le autorizzazioni sulle etichette, il DNS e gli inoltri di porta. Il profilo del lettore richiede attivazione esplicita.",
+      "evidence": [
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        "scripts/ci/test-isolated-reader.py",
+        "rust-server/src/security.rs",
+        "tests/test_replica_network.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Integrità e revoca delle chiavi di prova dei moduli, installazione e attribuzioni degli strumenti desktop della r637.",
+      "rationale": "Ho confrontato i tre programmi age-keygen di macOS ARM, macOS Intel e Windows con le impronte dei file della r635 e riprodotto i tre digest dei record Go. Gli eseguibili e i valori di riferimento conservati nel rapporto restano invariati. Ho ripetuto 97 controlli locali su pacchetti e inventari. Per i sette pacchetti e 48 file del secondo tentativo r635 restano validi i riscontri storici della precedente rilettura. La stessa prova registrava 180 ripristini e ritorni, 12 firmatari di laboratorio e 568 verifiche di ruolo su due architetture. La scansione fallita nella r636 impedisce di considerarla un collaudo completo.",
+      "required": "Ripetere la verifica integrata della r637, comprese le architetture Mac e le quattro note aggiunte dalla r636. Attesi 52 file, 24 binari e 18 note. Mantenere separati firma di laboratorio e autorizzazione alla distribuzione. Prima della distribuzione verificare il caricamento effettivo, le licenze, la provenienza e la revoca sulle piattaforme previste.",
+      "evidence": [
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "rust/src/plugin_catalog.rs",
+        "tests/test_windows_helpers.py",
+        "tests/test_component_notices.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_qualification_ledger.py",
+        "docs/NATIVE_PAYLOAD_INVENTORY.md",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di esclusioni troppo ampie nello scanner e di scambio delle prove fra build, piattaforme e tentativi nella r637.",
+      "rationale": "Ho ricostruito separatamente dai tre binari i limiti dei record di compilazione Go e i relativi SHA-256. Coincidono con i valori alle righe 177, 323 e 527 del rapporto storico, oltre che con i risultati del lettore del progetto. Ogni eccezione specifica commit r636, file, regola generic-api-key e riga. Nella verifica diretta del file senza contesto del commit, Gitleaks 8.30.1 rileva ancora tutti e tre i valori e restituisce il codice 23. Le firme di prova e i confini di autorizzazione dei moduli sono invariati. Ho ripetuto i 22 controlli locali GitHub e PVE/PBS.",
+      "required": "Controllare nuovamente la scansione in CI e la rilevazione su revisioni successive. Non estendere l’esclusione al percorso o alla regola. Riesaminare i riferimenti a ogni cambio di strumento o sorgente. Restano necessari l’isolamento dei runner e l’autorizzazione separata per le prove su servizi o guest reali.",
+      "evidence": [
+        ".gitleaksignore",
+        "docs/reviews/r635-supply-chain.json",
+        "scripts/ci/trial-components.py",
+        "packaging/trial/component-pins.json",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/QUALIFICATION_R636.md",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/github-recovery-isolated.sh",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione degli esiti della scansione e dei rapporti tecnici, gestione dei metadati degli utenti e audit della linea r637.",
+      "rationale": "Ho verificato che il delta pubblicabile riporta i riferimenti puntuali necessari alla riproduzione ed esclude il log grezzo e i dati dell’autore contenuti nel rapporto diagnostico locale. Le tre misure rappresentano metadati pubblici di compilazione di age-keygen. Restano invariati il filtraggio delle opzioni di compilazione e i controlli di accesso del servizio. I nove test Rust rilevati nella ricevuta r635 su monitoraggio, titolarità, rettifica, vincoli WORM e cancellazione con audit riguardano codice invariato. Restano correlabili i riferimenti ai commit e alle esecuzioni.",
+      "required": "Limitare l’accesso e la durata dei rapporti originali anche quando il valore segnalato è oscurato. Riesaminare le nuove esportazioni, la rotazione dei registri e la pulizia dopo interruzioni. Il giudizio tecnico interno non attesta anonimizzazione assoluta o conformità normativa.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R636.md",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/component-notices.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}
