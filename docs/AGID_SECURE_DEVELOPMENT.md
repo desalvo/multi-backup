@@ -1,5 +1,11 @@
 # AgID secure development / sviluppo sicuro
 
+## r636 · Trial evidence / Prove di collaudo
+
+[English and Italian instructions](QUALIFICATION_R636.md) cover the component list, desktop notices, module signing keys and the native ARM test split. Verify each attempt separately.
+
+[Procedura IT e EN](QUALIFICATION_R636.md) per distinta dei componenti, attribuzioni, chiavi dei moduli e prove ARM native. Verificare ogni tentativo separatamente.
+
 Baseline: [official AgID catalogue](https://www.agid.gov.it/it/linee-guida), guideline 3 July 2024 and annexes A-D 27 June 2024. The 18 internal control families in AGID_SECURITY_CONTROLS.json are not official paragraph numbers. The project uses the verified section index and three separate internal AI reviewers. See [decisions](SECURITY_DECISIONS.md) and [evidence rules](INTERNAL_QUALIFICATION.md). The records cover the stated scope only.
 
 | Annex | Scope / Ambito | Open work / Attività residue |

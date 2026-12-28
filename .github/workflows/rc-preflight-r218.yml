@@ -457,6 +457,7 @@ jobs:
           set -euo pipefail
           python3 scripts/ci/check-dynamic-migration.py --catalog evidence/catalog.json --qualification-report evidence/qualification.json
           python3 scripts/ci/qualification-ledger.py --bundle qualified-rc --receipts receipts --reports trial-inventories --statuses evidence/qualification.json --output evidence/qualification-ledger.json
+          python3 scripts/ci/trial-sbom.py --bundle qualified-rc --receipts receipts --reports trial-inventories --statuses evidence/qualification.json --output evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ inputs.technical_trial && 'multi-backup-0.1.0-technical-rc-unsigned' || 'multi-backup-0.1.0-rc-candidate' }}

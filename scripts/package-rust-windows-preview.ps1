@@ -60,7 +60,7 @@ if ($LASTEXITCODE -ne 0 -or $lfsVersion -notmatch '^git-lfs/3\.8\.1( |$)') {
     throw 'Bundled Git LFS probe failed'
 }
 Write-Output "Git LFS 3.8.1 executable SHA256=$((Get-FileHash -LiteralPath $lfsCopy -Algorithm SHA256).Hash)"
-foreach ($license in @('packaging/linux/age-helper/LICENSE.age', 'packaging/macos/LICENSE.gh',
+foreach ($license in @('packaging/trial/THIRD-PARTY-NOTICES.txt', 'packaging/linux/age-helper/LICENSE.age', 'packaging/macos/LICENSE.gh',
                        'packaging/macos/LICENSE.git-lfs')) {
     Copy-Item -LiteralPath $license -Destination (Join-Path $bundle 'bin')
 }

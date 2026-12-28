@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "37b6b6285afb9cf7ea62c0f9d1aa800714fc0ed340d5490b3397d7aef62e4c45",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti, responsabilità e competenze per la linea tecnica interna r636.",
+      "rationale": "Ho confrontato le sezioni 6.1, 6.3 e 6.10 con la ripartizione delle responsabilità fra sviluppo, revisori e titolare. Il responsabile della build è tenuto a riscontrare gli input dei pacchetti e le prove sull’installato. La modifica della r636 rende verificabili le attribuzioni e i riferimenti dei componenti di prova. Rimangono obbligatorie tutte le piattaforme del collaudo, l’esclusione dei 118 ruoli Preview e la separazione fra chiavi di prova e autorità di distribuzione. Ho ripetuto i 19 test associati con esito positivo.",
+      "required": "Ripetere la verifica pratica della distinta e dei programmi installati dopo ogni variazione degli input. Registrare privatamente formazione individuale ed eventuali correzioni.",
+      "evidence": [
+        "docs/QUALIFICATION_R636.md",
+        "AGENTS.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Revisione separata dei controlli A della r636 preparata rispetto al commit e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca.",
+      "rationale": "Ho ricalcolato l’impronta dai blob e dai modi dell’indice Git. Coincide con il risultato del validatore sui file locali. Le tre relazioni specialistiche e le nuove osservazioni sui pacchetti fanno parte della sorgente verificata. Ho confermato il documento originale A tramite SHA-256 e controllato la mappatura delle sezioni. I 16 test di tracciabilità e separazione sono riusciti. L’indice CI e la raccolta automatica non emettono giudizi.",
+      "required": "Confrontare l’impronta con l’indice generato sul commit e ripetere il riesame se differisce. Verificare provenienza dei giudizi e protezione dei rami prima di pubblicare.",
+      "evidence": [
+        "docs/QUALIFICATION_R636.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/agid-review-index.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_review_history.py",
+        "tests/test_assurance_cycle.py",
+        "tests/test_agid_security.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Riesame specialistico IA interno delle interfacce di laboratorio e delle modifiche r636. Esclusi la verifica operativa, il penetration test esterno e l’autorizzazione al rilascio.",
+      "rationale": "Ho rivalutato le tre relazioni di client e agenti, server e rete, moduli e ripristino secondo le sezioni 4.3, 6.6 e 6.7. Nella r635, tentativo 2, il job 161846383922 conferma entrambi i recuperi Windows, installato e portabile. Il job 161847794584 conferma la regressione OIDC corretta, con 68 test passati e 26 ignorati. I riscontri dei moduli coprono 568 coppie ruolo e architettura e 1.704 dinieghi di avvio. Il collaudo integrato è fallito per due job ARM senza runner. Ho controllato la nuova ripartizione dei runner, le verifiche di identità dei firmatari e il nuovo inventario, senza variazioni al codice applicativo. Ho rieseguito i 96 test associati e quelli complementari. Ruff e Bandit sul codice Python modificato non hanno riportato rilievi bloccanti.",
+      "required": "Ripetere sulla r636 tutte le famiglie obbligatorie in un unico tentativo e riesaminare ogni errore. Verificare entrambe le versioni macOS ARM e la distinta dei pacchetti dopo l’installazione. Mantenere le esclusioni operative delle tre sintesi.",
+      "evidence": [
+        "docs/QUALIFICATION_R636.md",
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md",
+        "docs/QUALIFICATION_R635.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "rust-server/src/oidc.rs",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/package-rust-macos-preview.sh",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/qualification-ledger.py",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_windows_helpers.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_agid_security.py",
+        "tests/test_rc_security_r214.py",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_verify_technical_rc.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Gestione dei rischi e delle correzioni sul solo ramo di prova r636.",
+      "rationale": "Ho riscontrato nel job 161846385926 della r635 la singola eccezione temporanea MB-58 e zero segnalazioni Bandit medie o alte. I manifest Python e la gestione dell’eccezione non cambiano nella r636. La procedura di verifica richiede l’esame degli input e degli avvisi prima di aggiornare le impronte. Il piano assegna la gestione degli incidenti e la sospensione dei percorsi a rischio. Ho superato i 18 test associati.",
+      "required": "Controllare entrambi i manifest nella nuova CI e riesaminare MB-58 entro il 30 dicembre 2026. Terminare la deroga se cambia il rischio, è disponibile una correzione o comunque il 6 gennaio 2027 alle 00 UTC. Definire il termine di supporto prima della stabile.",
+      "evidence": [
+        "docs/QUALIFICATION_R636.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_security_audit_summary.py",
+        ".github/workflows/weekly-security.yml"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "APPROVE",
+      "scope": "Controlli della catena di fornitura della r636 per il solo collaudo tecnico interno e isolato. Il giudizio riguarda il disegno, l’implementazione e la verifica dei controlli. Non attesta una build r636 già eseguita, la provenienza firmata di una release, la completezza dei caricamenti in produzione o il diritto alla ridistribuzione.",
+      "rationale": "Per le sezioni 6.4, 6.5 e 6.6 ho verificato le contromisure della r636 su dati indipendenti della r635, esecuzione 52298522506, solo tentativo 2. Ho confrontato 17 archivi con gli identificativi e le impronte di GitHub e ricalcolato le impronte dei sette pacchetti. I 48 file riletti concordano con i quattro inventari nativi. Ho ritrovato le tre font nelle quattro GUI e confrontato i dati di compilazione dei 12 strumenti Go. Sono riscontrate le note per 93 pacchetti OCI e per 157 e 149 pacchetti LXC. Ho riconciliato i tre lockfile e le 16 wheel con le impronte dei 555 archivi Rust e delle wheel e verificato i testi dei font e le fonti di attribuzione di dispatch e objc2. La r636 separa gli input dalle osservazioni sui file, aggiunge le note ai quattro pacchetti desktop e subordina la raccolta della distinta al controllo delle ricevute. Sui dati della r635 ho riprodotto 1.827 voci CycloneDX e 568 righe di ruolo su due architetture con 12 chiavi di prova distinte. I 95 test associati sono riusciti, inclusi i dinieghi per sostituzione di archivi, font, metadati Go e firmatari. Queste prove risolvono le carenze di identificazione del collaudo interno. Il tentativo r635 resta respinto e le ricevute non sono trasferibili alla nuova build.",
+      "required": "Richiedere la CI integrale della r636 e verificare la distinta e le impronte del nuovo tentativo prima di ammetterne i pacchetti al collaudo. Bloccare ogni discordanza. Per la distribuzione verificare su Windows pulito i prerequisiti, il collegamento effettivo e i caricamenti nelle piattaforme finali, le 58 attribuzioni atipiche, i termini dei font e degli SDK Apple, la provenienza autenticata e le firme autorizzate. Nessuna autorizzazione al rilascio o alla qualifica produttiva dei moduli.",
+      "evidence": [
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R635.md",
+        "docs/QUALIFICATION_R633.md",
+        "docs/NATIVE_PAYLOAD_INVENTORY.md",
+        "docs/reviews/r635-supply-chain.json",
+        "packaging/trial/THIRD-PARTY-NOTICES.txt",
+        "packaging/trial/archive-pins.json",
+        "packaging/trial/component-pins.json",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "scripts/ci/trial-components.py",
+        "scripts/ci/trial-sbom.py",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/package-ubuntu24-r217.sh",
+        "scripts/package-rust-macos-preview.sh",
+        "scripts/package-rust-windows-preview.ps1",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_trial_sbom.py",
+        "tests/test_component_notices.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_platform_artifacts_r217.py",
+        "tests/test_lxc_private_age.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_verify_technical_rc.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

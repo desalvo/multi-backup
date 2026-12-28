@@ -1,0 +1,581 @@
+{
+  "artifact_digests": {
+    "try-2-automated-control-evidence": "6a11063ccb080ee0454cfef133a7d67a7e32c6e909f9b35d7d9ef29108395b5e",
+    "try-2-current-compiled-plugin-readiness": "9b25edccea523757facf37a9d73091e93d10d090746b8aac8dde7f3b0fee7c08",
+    "try-2-lxc-inventory": "b125df3624e992420195d118a35b9ea5352e6e6d5827b0d3302aa1911b13a438",
+    "try-2-multi-backup-lxc-templates-r224": "4bc18cde9da539b8a92f3205119136687bf1f8eaa25d693fa248906c1cfb3af7",
+    "try-2-native-payload-macos-arm64": "7c3a4a2fba18b621233e8be5009e962db72ed0212e82356f5d85ee77afb56b15",
+    "try-2-native-payload-macos-x86_64": "83954f5e4151725bed7be7e36dbcbfa4bdff8d6423a1af9e672f3228e44b8fbe",
+    "try-2-native-payload-ubuntu-amd64": "b25ebeeb689e26e690a9fa56399d09b44013d4199cec29f78ad597fe5f9bdb19",
+    "try-2-native-payload-windows-x64": "d3874b53762cb8c135dd7c8de9a1ab19afa8c1f662e0b31d0cdceed02416ea21",
+    "try-2-oci-inventory": "0fd2656625f9d0f861cf951a43b35ad10380616408d92f64582019ab73cf6485",
+    "try-2-rc217-macos-arm64-adhoc-dmg": "a90638246a0e6d19de131a4825ac27d90ad729f7f119edb4fc437da928f395de",
+    "try-2-rc217-macos-x86_64-adhoc-dmg": "ff9b0083d858aa0fdff77291c4c8058eabc0a120ec7127330d63a8513477bc6a",
+    "try-2-rc217-ubuntu24-amd64-native-deb": "9395e9a212482fccdd3d2db768e0db17faa3c28f28c616952fbba1c70171abfb",
+    "try-2-rc217-windows-x64-unsigned-inno": "275a22f523c9d1dffbe0aaa48a3132e785fc60a70c8981b187243d6d6f1a25c4",
+    "try-2-scoped-provider-recovery": "5a889e59a99f4a4acc32793741eae638d78d871d3e63963c91880573eaa2423b",
+    "try-2-signed-candidate-package-matrix": "fd2a22c6311daf4357e7ddb6033171e94b7f45d33ac0eca85e8c7638cc64acfc",
+    "try-2-windows-unix-pg16-proof": "b292e7d420098acf92d81dd5c59d408db39c2e956c4594d92beb3de9c39667b6",
+    "verified-installer-hashes-e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca": "c34038355e522668058d3e0bdcde7d76f33917c540e305448c4c3dedd475f4f1"
+  },
+  "assets": {
+    "multi-backup-r217-rc-preview-macos-arm64.dmg": "738cfe9f271c5056b59eb1e3f3ae42b608af1d7fb5b7352299aa39e70c07f348",
+    "multi-backup-r217-rc-preview-macos-x86_64.dmg": "b9d03939b5e3fc281d70fdf37d14806769ef1f30bc56b49ada6ae4ee787f1195",
+    "multi-backup-rust-preview-windows-x64.exe": "53b3574d2ad195e017ac5a6970a226682281ccbb03ee23c39e484be4c4b862bb",
+    "multi-backup-rust-preview-windows-x64.zip": "ff8d8e6057223a149ab878d20722560488b43000bb42baca5141fb0d0555d154",
+    "multi-backup-rust-rc-0.1.0~rc0.r217+ubuntu24.04-amd64.deb": "3712bd19a2725821332f05f40187c4ca1543fef111f0da6835d3118984a8d259",
+    "multi-backup-server_0.1.0-r224-debian12_amd64.tar.zst": "db32b61f378eede58698dfb91c4000e56d097a6492de517c1f300448601f1347",
+    "multi-backup-server_0.1.0-r224-debian13_amd64.tar.zst": "e78c0db03e860ef60086b469c182e6aa58b791651044510d1e99b3f1967cdd99"
+  },
+  "integrated_gate": "failed",
+  "module_matrix": {
+    "checks": 568,
+    "module_arch_pairs": 180,
+    "pre_worker_denials": 1704
+  },
+  "platforms": {
+    "macos-arm64": {
+      "files": {
+        "Contents/Info.plist": {
+          "bytes": 746,
+          "sha256": "4900df7505e0996404fd147242b83f597e3d0e7462457c70b6b4398cb6d1575f"
+        },
+        "Contents/MacOS/Multi Backup": {
+          "bytes": 13205072,
+          "imports": [
+            "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+            "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+            "/System/Library/Frameworks/ColorSync.framework/Versions/A/ColorSync",
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+            "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+            "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+            "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+            "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libiconv.2.dylib",
+            "/usr/lib/libobjc.A.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "2beacbc6be907dfb6709ba042c72a9739f9bab977b2044f960abba81ba2e53f3"
+        },
+        "Contents/Resources/MultiBackup.icns": {
+          "bytes": 1826439,
+          "sha256": "1add45c45cbcf0572970e19ddafc9daa176fcabb0db2492906561bf00fcda497"
+        },
+        "Contents/Resources/bin/age": {
+          "bytes": 6521202,
+          "imports": [
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libresolv.9.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "07af3c9eb6db71ff3a59ab89a08fa7af08bd80bbf4d8295b1c5fe0a61de2dc81"
+        },
+        "Contents/Resources/bin/age-keygen": {
+          "bytes": 3806626,
+          "imports": [
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libresolv.9.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "950cb06b5860ead929d6723d71e9aa126ff6a70f49ed3c7084a1e416dd78f152"
+        },
+        "Contents/Resources/bin/gh": {
+          "bytes": 39420832,
+          "imports": [
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libresolv.9.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "9b753a3e6951c3facc7abe565d7f27274df7738d99f1c5ac00ab6a4791da6ff8"
+        },
+        "Contents/Resources/bin/git-lfs": {
+          "bytes": 13288752,
+          "imports": [
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libresolv.9.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "74af139fc6f9b039e50e5b860597881e19a2901c126a2ba301173cf784459269"
+        },
+        "Contents/Resources/bin/multi-backup-biometric": {
+          "bytes": 83640,
+          "imports": [
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libobjc.A.dylib",
+            "/usr/lib/swift/libswiftCore.dylib",
+            "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "/usr/lib/swift/libswiftDarwin.dylib",
+            "/usr/lib/swift/libswiftDispatch.dylib",
+            "/usr/lib/swift/libswiftIOKit.dylib",
+            "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "/usr/lib/swift/libswiftXPC.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "063de612097e8d038513c99be108d69d8f20f452c18e3bd6f546a334731a2b2c"
+        },
+        "Contents/Resources/bin/multi-backup-native": {
+          "bytes": 6916656,
+          "imports": [
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libiconv.2.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "b0284e68a842218aa8e6b412519d13140fabaaca696d701779a5c9dbe8e91d2a"
+        },
+        "Contents/Resources/licenses/LICENSE": {
+          "bytes": 13792,
+          "notice_source": "LICENSE",
+          "sha256": "57fb42fbcd0b037ce528ed8f72f1ec095d67bc6825ecf1448ff39be1fe68a4b4"
+        },
+        "Contents/Resources/licenses/LICENSE.age": {
+          "bytes": 1516,
+          "notice_source": "packaging/linux/age-helper/LICENSE.age",
+          "sha256": "c5d65279d02955c0fc2294ae417c3add650d228f4f5c82bd6d531fc26c89cd96"
+        },
+        "Contents/Resources/licenses/LICENSE.gh": {
+          "bytes": 1068,
+          "notice_source": "packaging/macos/LICENSE.gh",
+          "sha256": "6da4adc42392c8485e40b4251c7e332fc3352df1947c9ffade71dd60b14a7a4f"
+        },
+        "Contents/Resources/licenses/LICENSE.git-lfs": {
+          "bytes": 2818,
+          "notice_source": "packaging/macos/LICENSE.git-lfs",
+          "sha256": "4fae9062ab5cdd5fb15486b728534d8aded8b4ae9d84b6d66a956f5162c366b6"
+        },
+        "Contents/_CodeSignature/CodeResources": {
+          "bytes": 4846,
+          "sha256": "8b43d4d12271fe31ffe80fdcd5520977dbbd4aa545b045fe378e09c0133fd9c7"
+        }
+      },
+      "observations": {
+        "fonts": {
+          "Hack-Regular.ttf": "15f55cc0c85a2988d2b4b3a8cdb5d77fdfbaf319e1bb5309d725db9818fb7125",
+          "Ubuntu-Light.ttf": "80307b8da7649aa4ee4d484b232140e3ce1ec0ca093073d3c53c8f5a5ced7a70",
+          "egui-icons.ttf": "122806555c73df7cef55aa1d945289ae27fbc4dbbd31abbb4204ee0cda829cc8"
+        },
+        "gui": "Contents/MacOS/Multi Backup",
+        "helpers": {
+          "Contents/Resources/bin/age": "104f9338f0eccff7f9af239f48b69c005b7457e11bf3b966df7b70d689a9e65d",
+          "Contents/Resources/bin/age-keygen": "5144d6cb948a6a068625b0f49dd46e2fadb5b772611e545edb63c5421e996bae",
+          "Contents/Resources/bin/gh": "7701dbbaacc2f21f2c50323822e75dc3d706f2b52074fe50a907d88f205828e0",
+          "Contents/Resources/bin/git-lfs": "3b61f845775080606da60fcde0197e378966386f13f0693de65f6ae14931993d"
+        }
+      }
+    },
+    "macos-x86_64": {
+      "files": {
+        "Contents/Info.plist": {
+          "bytes": 746,
+          "sha256": "4900df7505e0996404fd147242b83f597e3d0e7462457c70b6b4398cb6d1575f"
+        },
+        "Contents/MacOS/Multi Backup": {
+          "bytes": 14930160,
+          "imports": [
+            "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+            "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+            "/System/Library/Frameworks/ColorSync.framework/Versions/A/ColorSync",
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+            "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+            "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+            "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+            "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libiconv.2.dylib",
+            "/usr/lib/libobjc.A.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "e12e7d951e97c8e209681e88e8a3afe571e14d62b07e10f6f731477c1994db79"
+        },
+        "Contents/Resources/MultiBackup.icns": {
+          "bytes": 1826439,
+          "sha256": "1add45c45cbcf0572970e19ddafc9daa176fcabb0db2492906561bf00fcda497"
+        },
+        "Contents/Resources/bin/age": {
+          "bytes": 7018288,
+          "imports": [
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libresolv.9.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "25b244c6fca260dd487b6374b735cee50846462a2c8a9c15c476decd275bfca4"
+        },
+        "Contents/Resources/bin/age-keygen": {
+          "bytes": 4053216,
+          "imports": [
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libresolv.9.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "04e7d38c1e22b31e8fb869c24e459bf2b73df09f4922cd7f6bb9a182be73113b"
+        },
+        "Contents/Resources/bin/gh": {
+          "bytes": 42686272,
+          "imports": [
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libresolv.9.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "29c91597cc32aecf61dfc950bee5cfcc11440d31bd2fcdc13d1d291fbc3f9d0a"
+        },
+        "Contents/Resources/bin/git-lfs": {
+          "bytes": 14452480,
+          "imports": [
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libresolv.9.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "e1c692ec3af8cc4d3a76adac85c3d4b217c0c0253992a5f724c6caecb91b147d"
+        },
+        "Contents/Resources/bin/multi-backup-biometric": {
+          "bytes": 46048,
+          "imports": [
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libobjc.A.dylib",
+            "/usr/lib/swift/libswiftCore.dylib",
+            "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "/usr/lib/swift/libswiftDarwin.dylib",
+            "/usr/lib/swift/libswiftDispatch.dylib",
+            "/usr/lib/swift/libswiftIOKit.dylib",
+            "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "/usr/lib/swift/libswiftXPC.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "cc0f21c1d6d0b401e066f3e4869b5e3a06a55e227a9f487422df4e4d8cc8e226"
+        },
+        "Contents/Resources/bin/multi-backup-native": {
+          "bytes": 7558400,
+          "imports": [
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libiconv.2.dylib"
+          ],
+          "minimum_os": "13.0.0",
+          "sha256": "582f743a07e65b46300bd9ca48341d6d23026ab3992ae0582bc4a45011f2afa9"
+        },
+        "Contents/Resources/licenses/LICENSE": {
+          "bytes": 13792,
+          "notice_source": "LICENSE",
+          "sha256": "57fb42fbcd0b037ce528ed8f72f1ec095d67bc6825ecf1448ff39be1fe68a4b4"
+        },
+        "Contents/Resources/licenses/LICENSE.age": {
+          "bytes": 1516,
+          "notice_source": "packaging/linux/age-helper/LICENSE.age",
+          "sha256": "c5d65279d02955c0fc2294ae417c3add650d228f4f5c82bd6d531fc26c89cd96"
+        },
+        "Contents/Resources/licenses/LICENSE.gh": {
+          "bytes": 1068,
+          "notice_source": "packaging/macos/LICENSE.gh",
+          "sha256": "6da4adc42392c8485e40b4251c7e332fc3352df1947c9ffade71dd60b14a7a4f"
+        },
+        "Contents/Resources/licenses/LICENSE.git-lfs": {
+          "bytes": 2818,
+          "notice_source": "packaging/macos/LICENSE.git-lfs",
+          "sha256": "4fae9062ab5cdd5fb15486b728534d8aded8b4ae9d84b6d66a956f5162c366b6"
+        },
+        "Contents/_CodeSignature/CodeResources": {
+          "bytes": 4846,
+          "sha256": "8e7535bda003045d0b42eec9c2792270aa0318e702eda48f5c5aa8451ee828f6"
+        }
+      },
+      "observations": {
+        "fonts": {
+          "Hack-Regular.ttf": "15f55cc0c85a2988d2b4b3a8cdb5d77fdfbaf319e1bb5309d725db9818fb7125",
+          "Ubuntu-Light.ttf": "80307b8da7649aa4ee4d484b232140e3ce1ec0ca093073d3c53c8f5a5ced7a70",
+          "egui-icons.ttf": "122806555c73df7cef55aa1d945289ae27fbc4dbbd31abbb4204ee0cda829cc8"
+        },
+        "gui": "Contents/MacOS/Multi Backup",
+        "helpers": {
+          "Contents/Resources/bin/age": "fad3cb398b8f390ec6bfdd18a1837ace167421e9914920d286b830735f5d61c5",
+          "Contents/Resources/bin/age-keygen": "c84f7bcb96ce5177ba30cdccdc75a43d8f579d49e7b69487db097f9cb302a8cc",
+          "Contents/Resources/bin/gh": "b42a421b115464825c434b07b98c09f29d9a2a7e9ea8737ad91774920dae8772",
+          "Contents/Resources/bin/git-lfs": "86acd3e837dd3116827d58ddb83dc5e83acebd8716efd20cedae4752dae607a4"
+        }
+      }
+    },
+    "ubuntu-amd64": {
+      "files": {
+        "usr/bin/multi-backup-agent": {
+          "bytes": 5022600,
+          "imports": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1"
+          ],
+          "sha256": "4f4a98de6cdefd1ac9ee99cb0fa7a1ba7feea52450505e6b472969423f7951b2"
+        },
+        "usr/bin/multi-backup-native": {
+          "bytes": 9176392,
+          "imports": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "liblzma.so.5",
+            "libm.so.6"
+          ],
+          "sha256": "d8f1fc9ded62c17677a3f30813fed291608671f659470869b2ac36e14c500370"
+        },
+        "usr/bin/multi-backup-rust": {
+          "bytes": 21401952,
+          "imports": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "liblzma.so.5",
+            "libm.so.6"
+          ],
+          "sha256": "bf0d115922ebcc0110169510da0d69d8c8ed05e9e1f84ee625d341845a1cf37b"
+        },
+        "usr/share/applications/multi-backup-rust.desktop": {
+          "bytes": 233,
+          "sha256": "abe01414e297473216306be96b9d923f85a6a069b5f48fceef007bee8be7c4b5"
+        },
+        "usr/share/doc/multi-backup-rust-rc/copyright": {
+          "bytes": 13792,
+          "notice_source": "LICENSE",
+          "sha256": "57fb42fbcd0b037ce528ed8f72f1ec095d67bc6825ecf1448ff39be1fe68a4b4"
+        },
+        "usr/share/icons/hicolor/256x256/apps/multi-backup-rust.png": {
+          "bytes": 77153,
+          "sha256": "8ef207ffca0773f48ff2b39df1fced3f4a3a1b23be46fc4cd1d18e2a912511fd"
+        }
+      },
+      "observations": {
+        "fonts": {
+          "Hack-Regular.ttf": "15f55cc0c85a2988d2b4b3a8cdb5d77fdfbaf319e1bb5309d725db9818fb7125",
+          "Ubuntu-Light.ttf": "80307b8da7649aa4ee4d484b232140e3ce1ec0ca093073d3c53c8f5a5ced7a70",
+          "egui-icons.ttf": "122806555c73df7cef55aa1d945289ae27fbc4dbbd31abbb4204ee0cda829cc8"
+        },
+        "gui": "usr/bin/multi-backup-rust",
+        "helpers": {}
+      }
+    },
+    "windows-x64": {
+      "files": {
+        "LICENSE": {
+          "bytes": 13982,
+          "notice_source": "LICENSE",
+          "sha256": "d8fa1a2de43b9129ff90f95b444627b4be7ec829a812073c6be2dca81b26aef9"
+        },
+        "Mesa-LLVMpipe-NOTICE.txt": {
+          "bytes": 966,
+          "notice_source": "packaging/windows/mesa-llvmpipe-notice.txt",
+          "sha256": "2c86e44e447b3cec6ec62c09754e53d8f23817fe694e938288832e8eddcedf04"
+        },
+        "MultiBackupRust.exe": {
+          "bytes": 19835392,
+          "imports": [
+            "advapi32.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "bcrypt.dll",
+            "bcryptprimitives.dll",
+            "crypt32.dll",
+            "dwmapi.dll",
+            "dxgi.dll",
+            "gdi32.dll",
+            "imm32.dll",
+            "kernel32.dll",
+            "ntdll.dll",
+            "ole32.dll",
+            "oleaut32.dll",
+            "opengl32.dll",
+            "setupapi.dll",
+            "shell32.dll",
+            "user32.dll",
+            "uxtheme.dll",
+            "vcruntime140.dll",
+            "ws2_32.dll"
+          ],
+          "sha256": "321bf065c67a192db06e2272f5607a4bf9ef450dd54c9f626869c15e38d2937f"
+        },
+        "README.IT.md": {
+          "bytes": 15409,
+          "sha256": "b1b4de36adb9203252c3dca1cd27ff3c1d76f5b692e8f20c9d9604f6017d7827"
+        },
+        "README.md": {
+          "bytes": 37200,
+          "sha256": "717ca44a09d8e7c0dc4958adc28aa6fc4b1b4a095e82fb6fd961b8c12e071087"
+        },
+        "bin/LICENSE.age": {
+          "bytes": 1545,
+          "notice_source": "packaging/linux/age-helper/LICENSE.age",
+          "sha256": "3f6bb7b712ca38acc31ae99ab3642947d8af35e1f3bc0fb3b4f9524b0a67f4ba"
+        },
+        "bin/LICENSE.gh": {
+          "bytes": 1089,
+          "notice_source": "packaging/macos/LICENSE.gh",
+          "sha256": "8999137010582da29456c10e0a628bf3fa7ead05ab3ae5f424ad25cd0dd94574"
+        },
+        "bin/LICENSE.git-lfs": {
+          "bytes": 2873,
+          "notice_source": "packaging/macos/LICENSE.git-lfs",
+          "sha256": "1dfcd22552906a19f5bbc4d94554c94ceaf5ad54bc5e009e704db3f1a3b19f31"
+        },
+        "bin/age-keygen.exe": {
+          "bytes": 4366336,
+          "imports": [
+            "kernel32.dll"
+          ],
+          "sha256": "79a2c0a7be8146525a883ce1e2614289f158bc33607e4d5d7f9b4cad6056ef43"
+        },
+        "bin/age.exe": {
+          "bytes": 7209984,
+          "imports": [
+            "kernel32.dll"
+          ],
+          "sha256": "9524968f96e3295ff5366c722aa60270e6833f3e4f6886660558fba34fc377a7"
+        },
+        "bin/gh.exe": {
+          "bytes": 42402104,
+          "imports": [
+            "kernel32.dll"
+          ],
+          "sha256": "76f889ffbbae5ea459b92e11208bcf1d88a60f915655b5c39100e4033d900cf3"
+        },
+        "bin/git-lfs.exe": {
+          "bytes": 13727008,
+          "imports": [
+            "kernel32.dll"
+          ],
+          "sha256": "7b38b496056a452ef1ce7df3e3b5f18ef5e252c943f754cf22bfddb59ca4db1c"
+        },
+        "bin/multi-backup-native.exe": {
+          "bytes": 6569472,
+          "imports": [
+            "advapi32.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "bcrypt.dll",
+            "bcryptprimitives.dll",
+            "crypt32.dll",
+            "kernel32.dll",
+            "ntdll.dll",
+            "pdh.dll",
+            "powrprof.dll",
+            "vcruntime140.dll",
+            "ws2_32.dll"
+          ],
+          "sha256": "cc4f867718f6749d39810a68aa59b1f668bc792620e72a9c8861c96f463336be"
+        },
+        "opengl32.dll": {
+          "bytes": 58363904,
+          "imports": [
+            "advapi32.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "gdi32.dll",
+            "kernel32.dll",
+            "ntdll.dll",
+            "ole32.dll",
+            "shell32.dll",
+            "user32.dll"
+          ],
+          "sha256": "35cad2622a8e1e4bcdddf03ef91d87fe6fa35f2c166bb6a8c9c8fc67131629f2"
+        }
+      },
+      "observations": {
+        "fonts": {
+          "Hack-Regular.ttf": "15f55cc0c85a2988d2b4b3a8cdb5d77fdfbaf319e1bb5309d725db9818fb7125",
+          "Ubuntu-Light.ttf": "80307b8da7649aa4ee4d484b232140e3ce1ec0ca093073d3c53c8f5a5ced7a70",
+          "egui-icons.ttf": "122806555c73df7cef55aa1d945289ae27fbc4dbbd31abbb4204ee0cda829cc8"
+        },
+        "gui": "MultiBackupRust.exe",
+        "helpers": {
+          "bin/age-keygen.exe": "b614ce4020345c934508ceda8418f2429a9058ed0b5d54c98a484562f1ccc6b1",
+          "bin/age.exe": "9412f40313acf88fb2b3ba881a6aab5965b5cebc4c062294c9abeeaa859695d4",
+          "bin/gh.exe": "416e7320f6c9aa26aa58e6ff7a7cad6f614e52538b1b679c9089446721338267",
+          "bin/git-lfs.exe": "45d0d5241dbba04ad3fd2df7d8a85a6817cc0e9d51c1e31ca25542fcc00969dd"
+        }
+      }
+    }
+  },
+  "release_authorized": false,
+  "run_attempt": "2",
+  "run_id": "52298522506",
+  "runtimes": {
+    "lxc": {
+      "multi-backup-server_0.1.0-r224-debian12_amd64.tar.zst": {
+        "dpkg_sha256": "8681b3a4f3e786055cda99745f4ec41177f7423efc631e836035caec0011c6a5",
+        "files": 11,
+        "notice_count": 157,
+        "package_count": 157,
+        "shared_notices": {
+          "libgcc-s1": "gcc-12-base",
+          "libncursesw6": "libtinfo6",
+          "libstdc++6": "gcc-12-base",
+          "openssh-server": "openssh-client",
+          "openssh-sftp-server": "openssh-client"
+        }
+      },
+      "multi-backup-server_0.1.0-r224-debian13_amd64.tar.zst": {
+        "dpkg_sha256": "7dd478390bccfa7ad6d42c864a732c098bd7cb606eaf8a192aa1ebde7010c4f5",
+        "files": 11,
+        "notice_count": 149,
+        "package_count": 149,
+        "shared_notices": {
+          "libgcc-s1": "gcc-14-base",
+          "libncursesw6": "libtinfo6",
+          "libstdc++6": "gcc-14-base",
+          "openssh-server": "openssh-client",
+          "openssh-sftp-server": "openssh-client"
+        }
+      }
+    },
+    "oci": {
+      "oci": {
+        "dpkg_sha256": "8cb57e90f600de2ae0d224eb1b78e2c6bbdf268f30887e54917bfbd4ef59b69b",
+        "files": 4,
+        "notice_count": 93,
+        "package_count": 93,
+        "shared_notices": {
+          "libgcc-s1": "gcc-12-base",
+          "libstdc++6": "gcc-12-base"
+        }
+      }
+    }
+  },
+  "source_commit": "e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca"
+}

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MIB = 1024 * 1024
 LIMIT = 128 * MIB
 SCOPE = "Native trial files, notices and direct imports only"
+OBS = runpy.run_path(str(ROOT / "scripts/ci/trial-components.py"))
 WIN_HELPERS = runpy.run_path(str(ROOT / "scripts/ci/windows-helpers.py"))
 WINDOWS_CONTEXT = {
     "upstream_helpers": WIN_HELPERS["ARCHIVES"],
@@ -52,6 +53,7 @@ PLATFORMS = {
 }
 NOTICES = {
     "LICENSE": "LICENSE",
+    "THIRD-PARTY-NOTICES.txt": OBS["NOTICE"],
     "LICENSE.age": "packaging/linux/age-helper/LICENSE.age",
     "LICENSE.gh": "packaging/macos/LICENSE.gh",
     "LICENSE.git-lfs": "packaging/macos/LICENSE.git-lfs",
@@ -71,7 +73,8 @@ MAC_PROGRAMS = {"Contents/MacOS/Multi Backup"} | {
 MAC_FILES = set(MAC_NOTICES) | MAC_PROGRAMS | {
     "Contents/Info.plist", "Contents/_CodeSignature/CodeResources", "Contents/Resources/MultiBackup.icns",
 }
-DEB_NOTICES = {"usr/share/doc/multi-backup-rust-rc/copyright": "LICENSE"}
+DEB_NOTICES = {"usr/share/doc/multi-backup-rust-rc/copyright": "LICENSE",
+               "usr/share/doc/multi-backup-rust-rc/THIRD-PARTY-NOTICES.txt": OBS["NOTICE"]}
 DEB_FILES = set(DEB_NOTICES) | {
     "usr/bin/multi-backup-agent", "usr/bin/multi-backup-native", "usr/bin/multi-backup-rust",
     "usr/share/applications/multi-backup-rust.desktop", "usr/share/icons/hicolor/256x256/apps/multi-backup-rust.png",
@@ -211,7 +214,7 @@ def windows(folder, portable):
     require(b"\xff Go buildinf:" in lfs and b"github.com/git-lfs/git-lfs" in lfs,
             "Expected the Git LFS Go binary")
     windows_pins(rows)
-    return {"files": rows, **WINDOWS_CONTEXT}
+    return {"files": rows, "observed": OBS["inspect"](files, "windows-x64", OBS["pins"]()), **WINDOWS_CONTEXT}
 
 
 def static_xz(cache):
@@ -241,7 +244,8 @@ def macos(folder, arch):
         rows[name]["imports"] = sorted(names)
         rows[name]["minimum_os"] = f"{minimum >> 16}.{minimum >> 8 & 255}.{minimum & 255}"
     cache = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).expanduser() / "registry/cache"
-    return {"files": rows, "static_source": static_xz(cache),
+    return {"files": rows, "observed": OBS["inspect"](files, "macos-" + arch, OBS["pins"]()),
+            "static_source": static_xz(cache),
             "upstream_archive_sha256": {k: v[1] for k, v in helper["PINS"][arch].items()}}
 
 
@@ -283,7 +287,7 @@ def ubuntu(package):
     depends = subprocess.check_output(["/usr/bin/dpkg-deb", "--field", str(package.absolute()), "Depends"],
                                       text=True, timeout=30).strip()
     require(depends and len(depends) <= 4096 and depends.isprintable(), "Invalid DEB requirements")
-    return {"files": rows, "depends": depends}
+    return {"files": rows, "observed": OBS["inspect"](files, "ubuntu-amd64", OBS["pins"]()), "depends": depends}
 
 
 def source_inputs(platform, commit):
@@ -292,7 +296,8 @@ def source_inputs(platform, commit):
 
     require(re.fullmatch("[0-9a-f]{40}", commit) and git("rev-parse", "HEAD") == commit, "Wrong Git commit")
     inputs = {"scripts/ci/native-payload-inventory.py", ".github/workflows/native-installers-r217.yml",
-              "rust/Cargo.lock", "rust-desktop/Cargo.lock", "LICENSE"}
+              "rust/Cargo.lock", "rust-desktop/Cargo.lock", "LICENSE", OBS["TABLE"], OBS["NOTICE"],
+              "scripts/ci/trial-components.py"}
     if platform.startswith("macos"):
         inputs.update(NOTICES.values())
         inputs.update(["scripts/ci/stage-macos-helpers.py", "scripts/package-rust-macos-preview.sh"])
@@ -411,7 +416,8 @@ def validate_reports(reports, manifest):
                 extra = {"depends": depends}
             metadata = dict(schema=1, scope=SCOPE, production_qualified=False, source_commit=commit,
                             run_id=run, run_attempt=attempt, platform=platform, artifacts=assets,
-                            git_blobs=source_inputs(platform, commit), **extra)
+                            git_blobs=source_inputs(platform, commit),
+                            observed=OBS["expected_observations"](platform), **extra)
             require(type(report) is dict and report.keys() == metadata.keys() | {"files"}
                     and type(report["schema"]) is int and report["production_qualified"] is False
                     and (platform != "windows-x64" or report["portable_match"] is True)

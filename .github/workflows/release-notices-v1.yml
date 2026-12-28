@@ -28,11 +28,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, macos-26, windows-2025]
+        runner: [ubuntu-24.04, macos-15, windows-2025]
     # Limit simultaneous macOS ARM requests across callers. Keep every pending
     # job and leave other operating systems and architectures independent.
     concurrency:
-      group: ${{ matrix.runner == 'macos-26' && 'mb-mac-arm-contract' || format('mb-desktop-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.runner) }}
+      group: ${{ matrix.runner == 'macos-15' && 'mb-mac-arm-sequoia' || format('mb-desktop-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.runner) }}
       queue: max
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -40,6 +40,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          rustc -vV | grep -Fx 'host: aarch64-apple-darwin'
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libgl1-mesa-dev libx11-dev libxi-dev
       - run: cargo test --locked --manifest-path rust-desktop/Cargo.toml

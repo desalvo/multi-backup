@@ -21,6 +21,7 @@ install -Dpm0755 rust/target/release/multi-backup-native "$stage/usr/bin/multi-b
 install -Dpm0755 rust/target/release/multi-backup-agent "$stage/usr/bin/multi-backup-agent"
 install -Dpm0644 assets/icon-256.png "$stage/usr/share/icons/hicolor/256x256/apps/multi-backup-rust.png"
 install -Dpm0644 packaging/linux/multi-backup-rust.desktop "$stage/usr/share/applications/multi-backup-rust.desktop"
+install -Dpm0644 packaging/trial/THIRD-PARTY-NOTICES.txt "$stage/usr/share/doc/$package/THIRD-PARTY-NOTICES.txt"
 install -Dpm0644 LICENSE "$stage/usr/share/doc/$package/copyright"
 mkdir -p "$stage/debian" "$stage/DEBIAN" packages
 printf 'Source: %s\nSection: utils\nPriority: optional\nMaintainer: Multi Backup <desalvo@users.noreply.github.com>\nStandards-Version: 4.7.0\n\nPackage: %s\nArchitecture: any\nDescription: Compiled Rust RC\n Runtime preview.\n' "$package" "$package" > "$stage/debian/control"

@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "37b6b6285afb9cf7ea62c0f9d1aa800714fc0ed340d5490b3397d7aef62e4c45",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Confinamento del server, controlli delle immagini e isolamento dei processi nel laboratorio r636.",
+      "rationale": "Ho ricalcolato il digest su una copia estratta dall’indice e verificato i riferimenti dell’allegato C. Rispetto a e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca restano invariati server, controlli di replica e configurazione dei pod. Ho verificato il rapporto del tentativo 2 della r635, con utente OCI 10001:10001, 93 pacchetti OCI e 157 e 149 pacchetti nelle immagini LXC. Ho rieseguito i tre test di isolamento del database e le sette prove di inventario. La separazione dei runner ARM conserva le verifiche di architettura. Il tentativo precedente è incompleto per due prove ARM.",
+      "required": "Confermare le architetture effettive e ripetere sullo stesso tentativo r636 l’ispezione delle immagini, il controllo PostgreSQL e le prove native. Verificare a parte permessi degli host, separazione fisica e domini di guasto. Le verifiche degli archivi LXC non provano l’avvio di un container.",
+      "evidence": [
+        "Dockerfile",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_runtime_inventory.py",
+        ".github/workflows/native-installers-r217.yml",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorizzazione, separazione dei servizi e connettività del lettore isolato e del servizio replicato r636.",
+      "rationale": "Le modifiche al collaudo riguardano il runner e la lettura locale dei programmi. La raccolta dei metadati incorporati non richiede uscite di rete dei pod. Ho verificato che il lettore isolato mantiene i selettori congiunti del gateway e il blocco delle uscite. Le repliche distinguono ingresso sulla TCP 8080, catalogo sulla TCP 5432 e DNS sulla porta 53. Ho rieseguito le due regressioni della policy e confrontato nella prova r635 i tre controlli Rust invariati su origine, segreti distinti e proxy.",
+      "required": "Rieseguire sul nuovo sorgente le verifiche di isolamento con il plugin di rete previsto. Proteggere le etichette dei pod e dei namespace e controllare regole additive, inoltro delle porte e DNS. Attivare esplicitamente il lettore isolato soltanto per installazioni prive di servizi delegati.",
+      "evidence": [
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        "scripts/ci/test-isolated-reader.py",
+        "rust-server/src/security.rs",
+        "tests/test_replica_network.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Installazione, aggiornamento, ritorno e revoca delle chiavi di prova dei moduli. Identità e attribuzioni dei programmi desktop della r636.",
+      "rationale": "Ho ricalcolato le impronte di 17 archivi Actions e dei sette pacchetti del secondo tentativo r635. I 48 file riletti concordano con i quattro inventari. Il nuovo lettore ha riconosciuto i tre font in ciascuna GUI e i metadati dei dodici strumenti Go. Ho verificato le impronte di 555 archivi Rust rispetto ai lockfile e di 16 wheel rispetto alla ricevuta. I 180 ripristini e ritorni registrati nella r635 coprono 568 coppie ruolo e architettura. La nuova verifica distingue 12 firmatari temporanei e respinge un’impronta di architettura o un firmatario recuperato discordanti. Ho rieseguito 97 prove locali di pacchetti e inventari.",
+      "required": "Verificare sui nuovi pacchetti r636 la presenza delle quattro note aggiunte, con attese di 52 file, 24 binari e 18 note. Rieseguire su un solo tentativo installazioni e recuperi e verificare la distinta finale. Prima della distribuzione servono provenienza autenticata, firme autorizzate, revoca sulle piattaforme previste e riesame di licenze e componenti caricati. Il parere vale soltanto per il collaudo interno.",
+      "evidence": [
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "rust/src/plugin_catalog.rs",
+        "tests/test_windows_helpers.py",
+        "tests/test_component_notices.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_qualification_ledger.py",
+        "docs/NATIVE_PAYLOAD_INVENTORY.md",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di scambio delle prove, riuso delle chiavi, sostituzione di componenti e perdita della capacità di recupero nel laboratorio r636.",
+      "rationale": "Ho confrontato i confini di fiducia con le sezioni dell’allegato D e la nuova procedura. La matrice distingue 332 verifiche su ruoli ammessi e 236 su ruoli Preview considerando le due architetture. Ho verificato il legame dei 21 recuperi con i moduli della stessa architettura. Le regressioni rifiutano riuso delle chiavi fra gruppi, firmatari difformi, registri Go ambigui e dati incorporati alterati. Ho ripetuto i 22 test locali GitHub e PVE/PBS. Restano presupposti di fiducia la selezione delle impronte, il servizio di gestione degli artefatti e l’isolamento dei runner.",
+      "required": "Ripetere il collaudo dopo ogni variazione del sorgente o delle dipendenze. Non unire risultati di tentativi diversi. Conservare una copia di recupero separata e prevedere il ritardo della revoca offline. Mantenere separati i collaudi su repository privati, servizi operativi e guest reali.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R636.md",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/github-recovery-isolated.sh",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "rust/src/cluster_control.rs",
+        "rust/src/lease_checkpoint.rs",
+        "rust/src/cluster_offline.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione degli inventari tecnici, gestione dei metadati dell’utente, conservazione e cancellazione selettiva nel laboratorio r636.",
+      "rationale": "Ho generato in memoria un esempio di distinta dai dati r635 e verificato 1.827 riferimenti distinti. Il lettore dei programmi Go omette le opzioni di compilazione in chiaro e mantiene versioni, moduli e impronte. Il riepilogo dei firmatari usa impronte pubbliche. L’esempio non contiene i prefissi dei percorsi personali e i marcatori di segreti controllati. Nella ricevuta r635 i nove test Rust su monitoraggio, titolarità, rettifica, WORM e cancellazione con audit riguardano codice invariato. Le impronte e i riferimenti di esecuzione restano correlabili.",
+      "required": "Controllare la distinta effettiva della r636 prima di esportarla. Limitare accesso, durata e destinatari delle ricevute e preservare le copie vincolate. Verificare anche la pulizia dopo interruzioni e la rotazione dei registri. Le prove tecniche non attestano anonimizzazione assoluta o conformità normativa.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R636.md",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/component-notices.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

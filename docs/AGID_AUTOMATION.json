@@ -101,7 +101,8 @@
         "py:runtime_inventory",
         "py:native_payload_inventory",
         "py:component_notices",
-        "py:windows_helpers"
+        "py:windows_helpers",
+        "py:trial_sbom"
       ]
     },
     "B-01": {

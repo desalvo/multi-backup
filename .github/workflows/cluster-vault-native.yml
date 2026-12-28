@@ -22,7 +22,7 @@ jobs:
     # Limit simultaneous macOS ARM requests across callers. Keep every pending
     # job and leave other operating systems and architectures independent.
     concurrency:
-      group: ${{ matrix.runner == 'macos-26' && 'mb-mac-arm-contract' || format('mb-native-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.runner) }}
+      group: ${{ matrix.runner == 'macos-15' && 'mb-mac-arm-sequoia' || format('mb-native-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.runner) }}
       queue: max
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -33,7 +33,7 @@ jobs:
           - {runner: ubuntu-24.04, host: x86_64-unknown-linux-gnu, goarch: amd64}
           - {runner: ubuntu-24.04-arm, host: aarch64-unknown-linux-gnu, goarch: arm64}
           - {runner: macos-15-intel, host: x86_64-apple-darwin, goarch: amd64}
-          - {runner: macos-26, host: aarch64-apple-darwin, goarch: arm64}
+          - {runner: macos-15, host: aarch64-apple-darwin, goarch: arm64}
           - {runner: windows-2025, host: x86_64-pc-windows-msvc, goarch: amd64}
           - {runner: windows-11-arm, host: aarch64-pc-windows-msvc, goarch: arm64}
     steps:

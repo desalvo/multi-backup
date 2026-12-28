@@ -1,0 +1,244 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "37b6b6285afb9cf7ea62c0f9d1aa800714fc0ed340d5490b3397d7aef62e4c45",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Ingressi dei moduli e lettori di metadati nel collaudo isolato r636.",
+      "rationale": "Ho ricalcolato il digest dei 1.399 percorsi e riscontrato le 35 sezioni nel PDF B verificato. Il nuovo lettore richiede un solo record Go allineato, segmenti completi e tipi di dipendenza ammessi. Sui file r635 del tentativo 2 ne ho riconosciuti dodici, tutti coerenti con i riferimenti. I test rifiutano dati alterati, troncati e duplicati. Ho ripetuto i 46 test Python della famiglia su XML, richieste e vincoli dei laboratori. Il delta non modifica i parser applicativi.",
+      "required": "Ripetere i controlli sui file reali r636. Usare lockfile, ricevute e riferimenti esaminati. I dati dei componenti non devono diventare comandi o percorsi di installazione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "rust/plugins/libvirt/src/inspect.py",
+        "tests/test_libvirt_xml_security.py",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol.rs",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_component_notices.py",
+        "tests/test_runtime_inventory.py",
+        "docs/QUALIFICATION_R633.md",
+        "docs/QUALIFICATION_R635.md",
+        "rust-server/src/oidc.rs",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorizzazioni di servizio e distinzione tra ruoli ammessi, Preview e produzione.",
+      "rationale": "Il confronto con e7da3dd3 conferma che i criteri del server e la revoca fra repliche non cambiano. Ho ripetuto i 22 test Python dei laboratori. Sulla matrice r635 del tentativo 2 il nuovo indice ha associato a ciascuno dei 284 ruoli due architetture e ha separato le autorizzazioni mancanti. Lo stato di prova non abilita la produzione. La ricevuta del piano B-02 documenta anche i dinieghi di lettura tra account e il mantenimento della revoca dopo una rettifica.",
+      "required": "Riconfermare sessioni e revoche sul commit integrato. Per l’impiego operativo verificare i permessi di ciascun sito e la scadenza delle deleghe offline. Un riepilogo di laboratorio non offre privilegi sul servizio.",
+      "evidence": [
+        "docs/QUALIFICATION_R633.md",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_windows_helpers.py",
+        "docs/QUALIFICATION_R635.md",
+        "rust-server/src/oidc.rs",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Separazione delle chiavi temporanee e trattamento delle credenziali locali e di servizio.",
+      "rationale": "Ho verificato la coerenza di dodici impronte distinte fra i gruppi della matrice r635 su Linux. La r636 confronta l’impronta del firmatario anche dopo il recupero e registra identificatori pubblici, senza richiedere materiale privato nel riepilogo. La logica OIDC e il profilo GitHub pubblico restano invariati. Ho rieseguito i 22 test Python della famiglia e verificato i risultati r635 sui rifiuti di segreti mancanti e file non privati.",
+      "required": "La distinzione tra impronte non dimostra l’origine o la distruzione delle chiavi. Verificare isolamento e smaltimento sul runner. Escludere le chiavi del laboratorio dalla distribuzione e verificare separatamente ACL e revoca delle credenziali operative.",
+      "evidence": [
+        "rust-server/src/oidc.rs",
+        "rust/src/protected_config.rs",
+        "rust/src/vault.rs",
+        "rust-server/src/monitoring.rs",
+        "rust/plugins/github/src/github_native.rs",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R635.md",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità dei dati del collaudo, trasporto verificato e diniego di riuso.",
+      "rationale": "Ho ricalcolato le impronte di 17 ZIP di evidenza e dei sette pacchetti r635 del tentativo 2. Corrispondono al registro esaminato. I test r636 respingono il cambio di impronta di un archivio Rust o di una wheel, il riuso della chiave fra gruppi e il firmatario difforme dopo il recupero. Ho rieseguito i due test Patroni e verificato nella ricevuta r635 l’esito del test OIDC corretto. Il delta non cambia i controlli di protocollo.",
+      "required": "Confrontare indipendentemente origine, commit, esecuzione e tentativo r636. Provare di nuovo HTTPS e OIDC. Le impronte verificano la corrispondenza dei dati con i riferimenti. Restano da autenticare la provenienza e la firma di distribuzione.",
+      "evidence": [
+        "docs/QUALIFICATION_R633.md",
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "rust-server/src/oidc.rs",
+        "tests/test_ha_patrontls_config.py",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/run-installed-cli-qualification.py",
+        "docs/QUALIFICATION_R635.md",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Lettura dei file di installazione e preparazione dei rapporti su runner isolati.",
+      "rationale": "Ho confrontato i 48 file riletti dai supporti r635 con i quattro inventari nativi. La r636 aggiunge una nota per ambiente e conserva il confronto del contenuto e il controllo del tipo di file. I nuovi rapporti sono creati in modalità esclusiva. Ho ripetuto i 28 test Python di famiglia. Il tentativo 2 r635 documenta il rifiuto di permessi NTFS e di un secondo collegamento non ammessi.",
+      "required": "Mantenere privata e stabile la directory di lavoro durante tutte le riletture. Scartare gli output incompleti se il job si interrompe. Ripetere il confronto sui nuovi 52 file. Esclusi la perdita di alimentazione e gli ambienti con scrittori concorrenti non fidati.",
+      "evidence": [
+        "rust-server/src/agent_api.rs",
+        "rust/src/archive.rs",
+        "tests/test_windows_unix.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_runtime_inventory.py",
+        "docs/QUALIFICATION_R633.md",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione dei dati nella distinta componenti, nella matrice dei ruoli e nelle evidenze di origine.",
+      "rationale": "Il lettore omette i parametri di compilazione Go dai dati esportati. Ho esaminato i campi della distinta ottenuta in memoria dalle misure r635 e i riferimenti alle ricevute. La matrice contiene impronte e ruoli, senza valori di chiavi private. I due test di riservatezza locali sono superati. Il piano r635 registra esito positivo per la selezione dei contatori e i dinieghi sui registri non privati. Il delta non modifica il monitoraggio.",
+      "required": "Esaminare nomi, dichiarazioni di licenza, riferimenti e moduli prima di condividere i rapporti. Tenere privati log grezzi, dati di esercizio e credenziali. Verificare la rotazione sui sistemi di destinazione.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md",
+        "scripts/ci/component-notices.py",
+        "tests/test_component_notices.py",
+        "scripts/ci/qualification-ledger.py",
+        "docs/QUALIFICATION_R633.md",
+        "tests/test_windows_helpers.py",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti del lettore Go e delle interfacce native dei moduli.",
+      "rationale": "La r636 limita la codifica della lunghezza a cinque byte e ciascun segmento Go a due milioni di byte, verificando la disponibilità dei dati prima della lettura. Ho rieseguito le prove sui record troncati e duplicati e i sette test sulla matrice di firma. La ricevuta r635 del tentativo 2 conferma i casi Rust sui limiti delle risposte, sulla decompressione e sulla terminazione del processo inattivo. Il codice ABI resta invariato.",
+      "required": "Riservare i lettori a dati verificati e a processi con limiti di memoria, soprattutto per la decompressione complessiva delle note delle wheel. Ripetere le prove native su entrambe le architetture. Escluse chiamate di sistema non interrompibili e processi sganciati.",
+      "evidence": [
+        "rust/src/dynamic_task.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/operation_timeout.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/component-notices.py",
+        "tests/test_component_notices.py",
+        "docs/QUALIFICATION_R633.md",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Conservazione delle copie, integrità e autorizzazione dopo il ripristino nel collaudo tecnico interno.",
+      "rationale": "Ho ricostruito la matrice con le misure r635 del tentativo 2. Risultano 568 combinazioni di ruolo e architettura e 12 firmatari distinti. Le ricevute registrano 180 recuperi, 1.704 dinieghi prima dell’avvio e 21 percorsi di recupero con impronta coerente. La prova Windows con PG16 ha 34 casi e 21 confronti. Ho ripetuto i 58 test Python della famiglia e verificato il rifiuto di un firmatario diverso dopo il ripristino.",
+      "required": "Il tentativo integrato r635 resta fallito per due assegnazioni ARM mancanti. Ripetere i controlli sul commit r636 e verificare gli artefatti di un singolo tentativo. I 118 ruoli Preview e le 270 ricevute operative restano fuori dalla qualifica. Nessuna autorizzazione di produzione.",
+      "evidence": [
+        "rust/src/archive.rs",
+        "rust/src/dropbox_client.rs",
+        "rust/plugins/san-common/fc_snapshot.rs",
+        "rust-server/src/agent_api.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/QUALIFICATION_R633.md",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_runtime_inventory.py",
+        "docs/QUALIFICATION_R636.md"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

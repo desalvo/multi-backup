@@ -115,16 +115,17 @@ class WindowsHelpers(unittest.TestCase):
         self.assertEqual(body.count("$gitExe ="), 1)
 
     def test_apple_arm_contention_keeps_both_architectures_and_all_checks(self):
-        for workflow, job, group in (("native-installers-r217", "mac-dmg", "installer"),
-                                     ("cluster-vault-native", "native", "contract"),
-                                     ("release-notices-v1", "desktop", "contract")):
+        for workflow, job, group in (("native-installers-r217", "mac-dmg", "contract"),
+                                     ("cluster-vault-native", "native", "sequoia"),
+                                     ("release-notices-v1", "desktop", "sequoia")):
             row = yaml.safe_load((WORKFLOWS / (workflow + ".yml")).read_text())["jobs"][job]
-            self.assertIn("macos-26", str(row["strategy"]["matrix"]))
-            if group == "installer":
+            label = "macos-26" if group == "contract" else "macos-15"
+            self.assertIn(label, str(row["strategy"]["matrix"]))
+            if group == "contract":
                 self.assertIn("macos-15-intel", str(row["strategy"]["matrix"]))
             self.assertEqual(row["concurrency"]["queue"], "max")
             self.assertNotIn("cancel-in-progress", row["concurrency"])
-            self.assertIn("matrix.runner == 'macos-26' && 'mb-mac-arm-" + group + "'", row["concurrency"]["group"])
+            self.assertIn(f"matrix.runner == '{label}' && 'mb-mac-arm-" + group + "'", row["concurrency"]["group"])
             self.assertFalse(row.get("continue-on-error", False))
 
         for flow, task in (("ci", "signed-module-contract"), ("rc-preflight-r218", "signed-module-native")):

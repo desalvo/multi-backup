@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [b6af43a69599017fbadae1f87c303b3f3c5b822c](https://github.com/desalvo/multi-backup/commit/b6af43a69599017fbadae1f87c303b3f3c5b822c).
+Baseline source commit: [e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca](https://github.com/desalvo/multi-backup/commit/e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca).
 
-r635 stabilizes the OIDC regression fixture across second boundaries. Authentication and package behavior are unchanged. Recheck all decisions on the current source.
+r636 checks trial component pins, packages desktop notices, binds 568 module role records to twelve disposable keys and separates native macOS ARM queues. Recheck all controls on this source.
 
-r634 passed all seven independent installer jobs on retry and the Windows–Unix trial. The first integrated attempt lost two hosted Mac jobs. Both Linux matrices agreed on all 180 module hashes. Reconcile subsequent attempts separately. No production authorization.
+r635 attempt 2 produced seven packages and passed Windows–Unix. Two ARM jobs lacked runners. Repeat the integrated trial from one attempt. Production approval remains blocked.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [Trial components and module evidence](docs/QUALIFICATION_R636.md)
 
 - [OIDC and trial evidence](docs/QUALIFICATION_R635.md)
 
@@ -24,7 +26,7 @@ r634 passed all seven independent installer jobs on retry and the Windows–Unix
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r635-a.json) · [B](docs/agid-evidence/r635-b.json) · [C and D](docs/agid-evidence/r635-c.json)
+- [A](docs/agid-evidence/r636-a.json) · [B](docs/agid-evidence/r636-b.json) · [C and D](docs/agid-evidence/r636-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)
@@ -59,12 +61,12 @@ r634 passed all seven independent installer jobs on retry and the Windows–Unix
 ## Next steps / Prossimi passi
 
 - **MB-01** (done) Windows native NTFS and Linux PG16 passed 34 cases with 21 comparisons. Repeat on each integrated source.
-- **MB-02** (blocked) Check the 18 source-bound decisions and all three specialist reviews. Reconcile unresolved build and distribution evidence. MB-58 reviewed 2026-12-28. Recheck by December 30 and before the January 6 UTC expiry.
+- **MB-02** (in_progress) Check all 18 decisions and the new trial component report. Distribution review remains separate. Recheck MB-58 by December 30 and before the January 6 UTC expiry.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
-- **MB-04** (in_progress) 180 package recoveries and matching module hashes, 568 role checks, 1,704 denials and 21 recovery routes. Lab scope 166/284. Obtain three authorized production receipts per module. Keep 118 Preview roles excluded.
+- **MB-04** (in_progress) Verify 180 module recoveries, 568 role checks, 1,704 denials, 12 shard keys and 21 recovery routes. Keep 118 Preview roles separate from 166 lab roles. Obtain 270 authorized production receipts.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
-- **MB-07** (in_progress) Confirm the OIDC regression, obtain all mandatory hosted jobs in one attempt and verify all seven packages against the trial ledger.
+- **MB-07** (in_progress) Repeat native macOS ARM and Intel tests and validate all seven packages against the trial ledger and component records from one integrated attempt.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

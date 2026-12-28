@@ -646,3 +646,9 @@ r634 passed all seven independent installer jobs on retry and the Windows–Unix
 La r635 corregge un dato di prova OIDC dipendente dall’orologio. Restano invariati autenticazione e pacchetti. La r634 ha superato la verifica separata dei programmi di installazione, il collaudo Windows–Unix e il confronto di 180 impronte dei moduli. Tenere separati i tentativi integrati e controllare i nuovi pareri.
 
 [Evidence / Evidenze](../QUALIFICATION_R635.md)
+
+## r636 · Trial evidence / Prove di collaudo
+
+[English and Italian instructions](../QUALIFICATION_R636.md) cover the component list, desktop notices, module signing keys and the native ARM test split. Verify each attempt separately.
+
+[Procedura IT e EN](../QUALIFICATION_R636.md) per distinta dei componenti, attribuzioni, chiavi dei moduli e prove ARM native. Verificare ogni tentativo separatamente.

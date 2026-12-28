@@ -66,6 +66,10 @@ class PayloadInventory(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.folder = self.root / "installed"
+        # Binary fixtures exercise PE/Mach-O parsers, not the real embedded Go and TTF bytes.
+        fake = patch.dict(m.OBS, {"inspect": lambda _files, platform, _pins: m.OBS["expected_observations"](platform)})
+        fake.start()
+        self.addCleanup(fake.stop)
         self.files = {name: pe() if name.endswith((".dll", ".exe")) else b"text" for name in m.WIN_FILES}
         self.files.update({k: (ROOT / v).read_bytes() for k, v in m.WIN_NOTICES.items()})
         self.files["bin/git-lfs.exe"] += b"\xff Go buildinf: github.com/git-lfs/git-lfs"
@@ -96,7 +100,7 @@ class PayloadInventory(unittest.TestCase):
         self.stage({"unins000.dat": b"metadata", "unins000.exe": b"uninstaller"})
         report = m.windows(self.folder, portable(self.files))
         self.assertTrue(report["portable_match"])
-        self.assertEqual(len(report["files"]), 14)
+        self.assertEqual(len(report["files"]), 15)
         self.assertEqual(report["files"]["opengl32.dll"]["imports"], ["kernel32.dll"])
         for name, source in m.WIN_NOTICES.items():
             row = report["files"][name]
@@ -151,7 +155,7 @@ class PayloadInventory(unittest.TestCase):
         self.stage(files)
         with patch.object(m, "static_xz", return_value={"source": "fixture"}):
             result = m.macos(self.folder, "arm64")
-            self.assertEqual(len(result["files"]), 14)
+            self.assertEqual(len(result["files"]), 15)
             for program in m.MAC_PROGRAMS:
                 self.assertEqual(result["files"][program]["minimum_os"], "13.0.0")
             with self.assertRaises(ValueError):
@@ -264,6 +268,7 @@ class NativeReports(unittest.TestCase):
                 elif entry.startswith("usr/bin/"):
                     row["imports"] = ["libc.so.6"]
             self.reports[platform] = dict(platform=platform, scope=m.SCOPE, schema=1, files=rows, artifacts=assets,
+                                          observed=m.OBS["expected_observations"](platform),
                                           production_qualified=False, run_id="98", run_attempt="2",
                                           source_commit="a" * 40, git_blobs={"LICENSE": "e" * 40}, **extra)
 
@@ -272,7 +277,7 @@ class NativeReports(unittest.TestCase):
         raw = (ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
         notice.update(sha256=m.digest(raw), bytes=len(raw))
         self.assertEqual(m.validate_reports(self.reports, self.manifest),
-                         dict(platforms=4, assets=5, files=48, native_files=24, notices=14))
+                         dict(platforms=4, assets=5, files=52, native_files=24, notices=18))
 
     def test_refuse_substituted_windows_program_or_archive(self):
         for name in m.WIN_HELPERS["PROGRAMS"]:

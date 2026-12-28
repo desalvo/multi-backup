@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import platform
+import runpy
 import re
 import shutil
 import shlex
@@ -837,7 +838,10 @@ def aggregate(args, rows, meta):
             reports.append(r)
     require(seen == {(a, p) for a in ("x86_64", "aarch64") for p in rows}, "Missing provider package")
     args.output.mkdir(parents=True, exist_ok=True)
+    verifier = runpy.run_path(str(ROOT / "scripts/ci/trial-sbom.py"))
+    keys = verifier["cohort"](reports, rows, SHARDS)
     write_json(args.output / "candidate-package-matrix.json", package_matrix(reports, rows, meta))
+    print("PASS isolated signing cohorts", keys, "across both architectures")
     print("PASS 568 restored role checks, 1704 pre-worker denials and 180 incomplete archive denials")
     print("PASS 180 encrypted package restores, independent reinstalls and native suites")
     print("PASS 180 tracked catalogs and native update/rollback cycles")

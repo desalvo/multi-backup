@@ -94,9 +94,13 @@
   },
   {
     "id": "MB-02",
-    "title": "Check the 18 source-bound decisions and all three specialist reviews. Reconcile unresolved build and distribution evidence. MB-58 reviewed 2026-12-28. Recheck by December 30 and before the January 6 UTC expiry.",
-    "status": "blocked",
+    "title": "Check all 18 decisions and the new trial component report. Distribution review remains separate. Recheck MB-58 by December 30 and before the January 6 UTC expiry.",
+    "status": "in_progress",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca",
+      "https://github.com/desalvo/multi-backup/actions/runs/52298522506/attempts/2",
+      "docs/QUALIFICATION_R636.md",
+      "docs/reviews/r635-supply-chain.json",
       "https://github.com/desalvo/multi-backup/commit/b6af43a69599017fbadae1f87c303b3f3c5b822c",
       "https://github.com/desalvo/multi-backup/actions/runs/52269583153/job/161678424451",
       "https://github.com/desalvo/multi-backup/actions/runs/52269583412/attempts/1",
@@ -289,8 +293,12 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "180 package recoveries and matching module hashes, 568 role checks, 1,704 denials and 21 recovery routes. Lab scope 166/284. Obtain three authorized production receipts per module. Keep 118 Preview roles excluded.",
+    "title": "Verify 180 module recoveries, 568 role checks, 1,704 denials, 12 shard keys and 21 recovery routes. Keep 118 Preview roles separate from 166 lab roles. Obtain 270 authorized production receipts.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca",
+      "https://github.com/desalvo/multi-backup/actions/runs/52298522506/attempts/2",
+      "docs/QUALIFICATION_R636.md",
+      "docs/reviews/r635-supply-chain.json",
       "https://github.com/desalvo/multi-backup/commit/b6af43a69599017fbadae1f87c303b3f3c5b822c",
       "https://github.com/desalvo/multi-backup/actions/runs/52269583153/job/161678424451",
       "https://github.com/desalvo/multi-backup/actions/runs/52269583412/attempts/1",
@@ -493,8 +501,12 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Confirm the OIDC regression, obtain all mandatory hosted jobs in one attempt and verify all seven packages against the trial ledger.",
+    "title": "Repeat native macOS ARM and Intel tests and validate all seven packages against the trial ledger and component records from one integrated attempt.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca",
+      "https://github.com/desalvo/multi-backup/actions/runs/52298522506/attempts/2",
+      "docs/QUALIFICATION_R636.md",
+      "docs/reviews/r635-supply-chain.json",
       "https://github.com/desalvo/multi-backup/commit/b6af43a69599017fbadae1f87c303b3f3c5b822c",
       "https://github.com/desalvo/multi-backup/actions/runs/52269583153/job/161678424451",
       "https://github.com/desalvo/multi-backup/actions/runs/52269583412/attempts/1",
