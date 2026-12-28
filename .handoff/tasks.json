@@ -94,9 +94,13 @@
   },
   {
     "id": "MB-02",
-    "title": "Renew all 18 internal decisions for the updated source and verify the full CI. Recheck MB-58 by December 30 and before the January 6 UTC expiry.",
+    "title": "Validate all new internal decisions and monitor MB-58 on December 30 and before the January 6 UTC expiry.",
     "status": "in_progress",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/3b02becda3ea631e7e18eef68d12b14b9c3213c3",
+      "https://github.com/desalvo/multi-backup/actions/runs/52382171785/attempts/1",
+      "https://github.com/desalvo/multi-backup/actions/runs/52382171862/attempts/1",
+      "docs/QUALIFICATION_R638.md",
       "https://github.com/desalvo/multi-backup/commit/8bcd8a7dd1859bef772e4cc851be21c0fb7c8b41",
       "https://github.com/desalvo/multi-backup/actions/runs/52345575588",
       "https://github.com/desalvo/multi-backup/actions/runs/52345575570",
@@ -299,8 +303,12 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Compare the signed production laboratory records for all 284 roles on two targets with a separate integrated run. Preserve service limits for 166 bounded and 118 Preview roles.",
+    "title": "Verify the signed Linux module report and independently reproduce the 270 records on both targets. Report operational tiers separately.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/3b02becda3ea631e7e18eef68d12b14b9c3213c3",
+      "https://github.com/desalvo/multi-backup/actions/runs/52382171785/attempts/1",
+      "https://github.com/desalvo/multi-backup/actions/runs/52382171862/attempts/1",
+      "docs/QUALIFICATION_R638.md",
       "https://github.com/desalvo/multi-backup/commit/8bcd8a7dd1859bef772e4cc851be21c0fb7c8b41",
       "https://github.com/desalvo/multi-backup/actions/runs/52345575588",
       "https://github.com/desalvo/multi-backup/actions/runs/52345575570",
@@ -511,8 +519,12 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Verify macOS ARM and Intel on the new commit and check the seven unsigned assets, role records, notices and SBOM.",
+    "title": "Verify the full build only from green workflows on the exact commit. An unassigned macOS job cannot be counted. Rebuild all trial evidence after a retry.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/3b02becda3ea631e7e18eef68d12b14b9c3213c3",
+      "https://github.com/desalvo/multi-backup/actions/runs/52382171785/attempts/1",
+      "https://github.com/desalvo/multi-backup/actions/runs/52382171862/attempts/1",
+      "docs/QUALIFICATION_R638.md",
       "https://github.com/desalvo/multi-backup/commit/8bcd8a7dd1859bef772e4cc851be21c0fb7c8b41",
       "https://github.com/desalvo/multi-backup/actions/runs/52345575588",
       "https://github.com/desalvo/multi-backup/actions/runs/52345575570",

@@ -1,0 +1,227 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "d53be4a54c73a9cec316f84ea81b4d0944649bfc4aae61230a52a0f38edd2fd1",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Validazione degli ingressi del nuovo job Linux, del catalogo e delle prove di laboratorio r639.",
+      "rationale": "Ho confrontato i 13 file modificati con 3b02becd e riscontrato 35 riferimenti nel PDF B verificato. Il job ricava il catalogo dalla build locale del commit e verifica l’impronta della matrice prima di decodificarla. Il lettore rifiuta JSON ambiguo, valori non finiti e file oltre soglia. Ho riscontrato il catalogo locale r638 e rivisto la separazione fra valore e istruzione SQL in Proxmox. Le prove su XML, richieste e percorsi sono passate. Ho eseguito 102 test Python distinti del piano B e 48 di supporto.",
+      "required": "Ripetere il confronto sui dati prodotti dal commit r639. Accettare solo la matrice del tentativo corrente proveniente dal job previsto e mantenere stabile la directory privata del runner.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorizzazione del job di laboratorio e separazione della qualifica Linux dalla decisione sulla build.",
+      "rationale": "Ho confrontato i due workflow CI come strutture YAML. I 26 job esistenti sono invariati, inclusi gli otto prerequisiti di Production Gate. Il job aggiunto attende scansione di sicurezza, pacchetti firmati e laboratorio RAM/FUSE. Ho provato tutti i 27 identificatori con il controllo del chiamante. Solo production-module-lab e production-gate sono ammessi nel contesto autorizzato. Entrambi respingono riferimenti o repository difformi, richieste di integrazione e runner autogestiti. I controlli di revoca delle sessioni tra repliche e dei privilegi di servizio restano invariati.",
+      "required": "Verificare il job originale sul ramo autorizzato. Il contesto locale serve a provare la logica di selezione. Non dimostra l’identità del runner. Conservare il controllo di accesso per sito e richiedere tutti i risultati della build prima della sua accettazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "tests/test_lab_production.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/ci/check-dynamic-migration.py",
+        "rust-server/src/security.rs",
+        "rust-server/src/live_pg_acceptance.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Minimo privilegio e trattamento delle chiavi monouso per i moduli Linux.",
+      "rationale": "Il nuovo job limita i permessi ai contenuti in lettura, disabilita la conservazione delle credenziali di checkout e verifica le osservazioni con le chiavi pubbliche. Ho confermato dodici firmatari per ciascuna delle due matrici del tentativo 1 r638, senza riuso fra le esecuzioni. Le identità age delle prove locali sono temporanee. La separazione delle credenziali del profilo pubblico Git e LFS resta invariata. Il nuovo job non richiede una chiave permanente di distribuzione.",
+      "required": "Verificare lo smaltimento dei runner e delle identità del laboratorio anche dopo un’interruzione. Le impronte distinte non dimostrano l’azzeramento dei segreti. Tenere separate le credenziali dei servizi e le chiavi di distribuzione.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "tests/test_lab_production.py",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/lab-role-data.py",
+        "rust/plugins/github/src/github_native.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità, origine e protezione dal riuso delle osservazioni sottoposte ai due job.",
+      "rationale": "Ho confrontato i digest dei due ZIP con i riferimenti locali delle esecuzioni r638 52382171785 e 52382171862, tentativo 1. Ho verificato le firme delle 360 righe complessive e riscontrato 180 impronte binarie identiche fra i due insiemi, 360 pacchetti e 1.136 archivi distinti. Cambiando commit, esecuzione o tentativo la verifica della firma fallisce. Entrambi i job r639 ricevono l’impronta dal produttore e leggono la matrice del proprio tentativo. Ho ripetuto i test TLS di Patroni. I controlli di trasporto e sequenza dell’agente sono invariati.",
+      "required": "Verificare su GitHub la provenienza delle prove r639 e ripetere sullo stesso commit le regressioni di trasporto, CA e sequenza. Non combinare tentativi. Confrontare i due rapporti Linux dello stesso tentativo byte per byte quando disponibili.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "tests/test_lab_production.py",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "tests/test_ha_patrontls_config.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Staging, accessi ai file e protezione della destinazione durante la rilettura e il ripristino.",
+      "rationale": "Il job usa la directory temporanea del runner. L’ingresso deve essere un file regolare con percorso risolto coerente e il rapporto viene creato in esclusiva. Ho ripetuto su Linux quattro esercizi di archivio con il motore nativo. Una chiave errata e il troncamento lasciano assente la destinazione. Il file ripristinato è privato e ha un solo collegamento. Il secondo tentativo conserva il file sentinella. La pubblicazione atomica del motore resta invariata. Ho ripetuto anche le prove Python Windows e Unix e quelle dell’archivio nativo.",
+      "required": "Conservare il controllo esclusivo della cartella del job ed eliminare i risultati parziali dopo un errore. Ripetere le prove di concorrenza e interruzione sulle piattaforme della build. Il controllo locale non copre NTFS nativo o perdita di alimentazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/lab-role-data.py",
+        "rust/src/archive.rs",
+        "tests/test_windows_unix.py",
+        "tests/test_native_recovery_archive.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione dei dati e chiarezza della decisione esportata nel rapporto anticipato.",
+      "rationale": "Ho ricalcolato entrambi i riepiloghi dalle matrici r638 e confrontato tutti i campi con i precedenti riepiloghi locali. Si aggiungono soltanto qualification_scope e requires_separate_build_gate. I limiti dei servizi e i divieti di pubblicazione restano invariati. L’upload seleziona il singolo rapporto con conservazione di 30 giorni. Le prove locali di riservatezza e il controllo sui file pubblici sono passati. Il codice di monitoraggio non cambia.",
+      "required": "Interpretare l’esito positivo insieme all’ambito Linux e all’obbligo di valutare la build separatamente. Mantenere privati i log grezzi. Limitare semi e campioni ai dati sintetici e verificare destinatari e conservazione degli identificativi di esecuzione.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "tests/test_lab_production.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/ci/lab-role-data.py",
+        "rust-server/src/monitoring.rs",
+        "tests/test_confidential_artifacts.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti di tempo e risorse del verificatore, dei lettori di laboratorio e dell’interfaccia nativa.",
+      "rationale": "Il nuovo job ha un limite di 20 minuti. Ciascuna matrice del tentativo 1 r638 misura 906.300 byte, entro i 4 MiB previsti. Ho rieseguito i test di rifiuto degli ingressi troppo grandi e i sette test della matrice firmata. I sei test del profilo passano anche senza pacchetti Python di sistema aggiuntivi. Restano invariati i 64 KiB per richiesta e risposta del confine ABI e la gestione delle scadenze dei processi. La r639 non introduce FFI.",
+      "required": "Confermare sul runner r639 i tempi della compilazione e della verifica. La verifica della lunghezza dell’uscita di age segue la cattura. Usare il lettore solo sui campioni generati in laboratorio con limiti di risorse. Restano esclusi processi sganciati e operazioni di sistema non interrompibili.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "rust/src/dynamic_task.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/operation_timeout.rs",
+        "tests/test_signed_catalog_matrix.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Qualifica software interna del ciclo dei moduli Linux, dell’instradamento dopo recupero e del motore condiviso con dati sintetici.",
+      "rationale": "Per ogni matrice r638 ho verificato 90 moduli, 284 ruoli, 270 record di laboratorio, 568 archivi, 1.704 dinieghi di archivio e 1.704 dinieghi prima dell’avvio. Le ricostruzioni conservano quattro uscite locali, 166 ruoli a perimetro definito e 118 in anteprima. Le 270 ricevute operative restano mancanti. Ho ripetuto localmente il ciclo di archivio sui quattro contesti MEGA con lettura indipendente, ripristino identico in cartella nuova e dodici dinieghi senza alterare gli originali. Il rapporto Linux anticipato non viene consumato da alcun job preesistente. Le prove dei moduli non attestano un’operazione verso i servizi.",
+      "required": "Confermare il risultato Linux solo dal job r639 completo e dalle relative firme. Sei job macOS non assegnati al primo tentativo r638 lasciano incompleta quella build. Per la nuova build richiedere entrambi i workflow completi sullo stesso commit, inclusi macOS, integrazione e confezionamento. Nessuna prova fisica richiesta dal profilo e nessuna autorizzazione alla pubblicazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "tests/test_lab_production.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/technical-candidate.py",
+        "rust/src/archive.rs",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_qualification_ledger.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

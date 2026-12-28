@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "d53be4a54c73a9cec316f84ea81b4d0944649bfc4aae61230a52a0f38edd2fd1",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Confinamento del job Linux aggiunto nella r639 e continuità delle misure per host, server e database.",
+      "rationale": "Ho ricalcolato il digest sui 1.403 file pertinenti dell’indice e verificato il risultato con il validatore. Nel confronto con 3b02becda3ea631e7e18eef68d12b14b9c3213c3 restano invariati server, database e deployment. Il processo mantiene UID 10001, seccomp, radice in sola lettura e rimozione delle capability nel deployment. Le tre prove di isolamento del database sono passate. Il nuovo job Ubuntu ricompila il catalogo con dipendenze vincolate, verifica due volte le decisioni sulla sorgente e ricontrolla HEAD e modifiche tracciate. Il catalogo generato localmente coincide con quello della r638.",
+      "required": "Controllare l’esecuzione ospitata della r639, inclusi i risultati su entrambe le architetture Linux. Per la build integrata restano necessari gli altri controlli di piattaforma, isolamento e replica. La valutazione resta circoscritta al software e alla configurazione prevista.",
+      "evidence": [
+        "Dockerfile",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "tests/test_db_network_isolation_r081.py",
+        ".github/workflows/ci.yml",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/lab-production.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R638.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi del nuovo job, limiti di invocazione e separazione dagli altri servizi e dalla distribuzione.",
+      "rationale": "Ho confrontato la struttura YAML dei due workflow CI prima e dopo la modifica. I 26 job precedenti, le impostazioni globali e le otto dipendenze di Production Gate coincidono. Il nuovo job ha accesso in lettura al contenuto, disattiva la persistenza delle credenziali e richiede push completo sul repository e ramo previsti. Il validatore ammette due soli identificatori di job. Le prove verificano anche il rifiuto del processo di pubblicazione. Le due regressioni sulla rete replicata sono passate. Restano invariati il gateway sulla TCP 8080, le uscite verso catalogo e DNS e il profilo isolato del lettore.",
+      "required": "Controllare che il job attenda scansione, pacchetti firmati e RAM/FUSE e che i permessi effettivi del runner siano coerenti. Verificare nel deployment etichette, rete e policy additive. Il profilo di lettura isolato rimane opzionale e richiede un deposito in sola lettura.",
+      "evidence": [
+        "deploy/replica-network.yaml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "tests/test_replica_network.py",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "tests/test_lab_production.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R638.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Verifica indipendente delle registrazioni firmate Linux per installazione, recupero, aggiornamento, ritorno alla versione autorizzata e revoca.",
+      "rationale": "Ho verificato le impronte dei due ZIP del primo tentativo r638 e rieseguito il riepilogo r639 sulle matrici 52382171785 e 52382171862. Ho controllato per ciascuna 180 registrazioni firmate, 12 chiavi, 270 misure e 568 verifiche di archivio con 1.704 rifiuti. Coincidono le impronte dei 180 moduli e risultano distinti i 360 pacchetti e le 24 chiavi. Le registrazioni indicano zero avvii dopo revoca. Il nuovo job e Production Gate prelevano la matrice del proprio tentativo e ne confrontano l’impronta con quella del produttore. Le firme restano di laboratorio.",
+      "required": "Acquisire la matrice e il rapporto originali della r639 dal job effettivo e verificarne la provenienza. Quando entrambi disponibili confrontare byte per byte i rapporti dei due job nello stesso tentativo. Per accettare la build occorrono anche i risultati integrati e gli installer macOS. Per la distribuzione restano necessari firme stabili e permesso del titolare.",
+      "evidence": [
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di estendere il risultato parziale Linux all’intera build o di scambiare le prove fra tentativi.",
+      "rationale": "Ho verificato le sezioni dell’allegato D e riesaminato il percorso dal produttore della matrice ai due consumatori. Il rischio prioritario è attribuire alla build un risultato parziale quando mancano altre piattaforme. I sei test del laboratorio sono passati anche senza pacchetti Python aggiuntivi. Il riepilogo indica lo specifico contratto Linux, richiede una verifica separata della build ed esclude il rilascio. Nessun job esistente dipende dal risultato aggiuntivo. Restano invariati i controlli contro il riuso dei campioni e le modifiche a ruolo, architettura e tentativo. Le 22 prove locali di regressione GitHub e PVE/PBS sono passate.",
+      "required": "Conservare il collegamento al job e al tentativo originali. Se uno dei rapporti manca o diverge, sospendere il giudizio sull’intera build e acquisire un tentativo completo. I sei job macOS indicati come non assegnati nel primo tentativo r638 restano senza prova. La ripetizione locale non conferma lo stato dei runner. Mantenere separati 166 ruoli delimitati e 118 in anteprima.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione, accesso e conservazione della copia aggiuntiva del rapporto di laboratorio.",
+      "rationale": "Ho verificato i due riepiloghi ricostruiti separatamente con i dati r638. Il delta di formato aggiunge il perimetro Linux e il requisito di controllo della build. Il nuovo caricamento seleziona un solo JSON e richiede la conservazione per 30 giorni. Nei riepiloghi esaminati non ho rilevato percorsi temporanei locali o marcatori di chiavi private age e PEM. I semi rendono ricostruibili i campioni sintetici. Restano invariati i vincoli del proprietario, la rettifica, la conservazione WORM e le procedure di cancellazione con audit.",
+      "required": "Limitare l’accesso a entrambe le copie e verificare scadenza, log e rimozione dei temporanei anche dopo interruzioni. Conservare solo dati sintetici. Commit, numeri di esecuzione e impronte consentono correlazioni. Se emergono dati estranei, isolare i rapporti interessati e applicare la procedura di incidente. Giudizio interno senza attestazione normativa.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "docs/QUALIFICATION_R638.md",
+        "docs/SECURITY_DECISIONS.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

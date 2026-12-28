@@ -103,6 +103,55 @@ jobs:
        github.event.label.name == 'full-ci')
     uses: ./.github/workflows/cloud-ram-fuse-lab.yml
 
+  # Save the Linux module decision even if an unrelated platform cannot acquire
+  # a hosted runner. No publisher consumes this artifact. Production Gate below
+  # independently verifies the same matrix and still requires all eight inputs.
+  production-module-lab:
+    name: Production software lab - signed Linux modules only
+    needs: [mandatory-security-scan, signed-candidate-lifecycle, cloud-ram-fuse-contract]
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'desalvo/multi-backup' &&
+      github.ref == 'refs/heads/feature/r423-independent-virtual-storage' &&
+      contains(github.event.head_commit.message, '[full-ci]')
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build current catalogue and validate security decisions
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 scripts/ci/check-agid-security.py --require-complete
+          python3 -m unittest discover -s tests -p test_lab_production.py -v
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          rust/target/debug/multi-backup-native plugins list --json > "$RUNNER_TEMP/lab-catalog.json"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: try-${{ github.run_attempt }}-signed-candidate-package-matrix
+          path: ${{ runner.temp }}/module-lab
+      - name: Verify the module lab independently of native installer scheduling
+        env:
+          LAB_MATRIX_SHA256: ${{ needs.signed-candidate-lifecycle.outputs.matrix_sha256 }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code --name-only HEAD --
+          python3 scripts/ci/check-agid-security.py --require-complete
+          python3 scripts/ci/check-dynamic-migration.py --require-complete --catalog "$RUNNER_TEMP/lab-catalog.json" \
+            --production-lab "$RUNNER_TEMP/module-lab/candidate-package-matrix.json" \
+            --qualification-report "$RUNNER_TEMP/production-software-lab.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: try-${{ github.run_attempt }}-production-module-lab
+          path: ${{ runner.temp }}/production-software-lab.json
+          if-no-files-found: error
+          retention-days: 30
+
   production-gate:
     name: Production Gate - tests, security and release policy
     needs: [mandatory-security-scan, clustered-vault-contract, signed-module-contract, signed-candidate-lifecycle, release-notification-contract, san-volume-contract, operational-documentation, cloud-ram-fuse-contract]

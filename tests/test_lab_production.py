@@ -91,9 +91,14 @@ class Laboratory(unittest.TestCase):
             "LAB_MATRIX_SHA256": "f" * 64,
         }
         self.assertEqual(GATE["caller"](env), env["LAB_MATRIX_SHA256"])
-        for k in env:
-            with self.subTest(key=k), self.assertRaises(ValueError):
-                GATE["caller"]({**env, k: ""})
+        with self.assertRaises(ValueError):
+            GATE["caller"](dict(env, GITHUB_JOB="publish-container"))
+        for job in ("production-gate", "production-module-lab"):
+            target = dict(env, GITHUB_JOB=job)
+            self.assertEqual(GATE["caller"](target), env["LAB_MATRIX_SHA256"])
+            for k in target:
+                with self.subTest(job=job, key=k), self.assertRaises(ValueError):
+                    GATE["caller"]({**target, k: ""})
         for ref in ("refs/heads/main", "refs/tags/v0.1.0", "refs/pull/42/merge"):
             with self.assertRaises(ValueError):
                 GATE["caller"](dict(env, GITHUB_REF=ref))
@@ -159,7 +164,30 @@ class Laboratory(unittest.TestCase):
                 "--production-lab", (ROOT / f".github/workflows/{name}.yml").read_text()
             )
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
-        self.assertEqual(workflow.count("--production-lab"), 1)
+        self.assertEqual(workflow.count("--production-lab"), 2)
+        for job in ("production-gate", "production-module-lab"):
+            steps = workflow.split("  " + job + ":\n")[1].split("\n\n  ", 1)[0]
+            self.assertEqual(steps.count("--production-lab"), 1)
+            for required in (
+                "check-agid-security.py --require-complete",
+                "check-dynamic-migration.py --require-complete",
+                "needs.signed-candidate-lifecycle.outputs.matrix_sha256",
+                "github.run_attempt }}-signed-candidate-package-matrix",
+            ):
+                self.assertIn(required, steps)
+        early = workflow.split("  production-module-lab:\n")[1].split(
+            "  production-gate:\n"
+        )[0]
+        self.assertIn(
+            "needs: [mandatory-security-scan, signed-candidate-lifecycle, cloud-ram-fuse-contract]",
+            early,
+        )
+        self.assertIn("github.event_name == 'push'", early)
+        self.assertIn("github.ref == 'refs/heads/" + GATE["BRANCH"] + "'", early)
+        self.assertIn("contents: read", early)
+        self.assertNotIn("secrets.", early)
+        self.assertNotIn("write", early)
+        self.assertNotIn("needs.production-module-lab", workflow)
         self.assertIn(
             "needs.signed-candidate-lifecycle.outputs.matrix_sha256", workflow
         )

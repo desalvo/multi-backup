@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "policy_revision": "r638",
+  "policy_revision": "r639",
   "physical_hardware_required": {
     "rc": false,
     "production": false

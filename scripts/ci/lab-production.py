@@ -24,10 +24,10 @@ def caller(env):
         "GITHUB_REF": ref,
         "GITHUB_EVENT_NAME": "push",
         "GITHUB_WORKFLOW_REF": PROJECT + "/.github/workflows/ci.yml@" + ref,
-        "GITHUB_JOB": "production-gate",
     }
     require(
-        all(env.get(k) == v for k, v in identity.items()),
+        all(env.get(k) == v for k, v in identity.items())
+        and env.get("GITHUB_JOB") in {"production-gate", "production-module-lab"},
         "Unauthorized laboratory profile",
     )
     require(
@@ -151,6 +151,8 @@ def summarize(matrix, service, meta, pin):
         "archive_denials": sum(
             len(d["denied"]) for p in providers for d in p["role_archives"].values()
         ),
+        "qualification_scope": "linux-module-lifecycle-routing-and-native-archive",
+        "requires_separate_build_gate": True,
         "production_software_qualified": True,
         "service_qualification": service,
         "release_authorized": False,

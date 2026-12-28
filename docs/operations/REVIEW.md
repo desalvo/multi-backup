@@ -659,7 +659,11 @@ La r635 corregge un dato di prova OIDC dipendente dall’orologio. Restano invar
 
 [Tre impronte verificate dei metadati Go](../QUALIFICATION_R636.md) hanno eccezioni storiche puntuali. Ricontrollare tutti i controlli e ricostruire in un singolo tentativo.
 
-## r638 · Production software lab / Laboratorio per la qualifica produttiva
+## r639 · Production software lab / Laboratorio per la qualifica produttiva
+
+The read-only Linux job preserves its signed module results if macOS runners are unavailable. All native platforms remain mandatory for the full build.
+
+Il job Linux in sola lettura conserva i risultati firmati dei moduli se mancano runner macOS. Per la build completa restano obbligatorie tutte le piattaforme native.
 
 [Read the acceptance criteria and limits](../QUALIFICATION_R638.md). The branch profile checks signed lifecycle, restored role dispatch and native archive roundtrips for 284 roles on both Linux targets. The service tiers and release checks below remain separate.
 

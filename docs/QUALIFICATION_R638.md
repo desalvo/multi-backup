@@ -1,5 +1,15 @@
 # r638 · Production software qualification on lab data / Qualifica produttiva software con dati di laboratorio
 
+## r639 · Separate decisions for modules and the build / Decisioni distinte per moduli e build
+
+The production-module-lab job qualifies the Linux module contract on the exact branch push. It depends on security scanning, the native signed package matrix and the RAM/FUSE lab. It compiles its own current catalogue and checks both the source-bound decisions and the same-attempt matrix digest. Its read-only job saves the report as try-N-production-module-lab. Check the original Actions job, run, attempt and artifact digest. A local replay cannot authorize a build. A missing job or invalid signature leaves module qualification unconfirmed.
+
+Production Gate repeats verification from the release build and independently emits try-N-production-software-lab. Compare both reports byte for byte when available. It still requires all eight prerequisites. Neither publishers nor build gates consume the early report. Missing macOS, integrated software or packaging results block acceptance of the full build. Do not mix receipts across attempts.
+
+Il job production-module-lab qualifica il contratto dei moduli Linux sul commit del ramo. Attende la scansione di sicurezza, la matrice dei pacchetti firmati e le prove RAM/FUSE. Ricompila il catalogo, controlla i giudizi sul codice e verifica le firme e l’impronta della matrice dello stesso tentativo. Conserva il rapporto in try-N-production-module-lab. Verificare su GitHub l’origine, il numero di tentativo e l’impronta del file. La ripetizione locale serve al riscontro. Un job assente o una firma non valida impediscono di confermare la qualifica.
+
+Production Gate conserva gli otto prerequisiti e ripete la verifica sul catalogo della build ottimizzata. Confrontare i due rapporti byte per byte se disponibili. Il rapporto anticipato non abilita la distribuzione. L’assenza di prove macOS, di integrazione o di confezionamento impedisce l’accettazione dell’intera build. Dopo un nuovo avvio usare solo le misure del tentativo corrispondente.
+
 ## What the decision covers
 
 The owner accepts lab data without physical tests. On the development branch, Production CI checks the signed module lifecycle, authorization and shared archive contract for all 284 roles of 90 modules. It requires both native Linux targets. No hardware observation, tenant access, signing credential for distribution or publication permission follows from this result.
