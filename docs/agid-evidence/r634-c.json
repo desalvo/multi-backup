@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Identità dei processi, isolamento dell’applicazione e vincoli di replica del catalogo per la linea tecnica interna r634.",
+      "rationale": "Ho ricalcolato il digest dei file tracciati, verificato le sezioni dell’allegato C e confrontato le modifiche con il commit 61c5e0939ccabe56818feee8990bc431cf77dc54. La selezione di Git riguarda il collaudo Windows. Restano invariati il processo del server con UID e GID 10001, la riduzione dei privilegi nel pod e il vincolo PostgreSQL di soglia, mittenti distinti, TLS e replay. Ho ripetuto i tre test di isolamento del database e le sette prove di inventario di runtime.",
+      "required": "Confermare sullo stesso tentativo r634 immagine OCI, inventari e prove del catalogo. I controlli interni non attestano la configurazione dell’host di destinazione, la separazione fisica o il failover operativo.",
+      "evidence": [
+        "Dockerfile",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_runtime_inventory.py",
+        "docs/QUALIFICATION_R633.md",
+        ".github/workflows/native-installers-r217.yml"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione del lettore isolato e dei gateway del servizio replicato nella r634.",
+      "rationale": "Ho confrontato le condizioni di rete con la revisione precedente ed eseguito entrambe le regressioni sulla policy delle repliche. Il lettore isolato esclude le uscite e richiede entrambi i selettori del gateway. Il profilo replicato consente l’ingresso del gateway sulla TCP 8080 e le sole uscite verso catalogo e DNS. I controlli lato server sull’origine, sui due segreti e sulle intestazioni proxy restano invariati. La directory Git selezionata dal test Windows non modifica permessi o servizi dei pod.",
+      "required": "Ripetere le verifiche di traffico sulla rete di destinazione. Il profilo del lettore richiede attivazione esplicita, etichette protette, verifica delle regole additive e un plugin che applichi le policy.",
+      "evidence": [
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        "scripts/ci/test-isolated-reader.py",
+        "rust-server/src/security.rs",
+        "tests/test_replica_network.py",
+        "tests/test_windows_helpers.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R633.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Installazione, aggiornamento, revoca e ritorno dei moduli di laboratorio. Selezione del programma Git per il collaudo portabile Windows della r634.",
+      "rationale": "Il log del job 161633865915 sul commit r633 conferma il recupero ibrido installato e l’inventario dei 14 file. PowerShell ha poi tentato di eseguire insieme i tre percorsi Git, prima di estrarre la copia portabile. Fra i tre compare il singolo percorso Git\\cmd\\git.exe sotto Program Files ora richiesto. Ho verificato la sequenza di controllo del file e della versione, la limitazione del PATH per la GUI e il ripristino del PATH originale. Ho eseguito 90 test Python su pacchetti e inventari inclusa la nuova regressione strutturale. I controlli dei quattro eseguibili e le procedure di firma, revoca e ritorno dei moduli sono invariati. Il riscontro riguarda il codice del controllo.",
+      "required": "Rieseguire sul runner Windows r634 la prova portabile, compresi GUI e recupero ibrido. Verificare su host pulito Git e Visual C++ e ripetere le matrici Linux. I dati esaminati per gli undici alberi Cargo descrivono dipendenze potenziali. Servono ancora riscontri sui file distribuiti, sulle licenze e sulle firme. Resta indipendente la decisione A-05.",
+      "evidence": [
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "rust/src/plugin_catalog.rs",
+        "tests/test_windows_helpers.py",
+        "tests/test_component_notices.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_qualification_ledger.py",
+        "docs/NATIVE_PAYLOAD_INVENTORY.md",
+        "docs/QUALIFICATION_R633.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di selezione ambigua del programma esterno, integrità degli archivi e separazione delle autorizzazioni per il laboratorio r634.",
+      "rationale": "Ho confrontato le sezioni dell’allegato D e i rischi documentati con il guasto osservato sul runner. Scegliere una destinazione univoca ed esigere un esito positivo evita di delegare la scelta al contenuto variabile del PATH. Il controllo si ferma se manca il prerequisito. Il runner e la sua installazione di Git restano un confine di fiducia. Il codice del cluster non cambia. Ho rieseguito i 22 test locali sui controlli di identità e destinazione GitHub e PVE/PBS senza operazioni esterne.",
+      "required": "Verificare origine e configurazione del prerequisito sull’host effettivo e riesaminare ogni variazione del runner. Riprovare partizioni e revoche sul nuovo sorgente. Conservare una copia separata e richiedere autorizzazione distinta per le prove con repository privati e guest reali.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R633.md",
+        ".github/workflows/native-installers-r217.yml",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/github-recovery-isolated.sh",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "rust/src/cluster_control.rs",
+        "rust/src/lease_checkpoint.rs",
+        "rust/src/cluster_offline.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Esposizione dei metadati di build, gestione degli accessi e protezione delle copie conservate per la linea tecnica r634.",
+      "rationale": "Ho verificato che il nuovo controllo utilizza il percorso di sistema del programma e non aggiunge informazioni degli utenti ai rapporti. Il dossier di revisione delle 58 dipendenze Rust riporta metadati dei progetti, riferimenti di versione e impronte. I 56 riscontri sui manifesti non equivalgono a un’autorizzazione alla redistribuzione. Superate tre regressioni sulle note dei componenti. I percorsi di monitoraggio, rettifica, vincolo WORM e cancellazione selettiva con audit sono invariati rispetto al codice delle nove prove Rust già riscontrate nella r632.",
+      "required": "Considerare i percorsi e gli identificativi di esecuzione come informazioni correlabili. Limitare accesso, destinatari e durata dei registri. Verificare sul nuovo collaudo rotazione, revoca e pulizia dei temporanei, preservando gli archivi vincolati. Escluse valutazioni di conformità normativa o licenza.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R633.md",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_component_notices.py",
+        "tests/test_windows_helpers.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

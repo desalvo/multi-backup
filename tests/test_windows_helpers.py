@@ -97,6 +97,23 @@ class WindowsHelpers(unittest.TestCase):
                      "Standalone portable GUI self-test failed", "Git prerequisite failed"):
             self.assertIn(word, body)
 
+    def test_windows_multiple_git_installations_cannot_change_portable_launcher(self):
+        flow = yaml.safe_load((WORKFLOWS / "native-installers-r217.yml").read_text())
+        step, = [v for v in flow["jobs"]["win-inno"]["steps"] if "MBR217Portable" in v.get("run", "")]
+        body = step["run"]
+        self.assertNotIn("Get-Command git", body)
+        self.assertNotIn("$git.Source", body)
+        sequence = [r"$gitCmd = Join-Path $env:ProgramFiles 'Git\cmd'",
+                    "$gitExe = Join-Path $gitCmd 'git.exe'",
+                    "Test-Path -LiteralPath $gitExe -PathType Leaf",
+                    "& $gitExe --version", "throw 'Git prerequisite failed'",
+                    r'$env:PATH = "$bin;$gitCmd;$env:SystemRoot\System32;$env:SystemRoot"',
+                    "Start-Process -FilePath (Join-Path $fresh", "finally { $env:PATH = $oldPath }"]
+        positions = [body.index(line) for line in sequence]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(body.count("$gitCmd ="), 1)
+        self.assertEqual(body.count("$gitExe ="), 1)
+
     def test_apple_arm_contention_keeps_both_architectures_and_all_checks(self):
         for workflow, job, group in (("native-installers-r217", "mac-dmg", "installer"),
                                      ("cluster-vault-native", "native", "contract"),

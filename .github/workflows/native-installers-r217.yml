@@ -225,8 +225,12 @@ jobs:
           if ((Get-FileHash -LiteralPath $portable -Algorithm SHA256).Hash.ToLowerInvariant() -cne $zipSha) {
             throw 'Portable package changed'
           }
-          $git = Get-Command git.exe -CommandType Application -ErrorAction Stop
-          & $git.Source --version
+          # Windows runners expose bin, cmd and ucrt64 variants on PATH.
+          # Use the installed 64-bit Git for Windows launcher, never an array or a PATH shadow.
+          $gitCmd = Join-Path $env:ProgramFiles 'Git\cmd'
+          $gitExe = Join-Path $gitCmd 'git.exe'
+          if (!(Test-Path -LiteralPath $gitExe -PathType Leaf)) { throw 'Git for Windows launcher missing' }
+          & $gitExe --version
           if ($LASTEXITCODE -ne 0) { throw 'Git prerequisite failed' }
           $crt = Join-Path ([Environment]::SystemDirectory) 'vcruntime140.dll'
           if (!(Test-Path -LiteralPath $crt -PathType Leaf)) { throw 'Missing x64 Visual C++ runtime' }
@@ -236,7 +240,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Portable helper bytes differ from upstream' }
           $oldPath = $env:PATH
           try {
-            $env:PATH = "$bin;$([IO.Path]::GetDirectoryName($git.Source));$env:SystemRoot\System32;$env:SystemRoot"
+            $env:PATH = "$bin;$gitCmd;$env:SystemRoot\System32;$env:SystemRoot"
             $process = Start-Process -FilePath (Join-Path $fresh 'MultiBackupRust.exe') -WorkingDirectory $fresh -ArgumentList '--self-test' -Wait -PassThru
             if ($process.ExitCode -ne 0) { throw 'Standalone portable GUI self-test failed' }
             & (Join-Path $bin 'gh.exe') --version

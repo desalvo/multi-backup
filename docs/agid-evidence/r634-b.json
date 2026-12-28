@@ -1,0 +1,230 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Ingressi dei moduli, metadati e scelta del comando Git nel laboratorio r634.",
+      "rationale": "Ho ricalcolato il digest dei 1.390 percorsi e confrontato le 35 sezioni con il PDF B verificato. Il job r633 161633865915 ha trattato i tre percorsi Git come un solo comando. La r634 costruisce il percorso da Program Files e due componenti fissi e controlla che il file esista. La nuova regressione respinge la selezione multipla. Ho rieseguito i 46 test Python del piano su XML, richieste e vincoli dei laboratori. Le prove Rust r633 confermano i rifiuti di percorsi impropri su codice invariato.",
+      "required": "Ripetere la prova sul runner Windows r634. Verificare la provenienza del Git installato sul sistema. Nessun input di laboratorio autorizza operazioni sui guest.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "rust/plugins/libvirt/src/inspect.py",
+        "tests/test_libvirt_xml_security.py",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol.rs",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_component_notices.py",
+        "tests/test_runtime_inventory.py",
+        "docs/QUALIFICATION_R633.md"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Controlli lato server, isolamento dei siti e revoca delle sessioni nella linea tecnica r634.",
+      "rationale": "Ho confrontato il delta da 61c5e093 e i rapporti r633. Il codice di autorizzazione è invariato. La prova PG16 con due listener ha confermato il logout anche con una cache locale obsoleta. Il test sugli alias preserva la revoca fra siti. Il browser del catalogo rifiuta ambiti di altri account. Ho rieseguito i 22 test Python sulle autorizzazioni per GitHub e PVE/PBS.",
+      "required": "Riconfermare le prove dinamiche sulla r634. Verificare le deleghe e la loro scadenza per ogni sito connesso o offline prima di usare dati effettivi.",
+      "evidence": [
+        "docs/QUALIFICATION_R633.md",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_windows_helpers.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Segreti di servizio, chiavi locali e separazione delle credenziali nel profilo GitHub pubblico.",
+      "rationale": "Il cambio di percorso nel collaudo Windows non introduce credenziali. Il processo pubblico continua a isolare il token in gh. I log r633 confermano la rotazione OIDC e il rifiuto del deposito mancante, delle chiavi con permessi inadeguati e del deposito in chiaro. I buffer del deposito restano gestiti con Zeroizing. Ripetuti senza errori i 22 test Python dei laboratori.",
+      "required": "Controllare ACL, protezione del supporto e ambiente effettivo dei processi nel sito finale. Riprovare la revoca sul nuovo commit. La verifica del percorso Git non autentica l’installazione.",
+      "evidence": [
+        "rust-server/src/oidc.rs",
+        "rust/src/protected_config.rs",
+        "rust/src/vault.rs",
+        "rust-server/src/monitoring.rs",
+        "rust/plugins/github/src/github_native.rs",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/AGID_AUTOMATION.json"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità degli strumenti, trasporto HTTPS e controllo della sequenza di agente per la r634.",
+      "rationale": "Ho ricontrollato il log r633 dei 34 casi agente HTTPS. CA estranea e revoca hanno lasciato la copia locale senza commit, mentre la perdita della risposta dopo commit ha mantenuto i dati per la riconciliazione. Sono superati i due test Python Patroni. Il nuovo controllo Git interviene dopo il confronto dello ZIP e conserva i vincoli HTTPS e le impronte delle quattro utilità del pacchetto.",
+      "required": "Rieseguire i casi con la build r634 e il test di recupero autonomo. La verifica di versione di Git prova la disponibilità del prerequisito. La catena di fiducia del sistema e le firme di distribuzione restano separate.",
+      "evidence": [
+        "docs/QUALIFICATION_R633.md",
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "rust-server/src/oidc.rs",
+        "tests/test_ha_patrontls_config.py",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/run-installed-cli-qualification.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Preparazione isolata dei file Windows, accessi concorrenti e vincoli sui percorsi degli archivi.",
+      "rationale": "Ho verificato la sequenza della r634 dalla verifica del percorso Git fino al ripristino di PATH nel blocco finally. La prova portabile pretende una destinazione libera e ricontrolla le utilità estratte. La nuova regressione verifica un solo assegnamento per il percorso e per il programma. Ho rieseguito i 28 test Python di famiglia. L’esito r633 sulle richieste concorrenti conferma una sola pubblicazione su server.",
+      "required": "Ripetere su un runner Windows dedicato, con area temporanea protetta da scritture concorrenti e installazione Git affidabile. Verificare separatamente NTFS e i punti di reparse. Non è simulato il guasto elettrico.",
+      "evidence": [
+        "rust-server/src/agent_api.rs",
+        "rust/src/archive.rs",
+        "tests/test_windows_unix.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_runtime_inventory.py",
+        "docs/QUALIFICATION_R633.md"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Riservatezza di audit, monitoraggio e resoconti tecnici r634.",
+      "rationale": "Ho verificato che il nuovo errore relativo al prerequisito Git usa un messaggio fisso. Il rapporto r633 PG16 registra il superamento della prova su revoca e rotazione con cache obsoleta. Le asserzioni escludono cookie e valore CSRF dai due registri. I contatori di monitoraggio escludono i campi non previsti. Ho rieseguito i due test di riservatezza degli artefatti.",
+      "required": "Tenere privati i log grezzi di PowerShell e dei servizi. Controllare nomi e metadati prima di condividere le ricevute. Ripetere la rotazione e i dinieghi di lettura sul nuovo commit.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md",
+        "scripts/ci/component-notices.py",
+        "tests/test_component_notices.py",
+        "scripts/ci/qualification-ledger.py",
+        "docs/QUALIFICATION_R633.md",
+        "tests/test_windows_helpers.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti dei moduli e dei lettori di pacchetti, supervisione dei processi del laboratorio.",
+      "rationale": "La r634 non modifica la memoria delle interfacce native né il lettore degli archivi. Ho controllato nei log Rust r633 le prove sui limiti delle ricevute e sulla terminazione del processo inattivo senza bloccare un lavoro parallelo. I sette test sulla matrice di firma sono passati localmente. La nuova selezione usa un singolo eseguibile. Rimangono i limiti sui byte e i tempi di scaricamento delle utilità.",
+      "required": "Usare solo archivi vincolati a impronte verificate e processi con memoria limitata. Le note delle wheel hanno un limite per singolo documento, mentre il totale decompresso dipende dal contenuto. Ripetere le verifiche di concorrenza. Esclusi processi sganciati e operazioni non interrompibili.",
+      "evidence": [
+        "rust/src/dynamic_task.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/operation_timeout.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/component-notices.py",
+        "tests/test_component_notices.py",
+        "docs/QUALIFICATION_R633.md"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Ripristino senza sostituzione, verifiche del programma installato e prove previste per lo ZIP autonomo.",
+      "rationale": "Ho ricontrollato il log Windows 161633865915 sul commit 61c5e093. Sono riusciti il recupero ibrido installato e il confronto di 14 file. Il successivo errore di selezione di Git ha impedito il recupero portabile. La r634 usa un solo programma e conserva le due esecuzioni distinte del test di recupero. Ho ripetuto i 58 test Python della famiglia. Nel laboratorio PG16 della r633 è positivo anche il recupero senza sostituzione su upload cifrato.",
+      "required": "Rieseguire GUI e recupero ibrido dalla copia autonoma sulla r634 prima di considerare valido il pacchetto. Riconciliare i sette artefatti in un unico tentativo integrato. Escluse promozioni dei ruoli Preview, qualifica produttiva e pubblicazione.",
+      "evidence": [
+        "rust/src/archive.rs",
+        "rust/src/dropbox_client.rs",
+        "rust/plugins/san-common/fc_snapshot.rs",
+        "rust-server/src/agent_api.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/QUALIFICATION_R633.md",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_runtime_inventory.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

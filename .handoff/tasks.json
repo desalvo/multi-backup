@@ -90,6 +90,10 @@
     "title": "Check the 18 source-bound decisions and all three specialist reviews. Reconcile unresolved build and distribution evidence. MB-58 reviewed 2026-12-28. Recheck by December 30 and before the January 6 UTC expiry.",
     "status": "blocked",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/61c5e0939ccabe56818feee8990bc431cf77dc54",
+      "https://github.com/desalvo/multi-backup/actions/runs/52266627211/job/161633865915",
+      "https://github.com/desalvo/multi-backup/actions/runs/52266626417",
+      "https://github.com/desalvo/multi-backup/actions/runs/52266626403",
       "https://github.com/desalvo/multi-backup/commit/d81ae29da49ca122ed78addfb5aa1d9f90ac8d02",
       "https://github.com/desalvo/multi-backup/actions/runs/52138806662/attempts/6",
       "https://github.com/desalvo/multi-backup/actions/runs/52138806500/job/161296672212",
@@ -468,8 +472,12 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Recheck the integrated trial on one attempt, including the Apple ARM vault, Windows portable recovery and new OCI/LXC notice inventories. Reconcile all seven package digests before using a bundle.",
+    "title": "Repeat portable GUI and hybrid recovery with a single Git launcher. Verify all ARM jobs, OCI/LXC inventories and seven package hashes in one attempt.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/61c5e0939ccabe56818feee8990bc431cf77dc54",
+      "https://github.com/desalvo/multi-backup/actions/runs/52266627211/job/161633865915",
+      "https://github.com/desalvo/multi-backup/actions/runs/52266626417",
+      "https://github.com/desalvo/multi-backup/actions/runs/52266626403",
       "https://github.com/desalvo/multi-backup/commit/d81ae29da49ca122ed78addfb5aa1d9f90ac8d02",
       "https://github.com/desalvo/multi-backup/actions/runs/52138806662/attempts/6",
       "https://github.com/desalvo/multi-backup/actions/runs/52138806500/job/161296672212",

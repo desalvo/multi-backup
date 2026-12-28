@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [d81ae29da49ca122ed78addfb5aa1d9f90ac8d02](https://github.com/desalvo/multi-backup/commit/d81ae29da49ca122ed78addfb5aa1d9f90ac8d02).
+Baseline source commit: [61c5e0939ccabe56818feee8990bc431cf77dc54](https://github.com/desalvo/multi-backup/commit/61c5e0939ccabe56818feee8990bc431cf77dc54).
 
-r633 records three internal AI specialist assessments for A-03, pins Windows helpers, tests the portable copy, verifies package notices and queues scarce Apple ARM runners. Use the exact-source review matrix for decisions. No release or field action authorized.
+r634 selects one installed Git for Windows launcher for the isolated ZIP test. Retain the three A-03 specialist reports and reassess the exact source. No field change or distribution.
 
-r632 attempt 6 passed 98 jobs. No Apple ARM runner was assigned to the vault job. The trial gate failed. A separate vault job passed on the same SHA. Production stopped on A-03 and A-05. Repeat all checks on r633 and keep all attempts separate.
+The r633 Windows runner passed installed recovery and the 14-file inventory, then tried three Git paths as a single command. Repeat standalone recovery and all integrated checks on one attempt. Reconcile all seven packages and the remaining A-05 evidence.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -22,7 +22,7 @@ r632 attempt 6 passed 98 jobs. No Apple ARM runner was assigned to the vault job
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r633-a.json) · [B](docs/agid-evidence/r633-b.json) · [C and D](docs/agid-evidence/r633-c.json)
+- [A](docs/agid-evidence/r634-a.json) · [B](docs/agid-evidence/r634-b.json) · [C and D](docs/agid-evidence/r634-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)
@@ -62,7 +62,7 @@ r632 attempt 6 passed 98 jobs. No Apple ARM runner was assigned to the vault job
 - **MB-04** (in_progress) 180 package recoveries and matching module hashes, 568 role checks, 1,704 denials and 21 recovery routes. Lab scope 166/284. Obtain three authorized production receipts per module. Keep 118 Preview roles excluded.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
-- **MB-07** (in_progress) Recheck the integrated trial on one attempt, including the Apple ARM vault, Windows portable recovery and new OCI/LXC notice inventories. Reconcile all seven package digests before using a bundle.
+- **MB-07** (in_progress) Repeat portable GUI and hybrid recovery with a single Git launcher. Verify all ARM jobs, OCI/LXC inventories and seven package hashes in one attempt.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

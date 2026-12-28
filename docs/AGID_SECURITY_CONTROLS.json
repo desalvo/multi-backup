@@ -65,10 +65,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r633-a.json",
-        "record_sha256": "ae6855c9c12d72b8a9ce51b30c454531e08389dea65407306a6afd4b53b9dfc1",
-        "rationale": "Ho confrontato le sezioni 6.1, 6.3 e 6.10 con le responsabilità assegnate e con le prove richieste prima di modificare ciascuna interfaccia. La verifica della provenienza degli strumenti Windows resta in carico al responsabile della build. Restano distinti l’esame IA e il potere del titolare di autorizzare il rilascio. Ho rieseguito i 19 test associati, inclusi i vincoli sui 166 ruoli ammessi al laboratorio e sui 118 esclusi.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-a.json",
+        "record_sha256": "92d9f757f2bbe8ec294931360e974ea6bfbf27d1f5d0f76a9b56e14ca73b83ce",
+        "rationale": "Il responsabile della build deve verificare sia le dipendenze incluse sia i prerequisiti forniti dal sistema. Il nuovo controllo Windows interrompe la prova quando manca il programma Git atteso e conserva la verifica del ripristino. Restano in vigore la separazione fra operatore, revisori e titolare, le esercitazioni per interfaccia e le limitazioni dei 118 ruoli Preview. Ho rieseguito i 19 test associati con esito positivo."
       }
     },
     {
@@ -188,10 +188,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r633-a.json",
-        "record_sha256": "ae6855c9c12d72b8a9ce51b30c454531e08389dea65407306a6afd4b53b9dfc1",
-        "rationale": "Come revisore distinto dallo sviluppo ho confrontato la modifica con d81ae29da49ca122ed78addfb5aa1d9f90ac8d02. Ho ricalcolato l’impronta sui modi e sui blob dell’indice Git. Coincide con quella calcolata sui file dal validatore. Le sintesi dei tre revisori sono incluse nel calcolo. Ho riscontrato il rifiuto di decisioni prive di una delle sintesi e superato i 16 test di tracciabilità e separazione. Il collaudo automatico non assegna approvazioni.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-a.json",
+        "record_sha256": "92d9f757f2bbe8ec294931360e974ea6bfbf27d1f5d0f76a9b56e14ca73b83ce",
+        "rationale": "Ho ricalcolato l’impronta sulle modalità tracciate e sui byte locali della r634 e verificato la concordanza con il validatore. L’indice alla presa in esame conteneva ancora la r633. Le tre sintesi e la mappatura delle sezioni sono invariate e incluse nel controllo di integrità. Ho ripetuto i 16 test di tracciabilità e separazione. Restano indipendenti i giudizi degli altri revisori e del titolare del rilascio."
       }
     },
     {
@@ -381,10 +381,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r633-a.json",
-        "record_sha256": "ae6855c9c12d72b8a9ce51b30c454531e08389dea65407306a6afd4b53b9dfc1",
-        "rationale": "Ho esaminato le tre sintesi autorizzate e le relative esclusioni rispetto alle sezioni 4.3, 6.6 e 6.7. Sul commit d81ae29 la prova 52138806662, tentativo 6, ha confermato il recupero con le quattro CLI installate, 34 casi Windows e 21 confronti. Ho verificato la correzione del percorso Git Windows e i 14 file portabili. Le altre due revisioni documentano fra l’altro la revoca fra repliche, la conservazione dei dati dopo interruzione e 1.704 dinieghi di avvio su 568 verifiche di ruolo. Il job ARM del vault annullato impedisce l’assemblaggio. Le prove riuscite sullo stesso sorgente in altre esecuzioni restano separate. La r633 non cambia il codice delle applicazioni. Ho riesaminato la preparazione dei pacchetti e le code CI, confrontato i quattro strumenti Windows con i medesimi byte originali ed eseguito 95 test associati. Ruff e Bandit sui rispettivi file Python modificati non hanno segnalato problemi bloccanti. Accetto questa evidenza specialistica per il solo perimetro interno definito dal titolare.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-a.json",
+        "record_sha256": "92d9f757f2bbe8ec294931360e974ea6bfbf27d1f5d0f76a9b56e14ca73b83ce",
+        "rationale": "Ho riconfermato i tre pareri specialistici sulle interfacce client, server e moduli rispetto alle sezioni 4.3, 6.6 e 6.7. Il codice applicativo resta invariato. Le prove precedenti coprono fra l’altro il ripristino protetto, la revoca fra repliche e 1.704 dinieghi di avvio. Sulla r633 risultano anche 16 casi PG e 34 casi agente HTTPS. Il log 161633865915 conferma recupero installato e inventario di 14 file prima del fallimento per tre percorsi Git invocati insieme. La r634 seleziona il solo launcher in Git/cmd, verifica presenza e avvio prima della prova portabile e ripristina il percorso di ricerca. Ho rieseguito 96 test con esito positivo, compresa la nuova regressione strutturale, e controllato con Ruff il test modificato. L’approvazione tecnica interna riguarda queste evidenze e il riesame della modifica. Non dichiara superata la nuova prova Windows."
       }
     },
     {
@@ -445,10 +445,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r633-a.json",
-        "record_sha256": "ae6855c9c12d72b8a9ce51b30c454531e08389dea65407306a6afd4b53b9dfc1",
-        "rationale": "Ho verificato che i manifest Python sono invariati e che il job 161457563551 ha applicato la sola deroga temporanea MB-58. Ho rieseguito i 18 test associati. L’eccezione è subordinata al doppio controllo dei manifest e alla verifica degli aggiornamenti disponibili. L’operatore deve sospendere il percorso interessato se cambia il rischio. La versione stabile è esclusa.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-a.json",
+        "record_sha256": "92d9f757f2bbe8ec294931360e974ea6bfbf27d1f5d0f76a9b56e14ca73b83ce",
+        "rationale": "La r634 non cambia le dipendenze applicative, i manifest Python o la procedura MB-58. La selezione di Git sul runner richiede di verificare la disponibilità del programma a ogni esecuzione. Ho riconfermato la gestione separata dei rischi di build e delle segnalazioni di sicurezza. Tutti i 18 test associati sono riusciti. La deroga temporanea rimane limitata al ramo di prova sotto le condizioni originarie."
       }
     },
     {
@@ -578,10 +578,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r633-a.json",
-        "record_sha256": "ae6855c9c12d72b8a9ce51b30c454531e08389dea65407306a6afd4b53b9dfc1",
-        "rationale": "Ho verificato le cinque risorse desktop e i quattro inventari nativi della r632, inclusa la corrispondenza dei 14 file portabili con quelli installati e dei quattro strumenti Windows con gli archivi ufficiali. Ho ripetuto i controlli della r633 su questi byte e superato gli 87 test associati. Le note risultano presenti per 157 e 149 pacchetti LXC alla rilettura. Il controllo dei 555 archivi Rust e delle 16 wheel lascia 58 crate senza un file di attribuzione riconosciuto. Le note reperite alla radice di 54 progetti o dipendenze richiedono ancora un giudizio di applicabilità. Mancano il riscontro sui due riferimenti OCI, la riconciliazione dei componenti effettivamente collegati o caricati e la provenienza autenticata per la distribuzione.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-a.json",
+        "record_sha256": "92d9f757f2bbe8ec294931360e974ea6bfbf27d1f5d0f76a9b56e14ca73b83ce",
+        "rationale": "La r633 ha confermato il ripristino installato e il confronto con lo ZIP. La correzione della r634 riguarda la successiva prova su Windows. Gli 88 test associati sono riusciti. Gli 11 grafi Cargo della r633 selezionano 451 dei 555 archivi. Dei 58 privi di nota riconosciuta, 29 compaiono nei grafi analizzati. Per 28 esistono note a monte di cui verificare l’applicabilità. Per dispatch 0.2.0 su entrambi i Mac ho riscontrato la dichiarazione MIT e l’assenza di una nota separata alla revisione esaminata. I grafi da soli non documentano il contenuto effettivo dei binari. Mancano ancora la riconciliazione conclusiva delle build e la provenienza autenticata per la distribuzione."
       }
     },
     {
@@ -718,10 +718,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r633-b.json",
-        "record_sha256": "1f5beaa7bd2871b5fb71845f665265d77c71d3edfeacc55b72330516db2531f0",
-        "rationale": "Ho ricalcolato l’impronta dai 1.390 percorsi inclusi nell’indice e verificato il PDF B. Ho rieseguito i 46 test Python della famiglia e le prove dei nuovi lettori. Il testimone SQL ammette un solo formato e usa un valore letterale. Il lettore XML esclude entità e DTD. Il lettore Windows seleziona nomi univoci e controlla i byte. Quello dei componenti verifica origine, nome e versione degli archivi locali e rifiuta metadati ambigui e percorsi non ammessi. I due test Rust risultano positivi sulla r632, con codice invariato.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-b.json",
+        "record_sha256": "88bc3cec7d2e27d0e194681fa95681acd866e6ad512ccaea1d66f7b3b9c083e3",
+        "rationale": "Ho ricalcolato il digest dei 1.390 percorsi e confrontato le 35 sezioni con il PDF B verificato. Il job r633 161633865915 ha trattato i tre percorsi Git come un solo comando. La r634 costruisce il percorso da Program Files e due componenti fissi e controlla che il file esista. La nuova regressione respinge la selezione multipla. Ho rieseguito i 46 test Python del piano su XML, richieste e vincoli dei laboratori. Le prove Rust r633 confermano i rifiuti di percorsi impropri su codice invariato."
       }
     },
     {
@@ -859,10 +859,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r633-b.json",
-        "record_sha256": "1f5beaa7bd2871b5fb71845f665265d77c71d3edfeacc55b72330516db2531f0",
-        "rationale": "Ho verificato nei log r632 dei job 161457564324 e 161457568400 il rifiuto del logout con origine o CSRF errati e la revoca effettiva sulle due repliche anche con cache locale obsoleta. Il job 161460377981 conferma che la rettifica di un alias dopo la revoca non ripristina i diritti. La r633 conserva i percorsi applicativi. I 22 test Python ripetuti localmente confermano i limiti del laboratorio GitHub e PVE/PBS.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-b.json",
+        "record_sha256": "88bc3cec7d2e27d0e194681fa95681acd866e6ad512ccaea1d66f7b3b9c083e3",
+        "rationale": "Ho confrontato il delta da 61c5e093 e i rapporti r633. Il codice di autorizzazione è invariato. La prova PG16 con due listener ha confermato il logout anche con una cache locale obsoleta. Il test sugli alias preserva la revoca fra siti. Il browser del catalogo rifiuta ambiti di altri account. Ho rieseguito i 22 test Python sulle autorizzazioni per GitHub e PVE/PBS."
       }
     },
     {
@@ -998,10 +998,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r633-b.json",
-        "record_sha256": "1f5beaa7bd2871b5fb71845f665265d77c71d3edfeacc55b72330516db2531f0",
-        "rationale": "La r633 lascia invariati i moduli che gestiscono credenziali. Il profilo pubblico ricostruisce l’ambiente dei processi e concede il token soltanto a gh. Sono confermati sulla r632 il rifiuto di file non privati o collegati, la nuova lettura dopo rotazione OIDC e il blocco se il segreto manca. Il deposito protegge con Zeroizing i buffer decifrati. Ho ripetuto i 22 test Python relativi ai flussi dei laboratori.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-b.json",
+        "record_sha256": "88bc3cec7d2e27d0e194681fa95681acd866e6ad512ccaea1d66f7b3b9c083e3",
+        "rationale": "Il cambio di percorso nel collaudo Windows non introduce credenziali. Il processo pubblico continua a isolare il token in gh. I log r633 confermano la rotazione OIDC e il rifiuto del deposito mancante, delle chiavi con permessi inadeguati e del deposito in chiaro. I buffer del deposito restano gestiti con Zeroizing. Ripetuti senza errori i 22 test Python dei laboratori."
       }
     },
     {
@@ -1140,10 +1140,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r633-b.json",
-        "record_sha256": "1f5beaa7bd2871b5fb71845f665265d77c71d3edfeacc55b72330516db2531f0",
-        "rationale": "Ho verificato la ricevuta Windows con 34 casi e il log HTTPS del job 161457568400 della r632. Il rifiuto della CA estranea e la revoca hanno conservato la copia locale. Il controllo OIDC respinge il trasporto in chiaro. Ho ripetuto i due test Patroni e confrontato i quattro programmi Windows del pacchetto r632 con i tre ZIP a monte. I nuovi controlli richiedono dimensioni e SHA-256 esatti. Il nuovo lettore di age e gh consente soltanto HTTPS anche nei reindirizzamenti.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-b.json",
+        "record_sha256": "88bc3cec7d2e27d0e194681fa95681acd866e6ad512ccaea1d66f7b3b9c083e3",
+        "rationale": "Ho ricontrollato il log r633 dei 34 casi agente HTTPS. CA estranea e revoca hanno lasciato la copia locale senza commit, mentre la perdita della risposta dopo commit ha mantenuto i dati per la riconciliazione. Sono superati i due test Python Patroni. Il nuovo controllo Git interviene dopo il confronto dello ZIP e conserva i vincoli HTTPS e le impronte delle quattro utilità del pacchetto."
       }
     },
     {
@@ -1267,10 +1267,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r633-b.json",
-        "record_sha256": "1f5beaa7bd2871b5fb71845f665265d77c71d3edfeacc55b72330516db2531f0",
-        "rationale": "Ho ripetuto i 28 test Python di famiglia e provato il rifiuto di un secondo collegamento al programma verificato in un’area temporanea. La preparazione usa creazione esclusiva e controlla i quattro file prima dell’uso. Il lettore Debian interpreta un solo alias interno nell’indice, senza seguirlo sul filesystem. I test rifiutano conflitti, catene e versioni diverse. I due caricamenti concorrenti sul server r632 hanno pubblicato un solo risultato nel job 161460378031.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-b.json",
+        "record_sha256": "88bc3cec7d2e27d0e194681fa95681acd866e6ad512ccaea1d66f7b3b9c083e3",
+        "rationale": "Ho verificato la sequenza della r634 dalla verifica del percorso Git fino al ripristino di PATH nel blocco finally. La prova portabile pretende una destinazione libera e ricontrolla le utilità estratte. La nuova regressione verifica un solo assegnamento per il percorso e per il programma. Ho rieseguito i 28 test Python di famiglia. L’esito r633 sulle richieste concorrenti conferma una sola pubblicazione su server."
       }
     },
     {
@@ -1380,10 +1380,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r633-b.json",
-        "record_sha256": "1f5beaa7bd2871b5fb71845f665265d77c71d3edfeacc55b72330516db2531f0",
-        "rationale": "Ho confrontato le asserzioni di rotazione con il job PG16 161457568400 della r632. Il registro precedente e quello nuovo non contengono token di sessione o CSRF. I test del monitor confermano l’esclusione di dati identificativi e manifesti di ripristino. Le due regressioni locali sugli artefatti riservati sono superate. Il nuovo riepilogo dei componenti conserva dichiarazioni limitate, nomi delle note e impronte senza copiare il testo integrale dei file di attribuzione.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-b.json",
+        "record_sha256": "88bc3cec7d2e27d0e194681fa95681acd866e6ad512ccaea1d66f7b3b9c083e3",
+        "rationale": "Ho verificato che il nuovo errore relativo al prerequisito Git usa un messaggio fisso. Il rapporto r633 PG16 registra il superamento della prova su revoca e rotazione con cache obsoleta. Le asserzioni escludono cookie e valore CSRF dai due registri. I contatori di monitoraggio escludono i campi non previsti. Ho rieseguito i due test di riservatezza degli artefatti."
       }
     },
     {
@@ -1495,10 +1495,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r633-b.json",
-        "record_sha256": "1f5beaa7bd2871b5fb71845f665265d77c71d3edfeacc55b72330516db2531f0",
-        "rationale": "Ho ripetuto i sette test sulla matrice di firma. La ricevuta del tentativo 6 della r632 conferma i quattro test Rust del piano, con sorgenti invariati. Il processo dei moduli limita richieste e risposte a 64 KiB e controlla la lunghezza restituita. L’estrazione delle utilità Windows verifica la dimensione prevista prima della copia. Per le note la lettura limita ciascun documento a 4 MiB e ammette solo componenti associati alle impronte verificate.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-b.json",
+        "record_sha256": "88bc3cec7d2e27d0e194681fa95681acd866e6ad512ccaea1d66f7b3b9c083e3",
+        "rationale": "La r634 non modifica la memoria delle interfacce native né il lettore degli archivi. Ho controllato nei log Rust r633 le prove sui limiti delle ricevute e sulla terminazione del processo inattivo senza bloccare un lavoro parallelo. I sette test sulla matrice di firma sono passati localmente. La nuova selezione usa un singolo eseguibile. Rimangono i limiti sui byte e i tempi di scaricamento delle utilità."
       }
     },
     {
@@ -1724,10 +1724,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r633-b.json",
-        "record_sha256": "1f5beaa7bd2871b5fb71845f665265d77c71d3edfeacc55b72330516db2531f0",
-        "rationale": "Ho ripetuto i 58 test Python della famiglia. Nel tentativo 6 della r632 ho verificato 180 recuperi dei pacchetti e 1.704 dinieghi prima dell’avvio. Le impronte dei 14 file portabili Windows coincidono con l’inventario installato. Il nuovo validatore ha accettato le attribuzioni di 157 e 149 pacchetti dei due inventari LXC ricalcolati. La r633 richiede un ulteriore ripristino ibrido dalla copia portabile. Le prove locali confermano il rifiuto delle discrepanze tra i rapporti.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-b.json",
+        "record_sha256": "88bc3cec7d2e27d0e194681fa95681acd866e6ad512ccaea1d66f7b3b9c083e3",
+        "rationale": "Ho ricontrollato il log Windows 161633865915 sul commit 61c5e093. Sono riusciti il recupero ibrido installato e il confronto di 14 file. Il successivo errore di selezione di Git ha impedito il recupero portabile. La r634 usa un solo programma e conserva le due esecuzioni distinte del test di recupero. Ho ripetuto i 58 test Python della famiglia. Nel laboratorio PG16 della r633 è positivo anche il recupero senza sostituzione su upload cifrato."
       }
     },
     {
@@ -1827,10 +1827,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r633-c.json",
-        "record_sha256": "5ea096cfb1f78d28e89027ce693e4cf6278abb209dfd7f19ecd8d5f2d2526476",
-        "rationale": "Ho ricalcolato l’impronta su una copia estratta dall’indice e verificato le sezioni dell’allegato C. Il processo del server usa UID e GID 10001. Il manifesto Helm disabilita il token automatico, l’aumento dei privilegi e la scrittura sulla radice. PostgreSQL richiede la soglia configurata, mittenti distinti, TLS e conferma del replay. Superate tre prove locali di isolamento. Ho confrontato i file Rust e i manifesti di distribuzione indicizzati nella prova r632 con quelli attuali. Restano invariati. Il nuovo controllo OCI verifica utente, livelli e inventario.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-c.json",
+        "record_sha256": "338008b6bc6ea5653cf9e9195f098b81bdc5b10e05fb3c43b686296f2f5da195",
+        "rationale": "Ho ricalcolato il digest dei file tracciati, verificato le sezioni dell’allegato C e confrontato le modifiche con il commit 61c5e0939ccabe56818feee8990bc431cf77dc54. La selezione di Git riguarda il collaudo Windows. Restano invariati il processo del server con UID e GID 10001, la riduzione dei privilegi nel pod e il vincolo PostgreSQL di soglia, mittenti distinti, TLS e replay. Ho ripetuto i tre test di isolamento del database e le sette prove di inventario di runtime."
       }
     },
     {
@@ -1903,10 +1903,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r633-c.json",
-        "record_sha256": "5ea096cfb1f78d28e89027ce693e4cf6278abb209dfd7f19ecd8d5f2d2526476",
-        "rationale": "Il profilo esplicito del lettore richiede deposito in sola lettura, gateway selezionato per pod e namespace e nessuna uscita. Le repliche ammettono il gateway sulla TCP 8080 e possono contattare il catalogo sulla TCP 5432 e il DNS sulla porta 53. Il catalogo non ha uscite consentite dalla policy. Superate le due regressioni della rete replicata. La ricevuta del tentativo 6 della r632 conferma i tre test Rust invariati su origine, segreti distinti e proxy. Il download degli strumenti Windows riguarda il runner e non estende le autorizzazioni dei pod.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-c.json",
+        "record_sha256": "338008b6bc6ea5653cf9e9195f098b81bdc5b10e05fb3c43b686296f2f5da195",
+        "rationale": "Ho confrontato le condizioni di rete con la revisione precedente ed eseguito entrambe le regressioni sulla policy delle repliche. Il lettore isolato esclude le uscite e richiede entrambi i selettori del gateway. Il profilo replicato consente l’ingresso del gateway sulla TCP 8080 e le sole uscite verso catalogo e DNS. I controlli lato server sull’origine, sui due segreti e sulle intestazioni proxy restano invariati. La directory Git selezionata dal test Windows non modifica permessi o servizi dei pod."
       }
     },
     {
@@ -2018,10 +2018,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r633-c.json",
-        "record_sha256": "5ea096cfb1f78d28e89027ce693e4cf6278abb209dfd7f19ecd8d5f2d2526476",
-        "rationale": "Ho verificato dimensioni e SHA-256 dei tre ZIP e confrontato i quattro eseguibili con la copia portabile della r632, prima di valutarne il nuovo controllo in preparazione, installazione ed estrazione. Ho ripetuto 89 test Python sui pacchetti e gli inventari, inclusi i rifiuti per byte difformi, nomi ambigui e collegamenti. Il controllo dei rapporti LXC rielaborati ha accettato 157 e 149 identità con cinque riferimenti condivisi per immagine. Nella r632 il job 161465033426 ha verificato 180 ripristini e cicli di aggiornamento e ritorno con chiavi di prova e 1.704 dinieghi dopo il ripristino. Le verifiche misurano il comportamento dei controlli interni.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-c.json",
+        "record_sha256": "338008b6bc6ea5653cf9e9195f098b81bdc5b10e05fb3c43b686296f2f5da195",
+        "rationale": "Il log del job 161633865915 sul commit r633 conferma il recupero ibrido installato e l’inventario dei 14 file. PowerShell ha poi tentato di eseguire insieme i tre percorsi Git, prima di estrarre la copia portabile. Fra i tre compare il singolo percorso Git\\cmd\\git.exe sotto Program Files ora richiesto. Ho verificato la sequenza di controllo del file e della versione, la limitazione del PATH per la GUI e il ripristino del PATH originale. Ho eseguito 90 test Python su pacchetti e inventari inclusa la nuova regressione strutturale. I controlli dei quattro eseguibili e le procedure di firma, revoca e ritorno dei moduli sono invariati. Il riscontro riguarda il codice del controllo."
       }
     },
     {
@@ -2213,10 +2213,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r633-c.json",
-        "record_sha256": "5ea096cfb1f78d28e89027ce693e4cf6278abb209dfd7f19ecd8d5f2d2526476",
-        "rationale": "Ho confrontato le sezioni dell’allegato D e i rischi assegnati ai responsabili con i flussi effettivi. La verifica del programma prima dell’avvio e il confronto tra copia installata e portabile limitano il rischio di sostituzione. Rimangono la fiducia nella selezione delle impronte, nell’isolamento del runner e nella disponibilità della piattaforma. Ho ripetuto i 22 controlli locali su identità, autorizzazioni e destinazioni GitHub e PVE/PBS. La prova r632 registra inoltre i tre test Rust su partizioni, revoca della concessione e integrità della copia offline, invariati nella r633.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-c.json",
+        "record_sha256": "338008b6bc6ea5653cf9e9195f098b81bdc5b10e05fb3c43b686296f2f5da195",
+        "rationale": "Ho confrontato le sezioni dell’allegato D e i rischi documentati con il guasto osservato sul runner. Scegliere una destinazione univoca ed esigere un esito positivo evita di delegare la scelta al contenuto variabile del PATH. Il controllo si ferma se manca il prerequisito. Il runner e la sua installazione di Git restano un confine di fiducia. Il codice del cluster non cambia. Ho rieseguito i 22 test locali sui controlli di identità e destinazione GitHub e PVE/PBS senza operazioni esterne."
       }
     },
     {
@@ -2263,10 +2263,10 @@
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r633-c.json",
-        "record_sha256": "5ea096cfb1f78d28e89027ce693e4cf6278abb209dfd7f19ecd8d5f2d2526476",
-        "rationale": "Il nuovo inventario registra identificativi tecnici dei componenti, dichiarazioni di licenza limitate e impronte delle note. Ho esaminato la selezione dei campi e ripetuto i tre test dei metadati dei componenti. I nove controlli Rust indicati nella ricevuta r632 riguardano codice invariato. Limitano i dati di monitoraggio, preservano la titolarità dopo rettifica e revoca e verificano blocco WORM, marcatori alterati e cancellazione selettiva con audit. I percorsi relativi nel registro di cancellazione e i riferimenti di esecuzione restano potenzialmente correlabili.",
-        "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814"
+        "source_sha256": "f069b2ba057c2ac2eaaf17b81458fe357360733e27048b0bc262d993e6d7d7a8",
+        "record": "docs/agid-evidence/r634-c.json",
+        "record_sha256": "338008b6bc6ea5653cf9e9195f098b81bdc5b10e05fb3c43b686296f2f5da195",
+        "rationale": "Ho verificato che il nuovo controllo utilizza il percorso di sistema del programma e non aggiunge informazioni degli utenti ai rapporti. Il dossier di revisione delle 58 dipendenze Rust riporta metadati dei progetti, riferimenti di versione e impronte. I 56 riscontri sui manifesti non equivalgono a un’autorizzazione alla redistribuzione. Superate tre regressioni sulle note dei componenti. I percorsi di monitoraggio, rettifica, vincolo WORM e cancellazione selettiva con audit sono invariati rispetto al codice delle nove prove Rust già riscontrate nella r632."
       }
     }
   ]
