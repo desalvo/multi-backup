@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Confinamento di server, database e processi di laboratorio della r638 per il collaudo produttivo del software.",
+      "rationale": "Ho ricalcolato il digest su 1.403 file dell’indice Git, confermato il risultato del validatore e confrontato le sezioni dell’allegato C. Il delta rispetto a 8bcd8a7dd1859bef772e4cc851be21c0fb7c8b41 conserva l’utente 10001, la radice in sola lettura, seccomp e la rimozione delle capability nel deployment. Le tre prove locali di isolamento del database sono passate. I nuovi processi di laboratorio usano directory private, file temporanei riservati e un controllo dei permessi sul file ripristinato. La ricevuta 52345575588 della r637 documenta i tre controlli Rust su esclusione degli scrittori obsoleti, soglia sincrona e TLS PostgreSQL, rimasti invariati.",
+      "required": "Ripetere sul commit r638 i controlli di isolamento e replica e verificare entrambe le architetture Linux nei job ospitati. La decisione riguarda la configurazione software. La segregazione effettiva degli host e la loro amministrazione dipendono dall’ambiente operativo.",
+      "evidence": [
+        "Dockerfile",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "tests/test_db_network_isolation_r081.py",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/lab-role-data.py",
+        "docs/QUALIFICATION_R638.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi e segmentazione di lettore, repliche e flusso di qualifica software sul ramo di sviluppo.",
+      "rationale": "Ho ripetuto entrambe le prove della rete replicata. La regola di ingresso abbina namespace e pod del gateway sulla TCP 8080. Le repliche possono raggiungere il catalogo sulla TCP 5432 e il DNS di sistema sulla porta 53. Il lettore isolato richiede un deposito in sola lettura ed esclude servizi delegati e uscite. I workflow dichiarano accesso in lettura al contenuto. Ho controllato i vincoli del nuovo profilo su repository, ramo, evento, workflow, job e runner. I test rifiutano main, tag, pull request e contesti incoerenti. Il collaudo conserva la separazione delle quattro uscite locali AFS e iCloud.",
+      "required": "Confermare le prove di traffico e le regole del proxy sul commit integrato. Per un’installazione verificare chi gestisce le etichette, le policy additive e l’applicazione delle regole da parte del plugin di rete. Il lettore isolato richiede attivazione esplicita.",
+      "evidence": [
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        "tests/test_replica_network.py",
+        "rust-server/src/security.rs",
+        "docs/INTERNAL_QUALIFICATION.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Installazione, aggiornamento, ritorno alla versione autorizzata, revoca e firma delle osservazioni con chiavi di laboratorio.",
+      "rationale": "Ho ripetuto localmente il ciclo del modulo MEGA su Linux x86_64 con chiave monouso. Ho verificato il ritorno al digest iniziale e il collegamento della firma Ed25519 alla registrazione. Dopo il recupero, per ognuno dei quattro ruoli, rimozione del permesso, revoca del firmatario e revoca del digest hanno impedito l’avvio. Le quattro prove con il motore comune hanno riletto e ripristinato i byte e respinto dodici operazioni errate. La raccolta e il controllo finale verificano firma, ruoli e identità della build. Le due matrici r637, esecuzioni 52345575588 e 52345575570, attestano solo il precedente ciclo di laboratorio.",
+      "required": "Confrontare sulla r638 la matrice originale e l’impronta del job, 180 registrazioni firmate, 12 chiavi e 568 prove di archivio per singolo tentativo. Verificare anche la CI integrata sul medesimo commit. I campioni comuni e le richieste intenzionalmente non valide ai moduli lasciano invariato il perimetro dei servizi. Per distribuire occorrono firme stabili e autorizzazione separata.",
+      "evidence": [
+        "rust/src/plugin_catalog.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py",
+        ".github/workflows/signed-candidate-packages.yml",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/QUALIFICATION_R638.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di perdita di dati, riuso di prove e attribuzione errata della qualifica tra modulo, runner, raccolta e decisione finale.",
+      "rationale": "Ho confrontato il registro dei rischi con le sezioni dell’allegato D. Una sostituzione di archivio o un rapporto attribuito alla build sbagliata può rendere inattendibile una decisione di recupero. Ho verificato il legame dei campioni con commit, esecuzione, tentativo, architettura, ruolo e pacchetto e il confronto con l’impronta trasmessa dal job. I sei test del nuovo profilo includono rifiuto di riuso, modifica dei ruoli, JSON duplicato e cambi di contesto. Ho ricontrollato due serie da 568 osservazioni locali con le matrici storiche r637. Le 22 regressioni locali GitHub e PVE/PBS sono passate. Le prove precedenti su partizioni, revoca e catalogo cifrato riguardano codice invariato.",
+      "required": "La fiducia rimane nel workflow e nei runner. Una chiave generata localmente o un file firmato da solo non prova l’origine del job. In caso di discordanza sospendere l’accettazione, isolare le prove e ripetere l’intero tentativo. Riesaminare il rischio di replica obsoleta dopo modifiche alla topologia. Tenere separati i 166 ruoli delimitati e i 118 in anteprima.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R638.md",
+        "rust/src/cluster_control.rs",
+        "rust/src/lease_checkpoint.rs",
+        "rust/src/cluster_offline.rs",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "tests/test_lab_production.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione, accesso, conservazione e recupero dei dati nella qualifica software con campioni sintetici.",
+      "rationale": "Ho seguito i dati dal campione sintetico al rapporto. La prova MEGA locale non ha riportato nella registrazione firmata la chiave privata né i percorsi di lavoro controllati. I campioni sono riproducibili dai semi e dal contesto pubblicati nella matrice. La verifica indipendente legge il membro atteso senza estrarlo sul filesystem. Il ripristino su destinazione occupata ha conservato i dati esistenti. I workflow richiedono 14 giorni di conservazione per i risultati parziali e 30 per matrice e rapporto. Le nove prove Rust della r637 su monitoraggio, titolarità, rettifica, vincoli WORM e cancellazione con audit riguardano componenti invariati.",
+      "required": "Usare soltanto campioni sintetici. Limitare l’accesso agli artefatti e ai log perché commit, esecuzioni e impronte rimangono correlabili. Verificare la pulizia dopo interruzioni, la scadenza degli artefatti e le nuove esportazioni. Su incidente conservare le prove riservate, revocare gli accessi interessati e verificare il recupero prima di riprendere. Il giudizio è tecnico e interno.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/signed-candidate-packages.yml",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        "docs/QUALIFICATION_R638.md"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

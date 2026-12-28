@@ -17,9 +17,16 @@ on:
       - "rust/Cargo.toml"
       - "rust/Cargo.lock"
       - "scripts/ci/signed-candidate-packages.py"
+      - "scripts/ci/lab-role-data.py"
+      - "scripts/ci/lab-production.py"
+      - "tests/test_lab_production.py"
       - ".github/workflows/signed-candidate-packages.yml"
   workflow_dispatch:
   workflow_call:
+    outputs:
+      matrix_sha256:
+        description: Digest of the verified two-architecture package and role observations
+        value: ${{ jobs.evidence.outputs.matrix_sha256 }}
 permissions:
   contents: read
 concurrency:
@@ -55,6 +62,8 @@ jobs:
           retention-days: 14
   evidence:
     needs: [package]
+    outputs:
+      matrix_sha256: ${{ steps.pin.outputs.sha256 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -66,7 +75,12 @@ jobs:
           pattern: try-${{ github.run_attempt }}-candidate-package-*
           path: candidate-shards
       - run: python3 -m unittest discover -s tests -p test_signed_catalog_matrix.py -v
+      - run: python3 -m unittest discover -s tests -p test_lab_production.py -v
       - run: python3 scripts/ci/signed-candidate-packages.py --input candidate-shards --output candidate-matrix
+      - id: pin
+        run: |
+          set -euo pipefail
+          sha256sum candidate-matrix/candidate-package-matrix.json | awk '{print "sha256=" $1}' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: try-${{ github.run_attempt }}-signed-candidate-package-matrix

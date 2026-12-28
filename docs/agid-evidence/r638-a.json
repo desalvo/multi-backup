@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti, responsabilità e competenze per la qualifica produttiva software della r638 su dati di laboratorio.",
+      "rationale": "Ho confrontato le sezioni 6.1, 6.3 e 6.10 con il profilo richiesto dal titolare e i criteri documentati nei due workflow. La CI del ramo valuta recupero, ciclo dei pacchetti e autorizzazione di 284 ruoli su entrambe le architetture Linux. Il titolare mantiene il controllo sulla pubblicazione. La distinzione fra questa qualifica, le capacità dei servizi e il rilascio è esplicita nella politica e nel codice. Ho verificato la procedura di rilettura e i casi di chiave errata, troncamento e sovrascrittura. Tutti i 19 test associati sono riusciti.",
+      "required": "Verificare con entrambi i workflow lo stesso commit e ripetere l’intero tentativo interessato dopo ogni correzione. Conservare separatamente i riscontri privati sulla formazione dei responsabili. Nessuna prova fisica richiesta dal profilo.",
+      "evidence": [
+        "AGENTS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_agid_security.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Riesame indipendente dell’indice r638 rispetto al commit 8bcd8a7dd1859bef772e4cc851be21c0fb7c8b41 della r637.",
+      "rationale": "Ho ricostruito il digest dai contenuti e dai modi dei file nell’indice Git. Coincide con il risultato del validatore sul checkout. Ho verificato l’impronta dell’allegato A, le 69 posizioni documentali e le sezioni 6.4, 6.6 e 6.7. Il piano aggiunge prove automatiche e mantiene i tre pareri specialistici nel digest. La verifica delle decisioni resta obbligatoria prima del nuovo profilo di laboratorio. Il confronto con il digest prodotto dall’altro job vincola la matrice ricevuta al tentativo. L’identità del job richiede il riscontro dell’esecuzione originale. I 16 test di tracciabilità e separazione sono riusciti.",
+      "required": "Riscontrare le decisioni e il digest sul commit finale. Esaminare i job originali, il tentativo e le impronte delle prove prima dell’accettazione. Riesaminare il codice se cambia il digest. Prima della distribuzione verificare anche la provenienza dei giudizi e la protezione dei rami.",
+      "evidence": [
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/lab-production.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "tests/test_lab_production.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_assurance_cycle.py",
+        "tests/test_review_history.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Riesame specialistico IA interno delle interfacce e delle regressioni r638 nel laboratorio autorizzato. Esclusi il penetration test esterno e l’attestazione operativa.",
+      "rationale": "Per le sezioni 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e ripristino. La r637 ha completato le 27 famiglie integrate nel tentativo 1 della 52345575588, compresi installatori e prove ARM. Le due matrici precedenti confermano i controlli d’instradamento sul modulo ripristinato. La r638 modifica la verifica e la raccolta delle misure, lasciando invariato il codice applicativo. Su Linux x86_64 ho eseguito il nuovo esercizio nativo con 284 campioni distinti nei contesti di ruolo della r637, confrontando i byte con il lettore indipendente e verificando 852 rifiuti. Ho ripetuto localmente il ciclo firmato del modulo MEGA su quattro ruoli. Ho osservato 12 dinieghi prima dell’avvio e verificato il rifiuto di sette modifiche alle osservazioni firmate. Nessuna operazione sui servizi esterni. Superati i 96 test associati e 36 complementari. Ruff e Bandit sul delta Python non hanno riportato rilievi bloccanti.",
+      "required": "Ripetere l’integrazione sul commit r638 e controllare i risultati nativi di entrambe le architetture. I campioni verificano il motore comune e le richieste inerti verificano l’instradamento. Conservare i limiti dei servizi e delle tre relazioni. Gestire separatamente l’autorizzazione sul campo e l’eventuale pubblicazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_lab_production.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_windows_unix.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_agid_security.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Rischio, correzioni e risposta agli incidenti sul ramo r638. Resta separata la linea stabile.",
+      "rationale": "Le sezioni 6.2 e 6.8 richiedono di controllare l’esposizione dei dati e seguire gli avvisi anche dopo la prova. Ho verificato che il laboratorio usa campioni sintetici, percorsi privati e chiavi temporanee. Le osservazioni contengono le impronte e i parametri della prova. Ho controllato il rifiuto di variazioni delle misure e la separazione fra ramo di sviluppo e canali di pubblicazione. Nella r637 le scansioni esatte dei job 161907856859 e 161928885114 sono riuscite. La r638 conserva le scansioni obbligatorie e i manifest di dipendenza. Superati i 18 test associati.",
+      "required": "Ripetere le scansioni sulla nuova revisione. Mantenere MB-58 circoscritta alla candidata di sviluppo e riesaminarla entro il 30 dicembre 2026. Chiudere la deroga se il rischio cambia, è disponibile una correzione o comunque entro il 6 gennaio 2027 alle 00 UTC. Definire il termine di supporto prima della stabile.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_security_audit_summary.py",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "APPROVE",
+      "scope": "Controlli della catena di fornitura per la qualifica produttiva software su dati di laboratorio r638. Restano escluse la certificazione di una build, la firma di distribuzione e la ridistribuzione.",
+      "rationale": "Per le sezioni 6.4, 6.5 e 6.6 ho verificato le due matrici r637 dei job 161920894564 e 161933939869. Ognuna copre 180 pacchetti, 568 abbinamenti ruolo e piattaforma e 12 chiavi distinte. Dai rapporti del tentativo 1 della 52345575588 ho riprodotto byte per byte le 1.831 voci CycloneDX e le 568 righe dei ruoli. Le impronte dei sei inventari corrispondono conservando le terminazioni CRLF del rapporto Windows. Ho confrontato tre lockfile e i manifest Python con i riferimenti di 555 archivi Rust e 16 wheel. La CI produttiva r637 è rimasta respinta al job 161959220298, con 270 ricevute operative mancanti. La r638 separa le 270 misure di laboratorio e preserva i 166 ruoli a perimetro definito e i 118 Preview. Ho verificato i controlli su firma delle osservazioni, unicità dei campioni, provenienza della matrice dal job produttore e identità del tentativo. Sono riusciti i 101 test associati. Le chiavi monouso attestano la coerenza interna delle misure nel contesto dei job ospitati.",
+      "required": "Prima di accettare la build confrontare entrambe le esecuzioni r638 sullo stesso commit. Controllare le 180 firme, le 568 prove, le 284 righe e le 270 registrazioni del rapporto, senza combinare tentativi. Verificare anche la nuova distinta e i sette pacchetti integrati. Per la sola distribuzione rimangono separati le firme autorizzate, la verifica delle licenze e delle attribuzioni, i caricamenti effettivi e Windows pulito.",
+      "evidence": [
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/QUALIFICATION_R636.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/trial-components.py",
+        "scripts/ci/trial-sbom.py",
+        "scripts/ci/locked-component-inventory.py",
+        "packaging/trial/archive-pins.json",
+        "packaging/trial/component-pins.json",
+        "packaging/trial/THIRD-PARTY-NOTICES.txt",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "tests/test_lab_production.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_trial_sbom.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_runtime_inventory.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

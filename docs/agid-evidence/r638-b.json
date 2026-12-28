@@ -1,0 +1,239 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Validazione degli ingressi delle prove, della matrice e degli archivi sintetici r638.",
+      "rationale": "Ho riscontrato 35 riferimenti nel PDF B e confrontato i 20 file modificati con 8bcd8a7d. Il lettore rifiuta JSON ambiguo, valori non finiti, dati oltre soglia e impronte difformi. I nomi e i ruoli ammessi provengono dall’inventario. Il lettore tar indipendente accetta un solo file al percorso previsto e ne confronta i byte senza estrarlo su disco. Ho rieseguito i test su XML, richieste e percorsi e rivisto il passaggio separato del valore SQL nella prova Proxmox. In totale sono passati 102 test Python distinti del piano B e 48 di supporto.",
+      "required": "Usare i percorsi predisposti dal job in un ambiente isolato e stabile. Verificare l’origine della matrice dal job produttore e respingere i tentativi incompleti. Il lettore ausiliario è limitato a campioni generati in laboratorio.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "rust/src/archive.rs",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorizzazione del profilo software di laboratorio e separazione dai privilegi operativi.",
+      "rationale": "Il profilo è riservato al job production-gate su push del ramo previsto e richiede il flusso di lavoro dello stesso commit. Ho verificato il rifiuto di altri contesti e la permanenza dei controlli di rilascio su main e tag. Sul modulo MEGA locale recuperato, la rimozione del ruolo e le due revoche hanno impedito l’avvio in dodici casi sui quattro ruoli. Una prova in memoria del riepilogo ha mantenuto le quattro uscite locali AFS e iCloud e i livelli di servizio r637. Restano invariati revoca fra repliche e isolamento dei siti. La ricevuta r637 del run 52345575588 documenta i dinieghi tra account e dopo rettifica.",
+      "required": "Controllare entrambe le esecuzioni r638 sullo stesso commit. Le sole variabili di ambiente non provano l’origine del job. Ripetere le regressioni di sessione e verificare i permessi di ciascun sito prima dell’accesso a servizi reali.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/check-dynamic-migration.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "rust-server/src/security.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Chiavi temporanee del laboratorio, minimo privilegio e separazione dalle credenziali operative.",
+      "rationale": "Il job genera una chiave Ed25519 per gruppo e una coppia di identità age per ogni prova. Ho verificato localmente il legame della firma con il pacchetto MEGA, l’assenza del materiale privato nel record e la rimozione della cartella temporanea al termine. Le matrici r637 delle esecuzioni 52345575588 e 52345575570 mostrano ciascuna dodici firmatari distinti. La configurazione pubblica di Git e LFS continua a ripulire l’ambiente. La ricevuta r637 riporta il superamento dei controlli di rotazione OIDC e dei permessi delle identità.",
+      "required": "Consentire solo chiavi monouso in ambienti isolati con dati sintetici. Verificare lo smaltimento del runner anche in caso di interruzione. La pulizia della directory non prova la cancellazione fisica o l’azzeramento in memoria. Nessuna chiave di test è autorizzata alla distribuzione.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        ".github/workflows/signed-candidate-packages.yml",
+        "docs/SECURITY_DECISIONS.md",
+        "rust-server/src/oidc.rs",
+        "rust-server/src/monitoring.rs",
+        "rust/src/vault.rs",
+        "rust/plugins/github/src/github_native.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità delle osservazioni firmate, protezione dal riuso e verifica del trasporto.",
+      "rationale": "La firma copre la riga del modulo con finalità esplicita, commit, esecuzione e tentativo. Il campione dipende inoltre da ruolo, architettura, pacchetto e firmatario. Ho verificato il rifiuto di firme su dati modificati, del riuso di campioni e di una matrice r637 priva delle nuove firme. Il job confronta il digest fornito dal produttore prima di decodificare la matrice. Ho rieseguito le prove TLS di Patroni e il diniego con identità age errata. Le prove su CA estranea, ripetizione del messaggio e stato di sequenza appartengono alla r637. Il codice di trasporto resta invariato.",
+      "required": "Rieseguire i controlli di trasporto sul commit integrato e verificare le firme dei dodici gruppi risalendo ai job originali. Una firma con chiave di laboratorio verifica la coerenza del record entro tale ambiente. Restano separate provenienza autenticata e firma stabile.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "rust/src/agent_protocol.rs",
+        "rust/src/bin/multi-backup-agent.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "rust-server/src/oidc.rs",
+        "tests/test_ha_patrontls_config.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Staging, isolamento e pubblicazione dei ripristini su filesystem di laboratorio.",
+      "rationale": "Le prove usano cartelle temporanee private e creano i campioni in esclusiva. Ho verificato su Linux che una chiave errata o un archivio troncato lasciano assente la destinazione. Il file ripristinato ha un solo collegamento e permessi privati. Il secondo tentativo ha preservato anche il file sentinella. Il motore mantiene la pubblicazione atomica senza sostituzione. Ho rieseguito i test Python Windows e Unix e quelli dell’archivio nativo. I 34 casi e 21 confronti della ricevuta Windows appartengono alla r637.",
+      "required": "Riservare le cartelle al singolo job. Scartare output incompleti, mantenere la creazione esclusiva del rapporto e ripetere su r638 le prove di concorrenza e interruzione NTFS. Esclusi gli arresti per perdita di alimentazione e gli scrittori non fidati nella directory del laboratorio.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "rust/src/archive.rs",
+        "rust-server/src/agent_api.rs",
+        "tests/test_windows_unix.py",
+        "tests/test_native_recovery_archive.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione dei dati esportati e protezione dei registri del laboratorio.",
+      "rationale": "Ho verificato i campi del riepilogo e della riga firmata localmente. Il profilo registra impronte, identificatori tecnici, esiti e semi di dati sintetici. Gli errori delle nuove operazioni native usano messaggi generici. L’upload seleziona il rapporto e la matrice previsti, con conservazione di 30 giorni. I due test locali di riservatezza sono passati. Le prove r637 confermano i filtri di monitoraggio e il rifiuto dei file di audit con collegamenti o permessi pubblici. La r638 non modifica il monitoraggio del servizio.",
+      "required": "Consentire la riproducibilità dei soli dati sintetici. Limitare gli accessi a log e rapporti, verificare gli artefatti all’origine e conservare separatamente i registri operativi. Gli identificativi di esecuzione restano correlabili.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "docs/SECURITY_DECISIONS.md",
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "tests/test_confidential_artifacts.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti di dimensione e di tempo, interfaccia nativa dei moduli e memoria del laboratorio.",
+      "rationale": "Ho verificato i limiti di 512 KiB per gruppo, 4 MiB per matrice e 160 KiB per il campione cifrato. I nuovi sottoprocessi hanno un termine di 60 secondi. Il confine ABI mantiene richieste e risposte entro 64 KiB. Ho rieseguito sette test della matrice e sei del nuovo profilo. La prova unitaria in memoria del formato completo ha prodotto una matrice di 906.247 byte. La ricevuta r637 registra i controlli Rust di dimensione, decompressione e scadenza del processo inattivo.",
+      "required": "Il controllo della lunghezza dell’uscita di age avviene dopo la cattura. Riservare il lettore ai campioni generati localmente e a runner con limiti di risorse. Ripetere i test nativi sui due target Linux. Escluse le chiamate di sistema non interrompibili.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        "rust/src/dynamic_task.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/operation_timeout.rs",
+        "tests/test_signed_catalog_matrix.py",
+        ".github/workflows/signed-candidate-packages.yml"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Qualifica interna del software su dati di laboratorio per ciclo dei pacchetti, instradamento e motore di archivio condiviso.",
+      "rationale": "Ho eseguito il ciclo locale di installazione, recupero, aggiornamento e ritorno alla versione precedente di MEGA su Linux x86_64. Per i quattro ruoli ho verificato lettura indipendente, ripristino identico in una cartella nuova e dodici dinieghi di archivio, oltre ai dodici dinieghi prima dell’avvio. Ho riscontrato due serie locali di 568 campioni rispetto alle rispettive matrici r637. La prova unitaria del riepilogo su dati sintetici ha separato 270 record di laboratorio dalle ricevute operative mancanti e respinto un target assente, contatori incoerenti e una riga alterata. Queste prove verificano il contratto del software. Non attestano l’esecuzione ospitata r638 o operazioni sui servizi.",
+      "required": "Per accettare la build attendere le due CI complete sullo stesso commit r638. Verificare ogni tentativo separatamente, i 180 record firmati e i 568 archivi sui due target Linux nativi. Il profilo ammette dati di laboratorio senza prove fisiche. Conservare limiti, stato dei servizi e vincoli di distribuzione. Nessuna autorizzazione alla pubblicazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/technical-candidate.py",
+        "rust/src/archive.rs",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_qualification_ledger.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

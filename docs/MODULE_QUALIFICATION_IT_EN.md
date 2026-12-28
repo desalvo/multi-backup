@@ -1,5 +1,11 @@
 # Qualificazione moduli / Module qualification — r516
 
+## r638 · Production software lab / Laboratorio per la qualifica produttiva
+
+[Read the acceptance criteria and limits](QUALIFICATION_R638.md). The branch profile checks signed lifecycle, restored role dispatch and native archive roundtrips for 284 roles on both Linux targets. The service tiers and release checks below remain separate.
+
+[Perimetro e criteri di accettazione](QUALIFICATION_R638.md). La CI del ramo verifica pacchetti firmati, instradamento dei ruoli dopo il recupero e ripristino di dati sintetici per i 284 ruoli su entrambe le architetture Linux. Restano separati i livelli operativi dei servizi e i controlli di rilascio.
+
 ## Italiano
 
 90 moduli indipendenti, 284 ruoli ABI ammessi, di cui 280 schedulabili e 4 candidati locali con autorizzazione aggiuntiva AFS/iCloud. Non sono sinonimi di READY. Il workflow signed-candidate-packages verifica 180 installazioni reali (90 per architettura Linux x86_64/aarch64), firma Ed25519 effimera, digest, policy, probe, installazione, rifiuto duplicato e rimozione dopo revoca. Schema 3 distingue 560 dispatch negativi reali dello scheduler e 8 dispatch negativi locali; verifica anche il rifiuto pre-worker delle scritture locali in scheduler, della capability mancante e della revoca. Non certifica un backup positivo o un ripristino di ogni provider. La matrice è prerequisito del Production Gate unico.

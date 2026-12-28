@@ -102,7 +102,8 @@
         "py:native_payload_inventory",
         "py:component_notices",
         "py:windows_helpers",
-        "py:trial_sbom"
+        "py:trial_sbom",
+        "py:lab_production"
       ]
     },
     "B-01": {
@@ -232,7 +233,8 @@
         "core:execution_policy::tests::deny_invalid_resource_limits",
         "core:chunk_store::tests::codecs_roundtrip_and_decompression_limits",
         "core:operation_timeout::tests::silent_child_does_not_block_independent_parallel_operation",
-        "py:signed_catalog_matrix"
+        "py:signed_catalog_matrix",
+        "py:lab_production"
       ]
     },
     "B-08": {
@@ -359,7 +361,8 @@
         "server:monitoring::tests::monitor_counts_exclude_identifiers_paths_and_future_fields",
         "core:cluster_access::tests::metadata_correction_preserves_ownership_after_grant_revocation",
         "core:archive_management::tests::deletes_only_selected_local_archive_with_audit",
-        "core:archive_management::tests::corrupt_or_symlink_protection_marker_fails_closed"
+        "core:archive_management::tests::corrupt_or_symlink_protection_marker_fails_closed",
+        "py:lab_production"
       ]
     }
   }

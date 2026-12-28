@@ -1,5 +1,11 @@
 # Internal review and qualification / Revisione e qualifica interne
 
+## r638 · Production software lab / Laboratorio per la qualifica produttiva
+
+[Read the acceptance criteria and limits](QUALIFICATION_R638.md). The branch profile checks signed lifecycle, restored role dispatch and native archive roundtrips for 284 roles on both Linux targets. The service tiers and release checks below remain separate.
+
+[Perimetro e criteri di accettazione](QUALIFICATION_R638.md). La CI del ramo verifica pacchetti firmati, instradamento dei ruoli dopo il recupero e ripristino di dati sintetici per i 284 ruoli su entrambe le architetture Linux. Restano separati i livelli operativi dei servizi e i controlli di rilascio.
+
 ## English
 
 The owner selected three AI review sessions separate from the implementation session. Session review_a covers A, review_b covers B and review_c covers C and D. Each checks the mapped sections and exact tracked digest. A decision identifies its scope, inspected files and grounds. Only an explicit APPROVE covers a verified family. WITHHOLD remains pending. Automated test runs issue zero approvals. These records do not represent decisions by AgID or a third party. Protect the development and release branches and verify reviewer provenance separately before publication.

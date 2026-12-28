@@ -2,6 +2,7 @@
 """Check exact migration scope; --require-complete blocks a production RC."""
 import argparse
 import collections
+import runpy
 import hashlib
 import re
 import subprocess
@@ -198,7 +199,10 @@ def main():
     parser.add_argument("--catalog", type=Path, required=True)
     parser.add_argument("--require-complete", action="store_true")
     parser.add_argument("--qualification-report", type=Path)
+    parser.add_argument("--production-lab", type=Path)
     args = parser.parse_args()
+    if args.production_lab and not (args.require_complete and args.qualification_report):
+        parser.error("Production software lab requires a complete check and a separate report")
     inventory = load(ROOT / "docs/PLUGIN_DYNAMIC_MIGRATION.json")
     catalog = load(args.catalog)
     expansion = load(ROOT / "docs/PROVIDER_EXPANSION_BACKLOG.json")["proposals"]
@@ -617,11 +621,14 @@ def main():
                       "migration_role_counts": dict(counts), "fully_migrated": len(complete), "static_removed_providers": sum(p["static_execution_removed"] for p in actual), "static_removed_roles": sum(len(p.get("dynamic_roles",p["roles"])) for p in actual if p["static_execution_removed"])}, indent=2))
     if args.qualification_report or args.require_complete:
         report = qualification_report(actual, statuses_by_id, qualification_source())
+    if args.production_lab:
+        lab = runpy.run_path(str(ROOT / "scripts/ci/lab-production.py"))
+        report = lab["qualify"](args.production_lab, report, actual)
     if args.qualification_report:
         with args.qualification_report.open("x", encoding="utf-8") as output:
             json.dump(report, output, indent=2)
             output.write("\n")
-    if args.require_complete and len(complete) != len(actual):
+    if args.require_complete and not args.production_lab and len(complete) != len(actual):
         raise SystemExit("PRODUCTION RC BLOCKED: signed dynamic migration is incomplete")
     # Inventory consistency is not sufficient release evidence: actual task,
     # package signature, negative authorization, routing, and native lab gates

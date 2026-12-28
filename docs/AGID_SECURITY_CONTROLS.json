@@ -65,15 +65,23 @@
         ".gitleaksignore",
         "docs/reviews/r635-supply-chain.json",
         "scripts/ci/trial-components.py",
-        "packaging/trial/component-pins.json"
+        "packaging/trial/component-pins.json",
+        "docs/QUALIFICATION_R638.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/signed-candidate-packages.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_a",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-a.json",
-        "record_sha256": "08a743bde7e836dafb874e38b223cea7762ad3c954d9b806b1494279b4267fa5",
-        "rationale": "Le sezioni 6.1, 6.3 e 6.10 richiedono un processo ripetibile. Ho controllato la procedura applicata al fallimento della scansione r636. Lo sviluppo conserva il dato rilevato, dimostra la provenienza delle tre impronte e registra eccezioni storiche circoscritte. Il revisore può ripetere il confronto con i programmi e verificare che la stessa rilevazione resti attiva su nuovi commit. Ho ripetuto entrambe le prove e i 19 test associati, tutti superati. Rimangono in vigore la separazione fra revisione, costruzione e autorizzazione del titolare e i limiti sui 118 ruoli Preview."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-a.json",
+        "record_sha256": "18020b790959aec0f29d3e8cd6c3c5c7a3fee7cbc8e0ba0cb9ef4ae01158f333",
+        "rationale": "Ho confrontato le sezioni 6.1, 6.3 e 6.10 con il profilo richiesto dal titolare e i criteri documentati nei due workflow. La CI del ramo valuta recupero, ciclo dei pacchetti e autorizzazione di 284 ruoli su entrambe le architetture Linux. Il titolare mantiene il controllo sulla pubblicazione. La distinzione fra questa qualifica, le capacità dei servizi e il rilascio è esplicita nella politica e nel codice. Ho verificato la procedura di rilettura e i casi di chiave errata, troncamento e sovrascrittura. Tutti i 19 test associati sono riusciti."
       }
     },
     {
@@ -189,15 +197,20 @@
         "tests/test_agid_security.py",
         ".github/workflows/provider-native-recovery.yml",
         "scripts/ci/native-provider-recovery.sh",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_a",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-a.json",
-        "record_sha256": "08a743bde7e836dafb874e38b223cea7762ad3c954d9b806b1494279b4267fa5",
-        "rationale": "Ho ricostruito il digest dai contenuti e dai modi dei file nell’indice Git e confrontato il risultato con il validatore sul checkout. Le modifiche interessano le eccezioni storiche della scansione, la documentazione, la consegna e i riferimenti ammessi nella matrice. Le tre relazioni specialistiche e l’inventario r635 sono invariati e inclusi nel digest. Ho riscontrato il documento A tramite SHA-256 e ripetuto la verifica delle 69 posizioni delle sezioni. Superati i 16 test di tracciabilità e separazione. La raccolta automatica lascia al revisore la decisione."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-a.json",
+        "record_sha256": "18020b790959aec0f29d3e8cd6c3c5c7a3fee7cbc8e0ba0cb9ef4ae01158f333",
+        "rationale": "Ho ricostruito il digest dai contenuti e dai modi dei file nell’indice Git. Coincide con il risultato del validatore sul checkout. Ho verificato l’impronta dell’allegato A, le 69 posizioni documentali e le sezioni 6.4, 6.6 e 6.7. Il piano aggiunge prove automatiche e mantiene i tre pareri specialistici nel digest. La verifica delle decisioni resta obbligatoria prima del nuovo profilo di laboratorio. Il confronto con il digest prodotto dall’altro job vincola la matrice ricevuta al tentativo. L’identità del job richiede il riscontro dell’esecuzione originale. I 16 test di tracciabilità e separazione sono riusciti."
       }
     },
     {
@@ -384,15 +397,20 @@
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/release-notices-v1.yml",
         "docs/QUALIFICATION_R635.md",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_a",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-a.json",
-        "record_sha256": "08a743bde7e836dafb874e38b223cea7762ad3c954d9b806b1494279b4267fa5",
-        "rationale": "Per le sezioni 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e ripristino. Nella r635 tentativo 2 il job 161846383922 ha confermato i recuperi Windows installato e portabile e il job 161847794584 la correzione della prova OIDC, con 68 test passati e 26 ignorati. Le verifiche sui moduli hanno coperto 568 coppie ruolo e architettura e 1.704 dinieghi di avvio. Due job ARM senza runner hanno impedito il superamento integrale. Restano in vigore le modifiche già esaminate nella r636 ai runner, ai controlli dei firmatari e agli inventari. La r637 mantiene inalterati il codice delle interfacce e le loro prove. Ho verificato la correzione del rilievo storico della r636 e la ripetibilità dei tre rilievi su un altro commit. I 96 test associati sono riusciti."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-a.json",
+        "record_sha256": "18020b790959aec0f29d3e8cd6c3c5c7a3fee7cbc8e0ba0cb9ef4ae01158f333",
+        "rationale": "Per le sezioni 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e ripristino. La r637 ha completato le 27 famiglie integrate nel tentativo 1 della 52345575588, compresi installatori e prove ARM. Le due matrici precedenti confermano i controlli d’instradamento sul modulo ripristinato. La r638 modifica la verifica e la raccolta delle misure, lasciando invariato il codice applicativo. Su Linux x86_64 ho eseguito il nuovo esercizio nativo con 284 campioni distinti nei contesti di ruolo della r637, confrontando i byte con il lettore indipendente e verificando 852 rifiuti. Ho ripetuto localmente il ciclo firmato del modulo MEGA su quattro ruoli. Ho osservato 12 dinieghi prima dell’avvio e verificato il rifiuto di sette modifiche alle osservazioni firmate. Nessuna operazione sui servizi esterni. Superati i 96 test associati e 36 complementari. Ruff e Bandit sul delta Python non hanno riportato rilievi bloccanti."
       }
     },
     {
@@ -449,15 +467,24 @@
         "tests/test_security_audit_summary.py",
         "docs/SECURITY_DECISIONS.md",
         "docs/INTERNAL_QUALIFICATION.md",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/signed-candidate-packages.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_a",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-a.json",
-        "record_sha256": "08a743bde7e836dafb874e38b223cea7762ad3c954d9b806b1494279b4267fa5",
-        "rationale": "Il job 161892801037 della r636 ha bloccato l’accettazione per tre segnalazioni. Ho verificato la riconciliazione con i dati di compilazione e la risposta negativa su un’altra revisione. Il confronto non evidenzia segreti in quei tre campi. I manifest Python e la gestione del rischio MB-58 sono invariati. Il riscontro precedente del job 161846385926 della r635 riguardava la sola eccezione temporanea MB-58 e zero segnalazioni Bandit medie o alte. Ho ripetuto i 18 test associati con esito positivo."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-a.json",
+        "record_sha256": "18020b790959aec0f29d3e8cd6c3c5c7a3fee7cbc8e0ba0cb9ef4ae01158f333",
+        "rationale": "Le sezioni 6.2 e 6.8 richiedono di controllare l’esposizione dei dati e seguire gli avvisi anche dopo la prova. Ho verificato che il laboratorio usa campioni sintetici, percorsi privati e chiavi temporanee. Le osservazioni contengono le impronte e i parametri della prova. Ho controllato il rifiuto di variazioni delle misure e la separazione fra ramo di sviluppo e canali di pubblicazione. Nella r637 le scansioni esatte dei job 161907856859 e 161928885114 sono riuscite. La r638 conserva le scansioni obbligatorie e i manifest di dipendenza. Superati i 18 test associati."
       }
     },
     {
@@ -597,15 +624,21 @@
         "scripts/ci/trial-components.py",
         "scripts/ci/trial-sbom.py",
         "tests/test_trial_sbom.py",
-        ".gitleaksignore"
+        ".gitleaksignore",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_a",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-a.json",
-        "record_sha256": "08a743bde7e836dafb874e38b223cea7762ad3c954d9b806b1494279b4267fa5",
-        "rationale": "Per le sezioni 6.4, 6.5 e 6.6 ho ricontrollato le tre segnalazioni di Gitleaks 8.30.1 alle righe 177, 323 e 527. Ho verificato le impronte dei file age-keygen di macOS ARM, macOS Intel e Windows riletti dalla r635, confrontato i dati Go con i riferimenti bloccati e riprodotto autonomamente i tre SHA-256 dai record di 840, 838 e 839 byte. Le eccezioni identificano esclusivamente commit r636, percorso, regola e riga. La scansione locale dei 1.778 commit fino alla r636 con le eccezioni r637 ha restituito zero rilievi. In un repository di prova con commit diverso lo stesso rapporto ha prodotto di nuovo tutti e tre i rilievi e codice 23. Le misure e i controlli della distinta restano invariati. Il riscontro precedente sulla r635, esecuzione 52298522506 tentativo 2, comprende 17 archivi, sette pacchetti, 48 file, 12 strumenti Go, tre font su quattro GUI, 555 archivi Rust, tre lockfile e 16 wheel. Avevo verificato le note per 93 pacchetti OCI e 157 e 149 pacchetti LXC, i testi dei font e le attribuzioni di dispatch e objc2, riproducendo 1.827 voci CycloneDX e 568 righe di ruolo con 12 chiavi distinte. Ho ripetuto con esito positivo i 95 test associati. Le r635 e r636 restano respinte e le loro ricevute non valgono per la r637."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-a.json",
+        "record_sha256": "18020b790959aec0f29d3e8cd6c3c5c7a3fee7cbc8e0ba0cb9ef4ae01158f333",
+        "rationale": "Per le sezioni 6.4, 6.5 e 6.6 ho verificato le due matrici r637 dei job 161920894564 e 161933939869. Ognuna copre 180 pacchetti, 568 abbinamenti ruolo e piattaforma e 12 chiavi distinte. Dai rapporti del tentativo 1 della 52345575588 ho riprodotto byte per byte le 1.831 voci CycloneDX e le 568 righe dei ruoli. Le impronte dei sei inventari corrispondono conservando le terminazioni CRLF del rapporto Windows. Ho confrontato tre lockfile e i manifest Python con i riferimenti di 555 archivi Rust e 16 wheel. La CI produttiva r637 è rimasta respinta al job 161959220298, con 270 ricevute operative mancanti. La r638 separa le 270 misure di laboratorio e preserva i 166 ruoli a perimetro definito e i 118 Preview. Ho verificato i controlli su firma delle osservazioni, unicità dei campioni, provenienza della matrice dal job produttore e identità del tentativo. Sono riusciti i 101 test associati. Le chiavi monouso attestano la coerenza interna delle misure nel contesto dei job ospitati."
       }
     },
     {
@@ -739,15 +772,24 @@
         "tests/test_component_notices.py",
         "tests/test_runtime_inventory.py",
         "docs/QUALIFICATION_R635.md",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/signed-candidate-packages.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-b.json",
-        "record_sha256": "d78464940a9e6d21cfa9faed00e611d81ba63d003284dd8ba99803764f0544f1",
-        "rationale": "Ho ricostruito il digest su 1.399 percorsi e riscontrato 35 riferimenti nel PDF B verificato. Il confronto con d70e7360 lascia invariati i parser e i controlli sui tipi e sulle lunghezze dei segmenti Go. Ho ripetuto i 96 test Python distinti del gruppo B e 48 prove di supporto, inclusi i rifiuti di dati troncati e duplicati. Nella verifica precedente i dodici record Go dei supporti r635 del tentativo 2 erano coerenti con i dati attesi. Ho riletto tre record per la r637."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-b.json",
+        "record_sha256": "852e0fab3c795edecea19dd92bd6a034a8ded5d1ebaeef430274a48c295612ef",
+        "rationale": "Ho riscontrato 35 riferimenti nel PDF B e confrontato i 20 file modificati con 8bcd8a7d. Il lettore rifiuta JSON ambiguo, valori non finiti, dati oltre soglia e impronte difformi. I nomi e i ruoli ammessi provengono dall’inventario. Il lettore tar indipendente accetta un solo file al percorso previsto e ne confronta i byte senza estrarlo su disco. Ho rieseguito i test su XML, richieste e percorsi e rivisto il passaggio separato del valore SQL nella prova Proxmox. In totale sono passati 102 test Python distinti del piano B e 48 di supporto."
       }
     },
     {
@@ -882,15 +924,24 @@
         "tests/test_component_notices.py",
         "tests/test_runtime_inventory.py",
         "docs/QUALIFICATION_R635.md",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/signed-candidate-packages.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-b.json",
-        "record_sha256": "d78464940a9e6d21cfa9faed00e611d81ba63d003284dd8ba99803764f0544f1",
-        "rationale": "Il delta r637 lascia inalterati i criteri del server, le revoche fra repliche e il calcolo dei ruoli. Ho rieseguito i test dei laboratori GitHub e PVE/PBS. Nel tentativo 2 r635 la matrice riesaminata copriva 284 ruoli per due architetture e distingueva le autorizzazioni mancanti. La ricevuta del piano B-02 documentava i dinieghi di lettura tra account e la persistenza della revoca dopo una rettifica. Le tre eccezioni storiche dello scanner non attribuiscono privilegi applicativi."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-b.json",
+        "record_sha256": "852e0fab3c795edecea19dd92bd6a034a8ded5d1ebaeef430274a48c295612ef",
+        "rationale": "Il profilo è riservato al job production-gate su push del ramo previsto e richiede il flusso di lavoro dello stesso commit. Ho verificato il rifiuto di altri contesti e la permanenza dei controlli di rilascio su main e tag. Sul modulo MEGA locale recuperato, la rimozione del ruolo e le due revoche hanno impedito l’avvio in dodici casi sui quattro ruoli. Una prova in memoria del riepilogo ha mantenuto le quattro uscite locali AFS e iCloud e i livelli di servizio r637. Restano invariati revoca fra repliche e isolamento dei siti. La ricevuta r637 del run 52345575588 documenta i dinieghi tra account e dopo rettifica."
       }
     },
     {
@@ -1023,15 +1074,24 @@
         "tests/test_pve_pbs_field.py",
         "docs/QUALIFICATION_R631.md",
         "docs/QUALIFICATION_R635.md",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/signed-candidate-packages.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-b.json",
-        "record_sha256": "d78464940a9e6d21cfa9faed00e611d81ba63d003284dd8ba99803764f0544f1",
-        "rationale": "Ho ricalcolato le tre impronte oggetto del rilievo nel job 161892801037 dai record Go incorporati nei file age-keygen r635. I valori riproducono esattamente misure pubbliche di compilazione. Le eccezioni specificano il commit storico, il rapporto, la regola e la riga. Restano invariati OIDC, il profilo GitHub pubblico e la verifica dei firmatari. Il tentativo 2 r635 documentava dodici impronte distinte e i dinieghi per credenziali mancanti o file non privati. Ho ripetuto i test Python del piano B-03."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-b.json",
+        "record_sha256": "852e0fab3c795edecea19dd92bd6a034a8ded5d1ebaeef430274a48c295612ef",
+        "rationale": "Il job genera una chiave Ed25519 per gruppo e una coppia di identità age per ogni prova. Ho verificato localmente il legame della firma con il pacchetto MEGA, l’assenza del materiale privato nel record e la rimozione della cartella temporanea al termine. Le matrici r637 delle esecuzioni 52345575588 e 52345575570 mostrano ciascuna dodici firmatari distinti. La configurazione pubblica di Git e LFS continua a ripulire l’ambiente. La ricevuta r637 riporta il superamento dei controlli di rotazione OIDC e dei permessi delle identità."
       }
     },
     {
@@ -1167,15 +1227,24 @@
         "tests/test_component_notices.py",
         "tests/test_runtime_inventory.py",
         "docs/QUALIFICATION_R635.md",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/signed-candidate-packages.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-b.json",
-        "record_sha256": "d78464940a9e6d21cfa9faed00e611d81ba63d003284dd8ba99803764f0544f1",
-        "rationale": "Ho confrontato le tre impronte binarie con gli inventari nativi del tentativo 2 r635 prima di ricalcolare le misure Go. Il riesame precedente aveva confermato 17 ZIP di evidenza e sette pacchetti dello stesso tentativo. Ho rieseguito i test Patroni e quelli che respingono il cambio di impronta delle dipendenze e il riuso della chiave fra gruppi. Le eccezioni r637 conservano le misure originali. Restano invariati i controlli HTTPS e OIDC, già sottoposti a prove nella r635."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-b.json",
+        "record_sha256": "852e0fab3c795edecea19dd92bd6a034a8ded5d1ebaeef430274a48c295612ef",
+        "rationale": "La firma copre la riga del modulo con finalità esplicita, commit, esecuzione e tentativo. Il campione dipende inoltre da ruolo, architettura, pacchetto e firmatario. Ho verificato il rifiuto di firme su dati modificati, del riuso di campioni e di una matrice r637 priva delle nuove firme. Il job confronta il digest fornito dal produttore prima di decodificare la matrice. Ho rieseguito le prove TLS di Patroni e il diniego con identità age errata. Le prove su CA estranea, ripetizione del messaggio e stato di sequenza appartengono alla r637. Il codice di trasporto resta invariato."
       }
     },
     {
@@ -1295,15 +1364,24 @@
         "tests/test_windows_helpers.py",
         "tests/test_component_notices.py",
         "tests/test_runtime_inventory.py",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/signed-candidate-packages.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-b.json",
-        "record_sha256": "d78464940a9e6d21cfa9faed00e611d81ba63d003284dd8ba99803764f0544f1",
-        "rationale": "La r637 conserva le verifiche di tipo e contenuto e la creazione esclusiva dei rapporti introdotte o riesaminate nella r636. Ho rieseguito i test locali di famiglia, inclusi i controlli Windows e Unix. La rilettura precedente riguardava 48 file di quattro inventari del tentativo 2 r635. Le prove NTFS su permessi e collegamenti ulteriori appartengono a tale tentativo. Ho verificato nuovamente i tre eseguibili interessati senza eseguirli."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-b.json",
+        "record_sha256": "852e0fab3c795edecea19dd92bd6a034a8ded5d1ebaeef430274a48c295612ef",
+        "rationale": "Le prove usano cartelle temporanee private e creano i campioni in esclusiva. Ho verificato su Linux che una chiave errata o un archivio troncato lasciano assente la destinazione. Il file ripristinato ha un solo collegamento e permessi privati. Il secondo tentativo ha preservato anche il file sentinella. Il motore mantiene la pubblicazione atomica senza sostituzione. Ho rieseguito i test Python Windows e Unix e quelli dell’archivio nativo. I 34 casi e 21 confronti della ricevuta Windows appartengono alla r637."
       }
     },
     {
@@ -1409,15 +1487,24 @@
         "tests/test_windows_helpers.py",
         "tests/test_component_notices.py",
         "tests/test_runtime_inventory.py",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/signed-candidate-packages.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-b.json",
-        "record_sha256": "d78464940a9e6d21cfa9faed00e611d81ba63d003284dd8ba99803764f0544f1",
-        "rationale": "Ho esaminato la segnalazione oscurata e verificato i valori sul rapporto storico. Le tre misure Go identificano dati di compilazione. Le nuove voci dello scanner riportano soltanto identificatori di rilevazione. I rapporti r635 esaminati in precedenza espongono impronte e ruoli, il lettore omette i parametri di compilazione e il delta conserva il monitoraggio. Ho ripetuto entrambe le prove locali di riservatezza. I dinieghi per registri non privati erano documentati nel piano r635."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-b.json",
+        "record_sha256": "852e0fab3c795edecea19dd92bd6a034a8ded5d1ebaeef430274a48c295612ef",
+        "rationale": "Ho verificato i campi del riepilogo e della riga firmata localmente. Il profilo registra impronte, identificatori tecnici, esiti e semi di dati sintetici. Gli errori delle nuove operazioni native usano messaggi generici. L’upload seleziona il rapporto e la matrice previsti, con conservazione di 30 giorni. I due test locali di riservatezza sono passati. Le prove r637 confermano i filtri di monitoraggio e il rifiuto dei file di audit con collegamenti o permessi pubblici. La r638 non modifica il monitoraggio del servizio."
       }
     },
     {
@@ -1525,15 +1612,21 @@
         "tests/test_windows_helpers.py",
         "tests/test_component_notices.py",
         "tests/test_runtime_inventory.py",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-b.json",
-        "record_sha256": "d78464940a9e6d21cfa9faed00e611d81ba63d003284dd8ba99803764f0544f1",
-        "rationale": "Il confronto con la r636 conferma i limiti di cinque byte per la lunghezza e due milioni di byte per segmento Go. I controlli sulla disponibilità dei dati e il codice ABI sono invariati. Ho ripetuto le prove sui record troncati e duplicati e sulla matrice di firma. La prova Rust di limiti alle risposte, decompressione e terminazione del processo inattivo resta quella documentata dal tentativo 2 r635."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-b.json",
+        "record_sha256": "852e0fab3c795edecea19dd92bd6a034a8ded5d1ebaeef430274a48c295612ef",
+        "rationale": "Ho verificato i limiti di 512 KiB per gruppo, 4 MiB per matrice e 160 KiB per il campione cifrato. I nuovi sottoprocessi hanno un termine di 60 secondi. Il confine ABI mantiene richieste e risposte entro 64 KiB. Ho rieseguito sette test della matrice e sei del nuovo profilo. La prova unitaria in memoria del formato completo ha prodotto una matrice di 906.247 byte. La ricevuta r637 registra i controlli Rust di dimensione, decompressione e scadenza del processo inattivo."
       }
     },
     {
@@ -1759,15 +1852,21 @@
         ".gitleaksignore",
         "docs/reviews/r635-supply-chain.json",
         "scripts/ci/trial-components.py",
-        "packaging/trial/component-pins.json"
+        "packaging/trial/component-pins.json",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_b",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-b.json",
-        "record_sha256": "d78464940a9e6d21cfa9faed00e611d81ba63d003284dd8ba99803764f0544f1",
-        "rationale": "Ho verificato nel rapporto storico le righe 177, 323 e 527. Le misure Go di age-keygen per macOS ARM, macOS Intel e Windows coincidono con i record previsti e con il ricalcolo indipendente sui file r635. Gitleaks 8.30.1 con il filtro proposto non ha segnalato rilievi su 1.778 commit fino alla r636. Sul solo commit d70e7360 ho ottenuto di nuovo tre segnalazioni cambiando soltanto il riferimento al commit nelle eccezioni in memoria. Ho rieseguito le prove del piano B-08. La matrice del tentativo 2 r635 aveva 568 combinazioni e 12 firmatari, con 180 recuperi, 1.704 dinieghi e 21 percorsi di recupero con impronta coerente. Su Windows PG16 risultavano 34 casi e 21 confronti."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-b.json",
+        "record_sha256": "852e0fab3c795edecea19dd92bd6a034a8ded5d1ebaeef430274a48c295612ef",
+        "rationale": "Ho eseguito il ciclo locale di installazione, recupero, aggiornamento e ritorno alla versione precedente di MEGA su Linux x86_64. Per i quattro ruoli ho verificato lettura indipendente, ripristino identico in una cartella nuova e dodici dinieghi di archivio, oltre ai dodici dinieghi prima dell’avvio. Ho riscontrato due serie locali di 568 campioni rispetto alle rispettive matrici r637. La prova unitaria del riepilogo su dati sintetici ha separato 270 record di laboratorio dalle ricevute operative mancanti e respinto un target assente, contatori incoerenti e una riga alterata. Queste prove verificano il contratto del software. Non attestano l’esecuzione ospitata r638 o operazioni sui servizi."
       }
     },
     {
@@ -1867,15 +1966,21 @@
         ".gitleaksignore",
         "docs/reviews/r635-supply-chain.json",
         "scripts/ci/trial-components.py",
-        "packaging/trial/component-pins.json"
+        "packaging/trial/component-pins.json",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_c",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-c.json",
-        "record_sha256": "a9183d7e0d1c58d46c59971cb52193816dbfb80bf30c4415aaccc0e536de98f1",
-        "rationale": "Ho ricalcolato il digest sulla copia estratta dall’indice e verificato i riferimenti dell’allegato C. Il confronto con d70e736033bab6ee87d6e423c943e06c89019201 conferma che applicazione, immagini e workflow sono invariati. Sono state aggiunte tre sole esclusioni puntuali, corrispondenti alle impronte del rapporto oscurato. Gitleaks 8.30.1 ha esaminato la storia locale fino alla r636 con le regole proposte, contando 1.778 commit e nessuna segnalazione residua. Superati i tre test di isolamento del database e le sette regressioni di inventario. Le misure disponibili su 93 pacchetti OCI, 157 e 149 LXC si riferiscono al secondo tentativo r635."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-c.json",
+        "record_sha256": "9f1db18958419d1a33f2027c8ae1ee2a85db83ad0a50dd4d0de6fb14baa3c0db",
+        "rationale": "Ho ricalcolato il digest su 1.403 file dell’indice Git, confermato il risultato del validatore e confrontato le sezioni dell’allegato C. Il delta rispetto a 8bcd8a7dd1859bef772e4cc851be21c0fb7c8b41 conserva l’utente 10001, la radice in sola lettura, seccomp e la rimozione delle capability nel deployment. Le tre prove locali di isolamento del database sono passate. I nuovi processi di laboratorio usano directory private, file temporanei riservati e un controllo dei permessi sul file ripristinato. La ricevuta 52345575588 della r637 documenta i tre controlli Rust su esclusione degli scrittori obsoleti, soglia sincrona e TLS PostgreSQL, rimasti invariati."
       }
     },
     {
@@ -1945,15 +2050,23 @@
         "tests/test_component_notices.py",
         "tests/test_runtime_inventory.py",
         "docs/QUALIFICATION_R635.md",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/signed-candidate-packages.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_c",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-c.json",
-        "record_sha256": "a9183d7e0d1c58d46c59971cb52193816dbfb80bf30c4415aaccc0e536de98f1",
-        "rationale": "Il trattamento delle tre segnalazioni riguarda la scansione della storia e non concede privilegi ai pod. Le policy e i controlli lato server sono invariati. Ho ripetuto entrambe le prove della rete replicata. Il lettore isolato mantiene la selezione congiunta di pod e namespace e il blocco delle uscite. Il servizio replicato conserva il gateway sulla TCP 8080 e le sole uscite previste verso catalogo e DNS. I tre riscontri Rust precedenti su origine, segreti distinti e proxy provengono dal tentativo 2 della r635."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-c.json",
+        "record_sha256": "9f1db18958419d1a33f2027c8ae1ee2a85db83ad0a50dd4d0de6fb14baa3c0db",
+        "rationale": "Ho ripetuto entrambe le prove della rete replicata. La regola di ingresso abbina namespace e pod del gateway sulla TCP 8080. Le repliche possono raggiungere il catalogo sulla TCP 5432 e il DNS di sistema sulla porta 53. Il lettore isolato richiede un deposito in sola lettura ed esclude servizi delegati e uscite. I workflow dichiarano accesso in lettura al contenuto. Ho controllato i vincoli del nuovo profilo su repository, ramo, evento, workflow, job e runner. I test rifiutano main, tag, pull request e contesti incoerenti. Il collaudo conserva la separazione delle quattro uscite locali AFS e iCloud."
       }
     },
     {
@@ -2061,15 +2174,22 @@
         "scripts/ci/component-notices.py",
         "tests/test_windows_helpers.py",
         "tests/test_component_notices.py",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_c",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-c.json",
-        "record_sha256": "a9183d7e0d1c58d46c59971cb52193816dbfb80bf30c4415aaccc0e536de98f1",
-        "rationale": "Ho confrontato i tre programmi age-keygen di macOS ARM, macOS Intel e Windows con le impronte dei file della r635 e riprodotto i tre digest dei record Go. Gli eseguibili e i valori di riferimento conservati nel rapporto restano invariati. Ho ripetuto 97 controlli locali su pacchetti e inventari. Per i sette pacchetti e 48 file del secondo tentativo r635 restano validi i riscontri storici della precedente rilettura. La stessa prova registrava 180 ripristini e ritorni, 12 firmatari di laboratorio e 568 verifiche di ruolo su due architetture. La scansione fallita nella r636 impedisce di considerarla un collaudo completo."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-c.json",
+        "record_sha256": "9f1db18958419d1a33f2027c8ae1ee2a85db83ad0a50dd4d0de6fb14baa3c0db",
+        "rationale": "Ho ripetuto localmente il ciclo del modulo MEGA su Linux x86_64 con chiave monouso. Ho verificato il ritorno al digest iniziale e il collegamento della firma Ed25519 alla registrazione. Dopo il recupero, per ognuno dei quattro ruoli, rimozione del permesso, revoca del firmatario e revoca del digest hanno impedito l’avvio. Le quattro prove con il motore comune hanno riletto e ripristinato i byte e respinto dodici operazioni errate. La raccolta e il controllo finale verificano firma, ruoli e identità della build. Le due matrici r637, esecuzioni 52345575588 e 52345575570, attestano solo il precedente ciclo di laboratorio."
       }
     },
     {
@@ -2262,15 +2382,21 @@
         ".gitleaksignore",
         "docs/reviews/r635-supply-chain.json",
         "scripts/ci/trial-components.py",
-        "packaging/trial/component-pins.json"
+        "packaging/trial/component-pins.json",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_c",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-c.json",
-        "record_sha256": "a9183d7e0d1c58d46c59971cb52193816dbfb80bf30c4415aaccc0e536de98f1",
-        "rationale": "Ho ricostruito separatamente dai tre binari i limiti dei record di compilazione Go e i relativi SHA-256. Coincidono con i valori alle righe 177, 323 e 527 del rapporto storico, oltre che con i risultati del lettore del progetto. Ogni eccezione specifica commit r636, file, regola generic-api-key e riga. Nella verifica diretta del file senza contesto del commit, Gitleaks 8.30.1 rileva ancora tutti e tre i valori e restituisce il codice 23. Le firme di prova e i confini di autorizzazione dei moduli sono invariati. Ho ripetuto i 22 controlli locali GitHub e PVE/PBS."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-c.json",
+        "record_sha256": "9f1db18958419d1a33f2027c8ae1ee2a85db83ad0a50dd4d0de6fb14baa3c0db",
+        "rationale": "Ho confrontato il registro dei rischi con le sezioni dell’allegato D. Una sostituzione di archivio o un rapporto attribuito alla build sbagliata può rendere inattendibile una decisione di recupero. Ho verificato il legame dei campioni con commit, esecuzione, tentativo, architettura, ruolo e pacchetto e il confronto con l’impronta trasmessa dal job. I sei test del nuovo profilo includono rifiuto di riuso, modifica dei ruoli, JSON duplicato e cambi di contesto. Ho ricontrollato due serie da 568 osservazioni locali con le matrici storiche r637. Le 22 regressioni locali GitHub e PVE/PBS sono passate. Le prove precedenti su partizioni, revoca e catalogo cifrato riguardano codice invariato."
       }
     },
     {
@@ -2313,15 +2439,24 @@
         "tests/test_windows_helpers.py",
         "tests/test_component_notices.py",
         "tests/test_runtime_inventory.py",
-        "docs/QUALIFICATION_R636.md"
+        "docs/QUALIFICATION_R636.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/signed-candidate-packages.py"
       ],
       "review": {
         "date": "2026-12-28",
         "reviewer": "review_c",
-        "source_sha256": "f5d0fcabc060a038ff69555697846b5f7ec6e89782f1a169f46a8e5cf9511277",
-        "record": "docs/agid-evidence/r637-c.json",
-        "record_sha256": "a9183d7e0d1c58d46c59971cb52193816dbfb80bf30c4415aaccc0e536de98f1",
-        "rationale": "Ho verificato che il delta pubblicabile riporta i riferimenti puntuali necessari alla riproduzione ed esclude il log grezzo e i dati dell’autore contenuti nel rapporto diagnostico locale. Le tre misure rappresentano metadati pubblici di compilazione di age-keygen. Restano invariati il filtraggio delle opzioni di compilazione e i controlli di accesso del servizio. I nove test Rust rilevati nella ricevuta r635 su monitoraggio, titolarità, rettifica, vincoli WORM e cancellazione con audit riguardano codice invariato. Restano correlabili i riferimenti ai commit e alle esecuzioni."
+        "source_sha256": "34565e7986e53188aee518034cff3c38908e43625391f20b6dfa4c756dcb39cb",
+        "record": "docs/agid-evidence/r638-c.json",
+        "record_sha256": "9f1db18958419d1a33f2027c8ae1ee2a85db83ad0a50dd4d0de6fb14baa3c0db",
+        "rationale": "Ho seguito i dati dal campione sintetico al rapporto. La prova MEGA locale non ha riportato nella registrazione firmata la chiave privata né i percorsi di lavoro controllati. I campioni sono riproducibili dai semi e dal contesto pubblicati nella matrice. La verifica indipendente legge il membro atteso senza estrarlo sul filesystem. Il ripristino su destinazione occupata ha conservato i dati esistenti. I workflow richiedono 14 giorni di conservazione per i risultati parziali e 30 per matrice e rapporto. Le nove prove Rust della r637 su monitoraggio, titolarità, rettifica, vincoli WORM e cancellazione con audit riguardano componenti invariati."
       }
     }
   ]

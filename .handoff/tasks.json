@@ -94,9 +94,13 @@
   },
   {
     "id": "MB-02",
-    "title": "Confirm clean history scan, 18 source-bound decisions and new trial report. Keep distribution review separate. Recheck MB-58 by December 30 and before the January 6 UTC expiry.",
+    "title": "Renew all 18 internal decisions for the updated source and verify the full CI. Recheck MB-58 by December 30 and before the January 6 UTC expiry.",
     "status": "in_progress",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/8bcd8a7dd1859bef772e4cc851be21c0fb7c8b41",
+      "https://github.com/desalvo/multi-backup/actions/runs/52345575588",
+      "https://github.com/desalvo/multi-backup/actions/runs/52345575570",
+      "docs/QUALIFICATION_R638.md",
       "https://github.com/desalvo/multi-backup/commit/d70e736033bab6ee87d6e423c943e06c89019201",
       "https://github.com/desalvo/multi-backup/actions/runs/52343561474/job/161892801037",
       "docs/QUALIFICATION_R636.md",
@@ -295,8 +299,12 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Verify 180 module recoveries, 568 role checks, 1,704 denials, 12 shard keys and 21 recovery routes. Keep 118 Preview roles separate from 166 lab roles. Obtain 270 authorized production receipts.",
+    "title": "Compare the signed production laboratory records for all 284 roles on two targets with a separate integrated run. Preserve service limits for 166 bounded and 118 Preview roles.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/8bcd8a7dd1859bef772e4cc851be21c0fb7c8b41",
+      "https://github.com/desalvo/multi-backup/actions/runs/52345575588",
+      "https://github.com/desalvo/multi-backup/actions/runs/52345575570",
+      "docs/QUALIFICATION_R638.md",
       "https://github.com/desalvo/multi-backup/commit/e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca",
       "https://github.com/desalvo/multi-backup/actions/runs/52298522506/attempts/2",
       "docs/QUALIFICATION_R636.md",
@@ -503,8 +511,12 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Repeat native macOS ARM and Intel tests and validate all seven packages against the trial ledger and component records from one integrated attempt.",
+    "title": "Verify macOS ARM and Intel on the new commit and check the seven unsigned assets, role records, notices and SBOM.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/8bcd8a7dd1859bef772e4cc851be21c0fb7c8b41",
+      "https://github.com/desalvo/multi-backup/actions/runs/52345575588",
+      "https://github.com/desalvo/multi-backup/actions/runs/52345575570",
+      "docs/QUALIFICATION_R638.md",
       "https://github.com/desalvo/multi-backup/commit/e7da3dd334f23a9510808a69d8cc1ef3f6ed46ca",
       "https://github.com/desalvo/multi-backup/actions/runs/52298522506/attempts/2",
       "docs/QUALIFICATION_R636.md",

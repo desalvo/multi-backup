@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "policy_revision": "r625",
+  "policy_revision": "r638",
   "physical_hardware_required": {
     "rc": false,
     "production": false
@@ -31,5 +31,17 @@
     "production_qualified": false,
     "release_authorized": false,
     "formal_agid_approvals_issued": 0
+  },
+  "production_software_lab": {
+    "profile": "production-software-lab-v1",
+    "branch": "feature/r423-independent-virtual-storage",
+    "targets": [
+      "aarch64",
+      "x86_64"
+    ],
+    "modules": 90,
+    "roles": 284,
+    "service_promotion": false,
+    "release_authorized": false
   }
 }

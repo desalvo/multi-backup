@@ -716,6 +716,7 @@ def build_shard(args, rows, meta):
     scheduler = ROOT / "rust/target/debug/multi-backup-signed-scheduler"
     subprocess.run(["cargo", "test", "--locked", "--manifest-path", "rust/Cargo.toml",
                     "--lib", "--no-run", *packages], cwd=ROOT, check=True, timeout=900)
+    lab = runpy.run_path(str(ROOT / "scripts/ci/lab-role-data.py"))
     suites = {name: native_suite(name) for name in names}
     with tempfile.TemporaryDirectory(prefix="mb-package-ci-") as tmp:
         base = Path(tmp).resolve()
@@ -729,7 +730,11 @@ def build_shard(args, rows, meta):
         results = []
         for name in names:
             results.append(candidate(name, rows[name], args.arch, base, cli, host, scheduler, key, pub))
-            results[-1]["native_suite"] = suites[name]
+            row = results[-1]
+            row["native_suite"] = suites[name]
+            row["role_archives"] = {role: lab["exercise"](cli, lab["binding"](meta, row, role))
+                                    for role in rows[name]}
+            lab["sign"](meta, row, key, pub)
             print(f"PASS signed package lifecycle {args.arch} {name}", flush=True)
     args.output.mkdir(parents=True, exist_ok=True)
     report = args.output / f"package-{args.arch}-{args.shard}.json"
@@ -822,8 +827,11 @@ def aggregate(args, rows, meta):
     seen = set()
     shards = set()
     reports = []
+    decode = runpy.run_path(str(ROOT / "scripts/ci/verify-technical-rc.py"))["decode"]
     for path in paths:
-        doc = json.loads(path.read_text())
+        require(not path.is_symlink() and path.is_file() and path.stat().st_size <= 524288,
+                "Invalid shard input")
+        doc = decode(path.read_bytes())
         require(all(doc.get(k) == v for k, v in meta.items()) and doc.get("schema") == 3,
                 "Mixed source, run or trust scope")
         arch, shard = doc["arch"], doc["shard"]
@@ -840,6 +848,9 @@ def aggregate(args, rows, meta):
     args.output.mkdir(parents=True, exist_ok=True)
     verifier = runpy.run_path(str(ROOT / "scripts/ci/trial-sbom.py"))
     keys = verifier["cohort"](reports, rows, SHARDS)
+    lab = runpy.run_path(str(ROOT / "scripts/ci/lab-role-data.py"))
+    lab["check_all"](meta, reports)
+    print("PASS signed per-role archive challenges on both native architectures")
     write_json(args.output / "candidate-package-matrix.json", package_matrix(reports, rows, meta))
     print("PASS isolated signing cohorts", keys, "across both architectures")
     print("PASS 568 restored role checks, 1704 pre-worker denials and 180 incomplete archive denials")
