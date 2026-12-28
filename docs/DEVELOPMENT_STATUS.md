@@ -1,3 +1,13 @@
+## r633 · Internal security review / Revisione interna della sicurezza
+
+r633 records three internal AI specialist assessments for A-03, pins Windows helpers, tests the portable copy, verifies package notices and queues scarce Apple ARM runners. Use the exact-source review matrix for decisions. No release or field action authorized.
+
+r632 attempt 6 passed 98 jobs. No Apple ARM runner was assigned to the vault job. The trial gate failed. A separate vault job passed on the same SHA. Production stopped on A-03 and A-05. Repeat all checks on r633 and keep all attempts separate.
+
+La r633 registra le tre valutazioni specialistiche IA per A-03, controlla i programmi Windows prima dell’avvio, prova lo ZIP portabile e verifica le note dei pacchetti. Il tentativo 6 della r632 non ha ottenuto un runner ARM per il vault. La riprova indipendente non sostituisce il collaudo integrato. Consultare le decisioni associate alla sorgente attuale. Nessun rilascio o intervento sul campo.
+
+[Evidence / Evidenze](QUALIFICATION_R633.md) · [Decisions / Decisioni](AGID_SECURITY_CONTROLS.json)
+
 ## r632 · Pinned Windows Git LFS / Git LFS verificato su Windows
 
 r632 validates the official Windows Git LFS 3.8.1 archive before extraction, binds the asset identity to the trial inventory and checks the executable at staging and installation. The r631 permission, inventory, GitHub and PVE/PBS checks remain mandatory.

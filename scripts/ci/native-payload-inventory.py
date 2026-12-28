@@ -21,7 +21,9 @@ ROOT = Path(__file__).resolve().parents[2]
 MIB = 1024 * 1024
 LIMIT = 128 * MIB
 SCOPE = "Native trial files, notices and direct imports only"
+WIN_HELPERS = runpy.run_path(str(ROOT / "scripts/ci/windows-helpers.py"))
 WINDOWS_CONTEXT = {
+    "upstream_helpers": WIN_HELPERS["ARCHIVES"],
     "git_lfs_source": {"version": "3.8.1", "release_asset_id": 666389255,
                        "archive_bytes": 5870805,
                        "archive_sha256": "5bb771c12b3dacc535e912d0270a010c209d4da2e63819c5918e3547c2defed9"},
@@ -179,6 +181,12 @@ def pe_imports(data):
     raise ValueError("Unterminated PE imports")
 
 
+def windows_pins(rows):
+    for name, (size, sha) in WIN_HELPERS["PROGRAMS"].items():
+        item = rows["bin/" + name]
+        require(item["bytes"] == size and item["sha256"] == sha, "Changed Windows helper")
+
+
 def windows(folder, portable):
     files = installed(folder, WIN_FILES, allow_uninstaller=True)
     canonical = {key.lower(): key for key in WIN_FILES | {"bin/"}}
@@ -202,6 +210,7 @@ def windows(folder, portable):
     lfs = files["bin/git-lfs.exe"]
     require(b"\xff Go buildinf:" in lfs and b"github.com/git-lfs/git-lfs" in lfs,
             "Expected the Git LFS Go binary")
+    windows_pins(rows)
     return {"files": rows, **WINDOWS_CONTEXT}
 
 
@@ -289,7 +298,8 @@ def source_inputs(platform, commit):
         inputs.update(["scripts/ci/stage-macos-helpers.py", "scripts/package-rust-macos-preview.sh"])
     elif platform == "windows-x64":
         inputs.update(WIN_NOTICES.values())
-        inputs.update(["packaging/windows/rust-native-preview.iss", "scripts/package-rust-windows-preview.ps1"])
+        inputs.update(["packaging/windows/rust-native-preview.iss", "scripts/package-rust-windows-preview.ps1",
+                       "scripts/ci/windows-helpers.py", "scripts/ci/run-installed-cli-qualification.py"])
     else:
         inputs.add("scripts/ci/package-ubuntu24-r217.sh")
     git("diff", "--exit-code", "--name-only", "HEAD", "--", *sorted(inputs))
@@ -389,6 +399,7 @@ def validate_reports(reports, manifest):
                 companion = Path(filename).with_suffix(".zip").name
                 assets[companion] = artifacts[companion]
                 extra = WINDOWS_CONTEXT
+                windows_pins(report["files"])
             elif platform.startswith("macos"):
                 arch = platform.split("-", 1)[1]
                 pins = {k: v[1] for k, v in helper["PINS"][arch].items()}

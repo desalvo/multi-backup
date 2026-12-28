@@ -70,6 +70,21 @@ class PayloadInventory(unittest.TestCase):
         self.files.update({k: (ROOT / v).read_bytes() for k, v in m.WIN_NOTICES.items()})
         self.files["bin/git-lfs.exe"] += b"\xff Go buildinf: github.com/git-lfs/git-lfs"
 
+        synthetic = {n: (len(self.files["bin/" + n]), m.digest(self.files["bin/" + n]))
+                     for n in m.WIN_HELPERS["PROGRAMS"]}
+        pins = patch.dict(m.WIN_HELPERS["PROGRAMS"], synthetic, clear=True)
+        pins.start()
+        self.addCleanup(pins.stop)
+
+    def test_refuse_identical_replacement_in_both_copies(self):
+        for name in m.WIN_HELPERS["PROGRAMS"]:
+            with self.subTest(name=name):
+                changed = dict(self.files)
+                changed["bin/" + name] += b"modified"
+                self.stage(changed)
+                with self.assertRaisesRegex(ValueError, "Changed Windows helper"):
+                    m.windows(self.folder, portable(changed))
+
     def stage(self, files):
         for name, data in files.items():
             path = self.folder / name
@@ -235,6 +250,9 @@ class NativeReports(unittest.TestCase):
                 files, notices, extra = m.DEB_FILES, m.DEB_NOTICES, {"depends": "libc6"}
             self.manifest["assets"].extend({"name": k, "sha256": v} for k, v in assets.items())
             rows = {n: {"sha256": m.digest(b"file"), "bytes": 4} for n in files}
+            if platform == "windows-x64":
+                for program, (size, digest) in m.WIN_HELPERS["PROGRAMS"].items():
+                    rows["bin/" + program].update(bytes=size, sha256=digest)
             for entry, source in notices.items():
                 raw = (ROOT / source).read_bytes().replace(b"\r\n", b"\n")
                 rows[entry] = dict(sha256=m.digest(raw), bytes=len(raw), notice_source=source)
@@ -255,6 +273,18 @@ class NativeReports(unittest.TestCase):
         notice.update(sha256=m.digest(raw), bytes=len(raw))
         self.assertEqual(m.validate_reports(self.reports, self.manifest),
                          dict(platforms=4, assets=5, files=48, native_files=24, notices=14))
+
+    def test_refuse_substituted_windows_program_or_archive(self):
+        for name in m.WIN_HELPERS["PROGRAMS"]:
+            reports = deepcopy(self.reports)
+            reports["windows-x64"]["files"]["bin/" + name]["sha256"] = "0" * 64
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                m.validate_reports(reports, self.manifest)
+        for key in ("age", "gh"):
+            reports = deepcopy(self.reports)
+            reports["windows-x64"]["upstream_helpers"][key]["id"] = 1
+            with self.assertRaises(ValueError):
+                m.validate_reports(reports, self.manifest)
 
     def test_refuse_substituted_git_lfs_release_identity(self):
         for key, changed in (("archive_sha256", "0" * 64), ("release_asset_id", 1),

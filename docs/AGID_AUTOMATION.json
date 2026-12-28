@@ -51,7 +51,7 @@
         "6.6": 57,
         "6.7": 61
       },
-      "review_it": "Rieseguire i controlli statici e i test di recupero. Distinguere le prove in laboratorio dalle verifiche specialistiche ancora da documentare.",
+      "review_it": "Riesaminare le tre sintesi specialistiche interne per interfaccia e le modifiche successive. Distinguere le regressioni del laboratorio dalle attestazioni esterne e registrare esclusioni e nuove prove.",
       "checks": [
         "py:bandit_audit_summary",
         "py:rc_security_r214",
@@ -60,8 +60,16 @@
         "py:github_recovery_field",
         "py:pve_pbs_field",
         "py:qualification_ledger",
-        "py:technical_candidate"
-      ]
+        "py:technical_candidate",
+        "py:windows_helpers",
+        "py:native_payload_inventory",
+        "py:agid_security"
+      ],
+      "specialist_reviews": {
+        "review_a": "docs/reviews/r632-client.md",
+        "review_b": "docs/reviews/r632-server.md",
+        "review_c": "docs/reviews/r632-modules.md"
+      }
     },
     "A-04": {
       "sections": {
@@ -91,7 +99,9 @@
         "py:qualification_ledger",
         "py:technical_candidate",
         "py:runtime_inventory",
-        "py:native_payload_inventory"
+        "py:native_payload_inventory",
+        "py:component_notices",
+        "py:windows_helpers"
       ]
     },
     "B-01": {

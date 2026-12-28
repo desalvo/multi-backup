@@ -62,6 +62,11 @@ jobs:
           if-no-files-found: error
 
   mac-dmg:
+    # Limit simultaneous macOS ARM requests across callers. Keep every pending
+    # job and leave other operating systems and architectures independent.
+    concurrency:
+      group: ${{ matrix.runner == 'macos-26' && 'mb-mac-arm-installer' || format('mb-mac-dmg-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.runner) }}
+      queue: max
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 85
     strategy:
@@ -178,6 +183,8 @@ jobs:
           $cli=Join-Path $dest 'bin/multi-backup-native.exe'
           $age=Join-Path $dest 'bin/age.exe'
           foreach ($p in @($gui,$cli,$age)) { if (!(Test-Path $p)) { throw "Installed file missing: $p" } }
+          python scripts/ci/windows-helpers.py verify (Join-Path $dest 'bin')
+          if ($LASTEXITCODE -ne 0) { throw 'Installed helper bytes differ from upstream' }
           & $gui --self-test
           if ($LASTEXITCODE -ne 0) { throw 'GUI self-test failed' }
           $guiLog=Join-Path $env:RUNNER_TEMP 'multi-backup-warp-installed-r217.log'
@@ -212,6 +219,41 @@ jobs:
           Set-Content -Encoding ascii SOURCE_SHA-win-r217.txt $env:GITHUB_SHA
           python scripts/ci/native-payload-inventory.py --platform windows-x64 --package "$installer" --portable "$portable" --installed "$dest" --out native-payload.json
           if ($LASTEXITCODE -ne 0) { throw 'Installed payload inventory failed' }
+          # Launch only after validating the exact ZIP against the installation.
+          $fresh = Join-Path $env:RUNNER_TEMP 'MBR217Portable'
+          if (Test-Path -LiteralPath $fresh) { throw 'Portable target exists' }
+          if ((Get-FileHash -LiteralPath $portable -Algorithm SHA256).Hash.ToLowerInvariant() -cne $zipSha) {
+            throw 'Portable package changed'
+          }
+          $git = Get-Command git.exe -CommandType Application -ErrorAction Stop
+          & $git.Source --version
+          if ($LASTEXITCODE -ne 0) { throw 'Git prerequisite failed' }
+          $crt = Join-Path ([Environment]::SystemDirectory) 'vcruntime140.dll'
+          if (!(Test-Path -LiteralPath $crt -PathType Leaf)) { throw 'Missing x64 Visual C++ runtime' }
+          [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $portable).Path, $fresh)
+          $bin = Join-Path $fresh 'bin'
+          python scripts/ci/windows-helpers.py verify $bin
+          if ($LASTEXITCODE -ne 0) { throw 'Portable helper bytes differ from upstream' }
+          $oldPath = $env:PATH
+          try {
+            $env:PATH = "$bin;$([IO.Path]::GetDirectoryName($git.Source));$env:SystemRoot\System32;$env:SystemRoot"
+            $process = Start-Process -FilePath (Join-Path $fresh 'MultiBackupRust.exe') -WorkingDirectory $fresh -ArgumentList '--self-test' -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw 'Standalone portable GUI self-test failed' }
+            & (Join-Path $bin 'gh.exe') --version
+            if ($LASTEXITCODE -ne 0) { throw 'Portable GitHub CLI failed' }
+            & (Join-Path $bin 'git-lfs.exe') version
+            if ($LASTEXITCODE -ne 0) { throw 'Portable Git LFS failed' }
+          } finally { $env:PATH = $oldPath }
+          try {
+            $env:MULTI_BACKUP_REQUIRE_AGE_PQ='1'
+            $env:MULTI_BACKUP_TEST_INSTALLED_CLI=Join-Path $bin 'multi-backup-native.exe'
+            $env:MULTI_BACKUP_TEST_AGE_BIN_DIR=$bin
+            python scripts/ci/run-installed-cli-qualification.py
+            if ($LASTEXITCODE -ne 0) { throw 'Portable Windows hybrid recovery failed' }
+          } finally {
+            Remove-Item Env:MULTI_BACKUP_REQUIRE_AGE_PQ, Env:MULTI_BACKUP_TEST_INSTALLED_CLI, Env:MULTI_BACKUP_TEST_AGE_BIN_DIR -ErrorAction SilentlyContinue
+          }
+          Write-Output 'PASS standalone portable Windows GUI and hybrid CLI recovery'
           Write-Output 'PASS installed Inno native Windows Rust GUI, CLI and age; UNSIGNED RC preview'
       - name: Require unchanged committed dependency inputs
         shell: bash

@@ -40,7 +40,20 @@ def check_runtime(report, targets):
                 and (p["copyright_file_sha256"] is None
                      or RC["DIGEST"].fullmatch(p["copyright_file_sha256"])) for p in packages),
             "Incomplete runtime package identities")
-    return {"package_count": len(names), "files": len(files), "dpkg_sha256": report["dpkg_sha256"]}
+    by_name = {p["name"]: p for p in packages}
+    shared = {}
+    for p in packages:
+        if "copyright_package" in p:
+            name = p["copyright_package"]
+            require(type(name) is str and name in names and "copyright_package" not in by_name[name]
+                    and p["version"] == by_name[name]["version"] and p["copyright_file_sha256"]
+                    and p["copyright_file_sha256"] == by_name[name]["copyright_file_sha256"],
+                    "Inconsistent shared package documentation")
+            shared[p["name"]] = name
+    missing = sorted(p["name"] for p in packages if p["copyright_file_sha256"] is None)
+    require(not missing, "Unresolved runtime copyright notices")
+    return {"package_count": len(names), "files": len(files), "dpkg_sha256": report["dpkg_sha256"],
+            "shared_notices": shared, "notice_count": len(packages)}
 
 
 def runtime_reports(manifest, lxc, oci):

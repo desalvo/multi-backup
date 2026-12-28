@@ -78,6 +78,15 @@ def validate_decision(control, review, record, plan):
     if (not isinstance(paths, list) or not paths or len(paths) != len(set(paths))
             or not set(paths) <= set(control["existing_evidence_candidates"])):
         fail("Missing reviewed evidence " + cid)
+    if cid == "A-03" and decision["verdict"] == "APPROVE":
+        # Reports are in the tracked digest, outside the review-record exception.
+        # An authorized reviewer still has to evaluate content and the source delta.
+        specialists = plan["controls"][cid].get("specialist_reviews")
+        if (type(specialists) is not dict or set(specialists) != {"review_a", "review_b", "review_c"}
+                or not all(isinstance(p, str) and re.fullmatch(r"docs/reviews/[a-z0-9-]+[.]md", p)
+                           and p in paths for p in specialists.values())
+                or len(set(specialists.values())) != 3):
+            fail("Missing specialist interface reviews " + cid)
 
 
 def check_record(root, control, review, path):

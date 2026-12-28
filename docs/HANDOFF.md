@@ -2485,3 +2485,13 @@ r632 validates the official Windows Git LFS 3.8.1 archive before extraction, bin
 r631 Windows job 161215057022 stopped on a missing Git installation path. Job 161214871706 passed the public GitHub read and disconnected restore. Repeat the entire trial on this commit. Laboratory scope is 166/284 roles, 118 Preview, 0/90 production modules and 270 missing receipts. Internal A-03 and A-05 require further evidence.
 
 Il runner Windows della r631 non aveva il percorso atteso. La r632 usa lo ZIP ufficiale di Git LFS con dimensione e impronta bloccate. Rifiuta un archivio diverso, programmi multipli e modifiche dell’identità della release. Restano necessari Git e il runtime Visual C++ x64. Ripetere tutti i collaudi sullo stesso commit. Nessuna autorizzazione alla pubblicazione.
+
+## r633 · Internal security review / Revisione interna della sicurezza
+
+r633 records three internal AI specialist assessments for A-03, pins Windows helpers, tests the portable copy, verifies package notices and queues scarce Apple ARM runners. Use the exact-source review matrix for decisions. No release or field action authorized.
+
+r632 attempt 6 passed 98 jobs. No Apple ARM runner was assigned to the vault job. The trial gate failed. A separate vault job passed on the same SHA. Production stopped on A-03 and A-05. Repeat all checks on r633 and keep all attempts separate.
+
+La r633 registra le tre valutazioni specialistiche IA per A-03, controlla i programmi Windows prima dell’avvio, prova lo ZIP portabile e verifica le note dei pacchetti. Il tentativo 6 della r632 non ha ottenuto un runner ARM per il vault. La riprova indipendente non sostituisce il collaudo integrato. Consultare le decisioni associate alla sorgente attuale. Nessun rilascio o intervento sul campo.
+
+[Evidence / Evidenze](QUALIFICATION_R633.md) · [Decisions / Decisioni](AGID_SECURITY_CONTROLS.json)

@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Identità dei processi, isolamento dell’applicazione e vincoli di replica del catalogo per la candidata interna r633.",
+      "rationale": "Ho ricalcolato l’impronta su una copia estratta dall’indice e verificato le sezioni dell’allegato C. Il processo del server usa UID e GID 10001. Il manifesto Helm disabilita il token automatico, l’aumento dei privilegi e la scrittura sulla radice. PostgreSQL richiede la soglia configurata, mittenti distinti, TLS e conferma del replay. Superate tre prove locali di isolamento. Ho confrontato i file Rust e i manifesti di distribuzione indicizzati nella prova r632 con quelli attuali. Restano invariati. Il nuovo controllo OCI verifica utente, livelli e inventario.",
+      "required": "Rieseguire sulla build r633 l’ispezione OCI, le prove di perdita e sostituzione delle repliche e quella nativa del deposito su Mac ARM. Il job r632 annullato impedisce di validare l’intera prova integrata. Controllare separatamente il sistema operativo ospitante e i domini fisici di guasto.",
+      "evidence": [
+        "Dockerfile",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_runtime_inventory.py",
+        "docs/QUALIFICATION_R633.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Permessi e flussi di rete del lettore isolato e delle repliche di laboratorio, con controllo lato server nella r633.",
+      "rationale": "Il profilo esplicito del lettore richiede deposito in sola lettura, gateway selezionato per pod e namespace e nessuna uscita. Le repliche ammettono il gateway sulla TCP 8080 e possono contattare il catalogo sulla TCP 5432 e il DNS sulla porta 53. Il catalogo non ha uscite consentite dalla policy. Superate le due regressioni della rete replicata. La ricevuta del tentativo 6 della r632 conferma i tre test Rust invariati su origine, segreti distinti e proxy. Il download degli strumenti Windows riguarda il runner e non estende le autorizzazioni dei pod.",
+      "required": "Verificare il rendering Helm e ripetere il traffico ammesso e negato con il plugin di rete previsto. Proteggere le etichette del gateway e i namespace. Controllare regole aggiuntive, DNS, accessi ai nodi e inoltro delle porte prima dell’uso.",
+      "evidence": [
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        "scripts/ci/test-isolated-reader.py",
+        "rust-server/src/security.rs",
+        "tests/test_replica_network.py",
+        "scripts/ci/windows-helpers.py",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Installazione, aggiornamento, revoca e ritorno dei moduli di laboratorio. Controllo degli strumenti Windows e degli inventari di prova nella r633.",
+      "rationale": "Ho verificato dimensioni e SHA-256 dei tre ZIP e confrontato i quattro eseguibili con la copia portabile della r632, prima di valutarne il nuovo controllo in preparazione, installazione ed estrazione. Ho ripetuto 89 test Python sui pacchetti e gli inventari, inclusi i rifiuti per byte difformi, nomi ambigui e collegamenti. Il controllo dei rapporti LXC rielaborati ha accettato 157 e 149 identità con cinque riferimenti condivisi per immagine. Nella r632 il job 161465033426 ha verificato 180 ripristini e cicli di aggiornamento e ritorno con chiavi di prova e 1.704 dinieghi dopo il ripristino. Le verifiche misurano il comportamento dei controlli interni.",
+      "required": "Ripetere la CI r633 con i nuovi programmi di installazione e verificare separatamente la copia portabile, il recupero e i prerequisiti su Windows pulito. Riconciliare la nuova immagine OCI, le dipendenze caricate e le note mancanti. Per la distribuzione verificare origine autenticata, firme autorizzate e procedure di revoca su ogni destinazione. Questo giudizio lascia indipendente A-05.",
+      "evidence": [
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "rust/src/plugin_catalog.rs",
+        "tests/test_windows_helpers.py",
+        "tests/test_component_notices.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_qualification_ledger.py",
+        "docs/NATIVE_PAYLOAD_INVENTORY.md",
+        "docs/QUALIFICATION_R633.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Confini di fiducia e rischi residui tra archivio di origine, build, destinazioni di recupero, credenziali e autorità di cluster nella r633.",
+      "rationale": "Ho confrontato le sezioni dell’allegato D e i rischi assegnati ai responsabili con i flussi effettivi. La verifica del programma prima dell’avvio e il confronto tra copia installata e portabile limitano il rischio di sostituzione. Rimangono la fiducia nella selezione delle impronte, nell’isolamento del runner e nella disponibilità della piattaforma. Ho ripetuto i 22 controlli locali su identità, autorizzazioni e destinazioni GitHub e PVE/PBS. La prova r632 registra inoltre i tre test Rust su partizioni, revoca della concessione e integrità della copia offline, invariati nella r633.",
+      "required": "Riesaminare ogni variazione del software a monte e delle autorizzazioni. Conservare una copia separata e prevedere il ritardo delle revoche offline. Ripetere le prove di partizione e di recupero su ogni nuova sorgente. Le scritture remote e la creazione di guest richiedono un ambiente e un’autorizzazione distinti.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R633.md",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/github-recovery-isolated.sh",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "rust/src/cluster_control.rs",
+        "rust/src/lease_checkpoint.rs",
+        "rust/src/cluster_offline.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione dei rapporti tecnici, accesso ai metadati, conservazione delle copie e audit della cancellazione per il laboratorio r633.",
+      "rationale": "Il nuovo inventario registra identificativi tecnici dei componenti, dichiarazioni di licenza limitate e impronte delle note. Ho esaminato la selezione dei campi e ripetuto i tre test dei metadati dei componenti. I nove controlli Rust indicati nella ricevuta r632 riguardano codice invariato. Limitano i dati di monitoraggio, preservano la titolarità dopo rettifica e revoca e verificano blocco WORM, marcatori alterati e cancellazione selettiva con audit. I percorsi relativi nel registro di cancellazione e i riferimenti di esecuzione restano potenzialmente correlabili.",
+      "required": "Limitare l’accesso ai registri e controllare durata e destinatari prima dell’esportazione. Verificare anche i nomi dei file e le dichiarazioni dei componenti di terzi prima della pubblicazione. Ripetere rotazione, revoca e pulizia dei temporanei in caso di interruzione senza eliminare copie vincolate. Il giudizio tecnico interno non costituisce una certificazione di conformità.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R633.md",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_component_notices.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

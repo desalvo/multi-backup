@@ -35,3 +35,16 @@ Per verificare le quattro ricevute controllare prima le impronte degli archivi s
 Il controllo tratta gli archivi e i file installati come dati da verificare. Rifiuta collegamenti, file inattesi, inventari incompleti e tentativi diversi. Le prove di avvio sono separate. Restano da verificare i componenti caricati a runtime, le dipendenze transitive e le loro licenze, l’origine degli strumenti forniti dal sistema, il collegamento effettivo delle librerie statiche, gli ambienti di distribuzione, le firme e la provenienza autenticata delle build. In caso di discordanza conservare i riscontri e ripetere la compilazione dopo il riesame. La raccolta automatica non approva A-05.
 
 Git LFS 3.8.1 · Windows amd64 · GitHub asset 666389255 · SHA-256 `5bb771c12b3dacc535e912d0270a010c209d4da2e63819c5918e3547c2defed9`
+
+## r633 · Windows
+
+[Trial evidence and rerun / Prove e ripetizione](QUALIFICATION_R633.md)
+
+| Helper / Strumento | Release | Archive asset / Archivio | Executable SHA-256 / Impronta eseguibile |
+|---|---|---:|---|
+| age | 1.4.0 | 817765409 | `9524968f96e3295ff5366c722aa60270e6833f3e4f6886660558fba34fc377a7` |
+| age-keygen | 1.4.0 | 817765409 | `79a2c0a7be8146525a883ce1e2614289f158bc33607e4d5d7f9b4cad6056ef43` |
+| gh | 2.107.0 | 862567091 | `76f889ffbbae5ea459b92e11208bcf1d88a60f915655b5c39100e4033d900cf3` |
+| git-lfs | 3.8.1 | 666389255 | `7b38b496056a452ef1ce7df3e3b5f18ef5e252c943f754cf22bfddb59ca4db1c` |
+
+Update both source pins and file identities after reviewing new upstream releases. Verify the ZIP and installer independently. / Per aggiornare gli strumenti verificare le release originali e aggiornare sia le impronte degli archivi sia quelle degli eseguibili. Verificare separatamente ZIP e installer.

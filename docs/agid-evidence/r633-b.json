@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Ingressi dei moduli, richieste di laboratorio e metadati degli archivi verificati nella r633.",
+      "rationale": "Ho ricalcolato l’impronta dai 1.390 percorsi inclusi nell’indice e verificato il PDF B. Ho rieseguito i 46 test Python della famiglia e le prove dei nuovi lettori. Il testimone SQL ammette un solo formato e usa un valore letterale. Il lettore XML esclude entità e DTD. Il lettore Windows seleziona nomi univoci e controlla i byte. Quello dei componenti verifica origine, nome e versione degli archivi locali e rifiuta metadati ambigui e percorsi non ammessi. I due test Rust risultano positivi sulla r632, con codice invariato.",
+      "required": "Usare esclusivamente gli archivi associati ai lockfile e alle ricevute Linux verificate. Ripetere i test Rust sulla r633. I parser non autorizzano operazioni sui servizi reali.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "rust/plugins/libvirt/src/inspect.py",
+        "tests/test_libvirt_xml_security.py",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol.rs",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_component_notices.py",
+        "tests/test_runtime_inventory.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Sessioni condivise, accesso fra siti e autorità dei ruoli nel laboratorio isolato.",
+      "rationale": "Ho verificato nei log r632 dei job 161457564324 e 161457568400 il rifiuto del logout con origine o CSRF errati e la revoca effettiva sulle due repliche anche con cache locale obsoleta. Il job 161460377981 conferma che la rettifica di un alias dopo la revoca non ripristina i diritti. La r633 conserva i percorsi applicativi. I 22 test Python ripetuti localmente confermano i limiti del laboratorio GitHub e PVE/PBS.",
+      "required": "Ripetere le prove con PG16 sul nuovo commit. Verificare su ogni sito le autorizzazioni e le scadenze offline. L’amministrazione dell’infrastruttura non conferisce accesso ai dati di altri siti.",
+      "evidence": [
+        "docs/QUALIFICATION_R633.md",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Trattamento delle credenziali di servizio e delle chiavi nei percorsi locali e nella lettura GitHub pubblica.",
+      "rationale": "La r633 lascia invariati i moduli che gestiscono credenziali. Il profilo pubblico ricostruisce l’ambiente dei processi e concede il token soltanto a gh. Sono confermati sulla r632 il rifiuto di file non privati o collegati, la nuova lettura dopo rotazione OIDC e il blocco se il segreto manca. Il deposito protegge con Zeroizing i buffer decifrati. Ho ripetuto i 22 test Python relativi ai flussi dei laboratori.",
+      "required": "Prima di usare credenziali reali verificare cifratura del supporto, isolamento delle directory temporanee, revoca e ACL della piattaforma. Ripetere i test nativi sul commit r633. Il confronto dei byte delle utilità non dimostra l’isolamento dei processi in produzione.",
+      "evidence": [
+        "rust-server/src/oidc.rs",
+        "rust/src/protected_config.rs",
+        "rust/src/vault.rs",
+        "rust-server/src/monitoring.rs",
+        "rust/plugins/github/src/github_native.rs",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/AGID_AUTOMATION.json"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Trasporto, integrità e protezione dal riuso nei flussi agente, OIDC e preparazione delle utilità Windows.",
+      "rationale": "Ho verificato la ricevuta Windows con 34 casi e il log HTTPS del job 161457568400 della r632. Il rifiuto della CA estranea e la revoca hanno conservato la copia locale. Il controllo OIDC respinge il trasporto in chiaro. Ho ripetuto i due test Patroni e confrontato i quattro programmi Windows del pacchetto r632 con i tre ZIP a monte. I nuovi controlli richiedono dimensioni e SHA-256 esatti. Il nuovo lettore di age e gh consente soltanto HTTPS anche nei reindirizzamenti.",
+      "required": "Rieseguire i controlli Windows e PG16 sulla nuova build. Confermare separatamente l’autenticità dei riferimenti a monte, la catena TLS del sito e la provenienza firmata per la distribuzione.",
+      "evidence": [
+        "docs/QUALIFICATION_R633.md",
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "rust-server/src/oidc.rs",
+        "tests/test_ha_patrontls_config.py",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/run-installed-cli-qualification.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Preparazione Windows in directory riservate, pubblicazione concorrente e riferimenti alla documentazione Debian.",
+      "rationale": "Ho ripetuto i 28 test Python di famiglia e provato il rifiuto di un secondo collegamento al programma verificato in un’area temporanea. La preparazione usa creazione esclusiva e controlla i quattro file prima dell’uso. Il lettore Debian interpreta un solo alias interno nell’indice, senza seguirlo sul filesystem. I test rifiutano conflitti, catene e versioni diverse. I due caricamenti concorrenti sul server r632 hanno pubblicato un solo risultato nel job 161460378031.",
+      "required": "Tenere le aree di build isolate da altri scrittori per tutta la verifica e l’esecuzione. Riprova richiesta su Windows per i punti di reparse, la copia portabile e le interruzioni NTFS. Restano esclusi guasti di alimentazione e ambienti ostili condivisi.",
+      "evidence": [
+        "rust-server/src/agent_api.rs",
+        "rust/src/archive.rs",
+        "tests/test_windows_unix.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_runtime_inventory.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Audit, monitoraggio limitato e minimizzazione delle nuove evidenze tecniche.",
+      "rationale": "Ho confrontato le asserzioni di rotazione con il job PG16 161457568400 della r632. Il registro precedente e quello nuovo non contengono token di sessione o CSRF. I test del monitor confermano l’esclusione di dati identificativi e manifesti di ripristino. Le due regressioni locali sugli artefatti riservati sono superate. Il nuovo riepilogo dei componenti conserva dichiarazioni limitate, nomi delle note e impronte senza copiare il testo integrale dei file di attribuzione.",
+      "required": "Esaminare nomi e dichiarazioni dei componenti prima di condividere rapporti. Tenere privati i log grezzi, i percorsi locali e le identità degli operatori. Ripetere la verifica di rotazione e revoca in CI sulla r633.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md",
+        "scripts/ci/component-notices.py",
+        "tests/test_component_notices.py",
+        "scripts/ci/qualification-ledger.py",
+        "docs/QUALIFICATION_R633.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti ABI e supervisione dei moduli, lettori offline di componenti bloccati per impronta.",
+      "rationale": "Ho ripetuto i sette test sulla matrice di firma. La ricevuta del tentativo 6 della r632 conferma i quattro test Rust del piano, con sorgenti invariati. Il processo dei moduli limita richieste e risposte a 64 KiB e controlla la lunghezza restituita. L’estrazione delle utilità Windows verifica la dimensione prevista prima della copia. Per le note la lettura limita ciascun documento a 4 MiB e ammette solo componenti associati alle impronte verificate.",
+      "required": "Riservare il lettore a cache fidate con limiti di memoria del processo. Per le wheel il limite per documento non equivale a un tetto aggregato dei dati decompressi. Ripetere i collaudi nativi e di concorrenza sulla r633. Nessun giudizio sui processi sganciati dal gruppo o sulle chiamate non interrompibili.",
+      "evidence": [
+        "rust/src/dynamic_task.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/operation_timeout.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/component-notices.py",
+        "tests/test_component_notices.py",
+        "docs/QUALIFICATION_R633.md"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Ripristino in destinazione nuova e confronti di integrità nel collaudo tecnico interno.",
+      "rationale": "Ho ripetuto i 58 test Python della famiglia. Nel tentativo 6 della r632 ho verificato 180 recuperi dei pacchetti e 1.704 dinieghi prima dell’avvio. Le impronte dei 14 file portabili Windows coincidono con l’inventario installato. Il nuovo validatore ha accettato le attribuzioni di 157 e 149 pacchetti dei due inventari LXC ricalcolati. La r633 richiede un ulteriore ripristino ibrido dalla copia portabile. Le prove locali confermano il rifiuto delle discrepanze tra i rapporti.",
+      "required": "Provare la copia autonoma su Windows e ricalcolare OCI prima di accettare gli artefatti. Ripetere il collaudo integrato in un unico tentativo. Il job Apple ARM annullato della r632 rimane escluso. Nessuna promozione dei ruoli Preview, qualifica operativa o firma di rilascio.",
+      "evidence": [
+        "rust/src/archive.rs",
+        "rust/src/dropbox_client.rs",
+        "rust/plugins/san-common/fc_snapshot.rs",
+        "rust-server/src/agent_api.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/QUALIFICATION_R633.md",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_runtime_inventory.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "fe080a601f94ffa3f420a2cd5013e5a2db4beccecc06eea590b988b67b578814",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Responsabilità e requisiti di sicurezza per il collaudo tecnico interno della r633.",
+      "rationale": "Ho confrontato le sezioni 6.1, 6.3 e 6.10 con le responsabilità assegnate e con le prove richieste prima di modificare ciascuna interfaccia. La verifica della provenienza degli strumenti Windows resta in carico al responsabile della build. Restano distinti l’esame IA e il potere del titolare di autorizzare il rilascio. Ho rieseguito i 19 test associati, inclusi i vincoli sui 166 ruoli ammessi al laboratorio e sui 118 esclusi.",
+      "required": "Ripetere le esercitazioni al cambio di responsabilità o di interfaccia. Registrare privatamente formazione individuale, esiti e azioni correttive.",
+      "evidence": [
+        "AGENTS.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Indipendenza della revisione interna e identificazione della sorgente r633 preparata per il commit.",
+      "rationale": "Come revisore distinto dallo sviluppo ho confrontato la modifica con d81ae29da49ca122ed78addfb5aa1d9f90ac8d02. Ho ricalcolato l’impronta sui modi e sui blob dell’indice Git. Coincide con quella calcolata sui file dal validatore. Le sintesi dei tre revisori sono incluse nel calcolo. Ho riscontrato il rifiuto di decisioni prive di una delle sintesi e superato i 16 test di tracciabilità e separazione. Il collaudo automatico non assegna approvazioni.",
+      "required": "Confrontare l’indice generato sul commit con questa impronta e ripetere il riesame se differisce. Verificare provenienza delle decisioni e protezione dei rami prima di pubblicare.",
+      "evidence": [
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/agid-review-index.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_review_history.py",
+        "tests/test_assurance_cycle.py",
+        "tests/test_agid_security.py",
+        ".github/workflows/ci.yml"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Verifica specialistica IA interna delle interfacce di laboratorio e delle modifiche r633. Sono esclusi la certificazione esterna, il penetration test su sistemi reali, il funzionamento sul campo e l’autorizzazione al rilascio.",
+      "rationale": "Ho esaminato le tre sintesi autorizzate e le relative esclusioni rispetto alle sezioni 4.3, 6.6 e 6.7. Sul commit d81ae29 la prova 52138806662, tentativo 6, ha confermato il recupero con le quattro CLI installate, 34 casi Windows e 21 confronti. Ho verificato la correzione del percorso Git Windows e i 14 file portabili. Le altre due revisioni documentano fra l’altro la revoca fra repliche, la conservazione dei dati dopo interruzione e 1.704 dinieghi di avvio su 568 verifiche di ruolo. Il job ARM del vault annullato impedisce l’assemblaggio. Le prove riuscite sullo stesso sorgente in altre esecuzioni restano separate. La r633 non cambia il codice delle applicazioni. Ho riesaminato la preparazione dei pacchetti e le code CI, confrontato i quattro strumenti Windows con i medesimi byte originali ed eseguito 95 test associati. Ruff e Bandit sui rispettivi file Python modificati non hanno segnalato problemi bloccanti. Accetto questa evidenza specialistica per il solo perimetro interno definito dal titolare.",
+      "required": "Ripetere la CI completa sulla r633, compreso l’avvio autonomo dello ZIP, il ripristino ibrido e il job ARM. Sospendere la qualifica interessata a ogni esito negativo. Prima dell’uso operativo riesaminare reti, identità, destinazioni reali ed esclusioni. Non combinare ricevute fra tentativi.",
+      "evidence": [
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md",
+        "docs/QUALIFICATION_R633.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/windows-unix-driver.py",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_windows_unix.py",
+        "tests/test_installed_cli_qualification.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_agid_security.py",
+        "tests/test_rc_security_r214.py",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_verify_technical_rc.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Gestione del rischio, degli avvisi e della manutenzione per il ramo di collaudo senza pubblicazione.",
+      "rationale": "Ho verificato che i manifest Python sono invariati e che il job 161457563551 ha applicato la sola deroga temporanea MB-58. Ho rieseguito i 18 test associati. L’eccezione è subordinata al doppio controllo dei manifest e alla verifica degli aggiornamenti disponibili. L’operatore deve sospendere il percorso interessato se cambia il rischio. La versione stabile è esclusa.",
+      "required": "Riesaminare MB-58 entro il 30 dicembre 2026 e revocare la deroga in presenza di una correzione, di un altro avviso o al più tardi il 6 gennaio 2027 alle 00 UTC. Seguire anche gli avvisi sulle versioni fissate degli strumenti Windows e definire il periodo di supporto prima della stabile.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_security_audit_summary.py",
+        ".github/workflows/weekly-security.yml"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "WITHHOLD",
+      "scope": "Inventario della r633, licenze, provenienza e confronto con i pacchetti effettivi della r632.",
+      "rationale": "Ho verificato le cinque risorse desktop e i quattro inventari nativi della r632, inclusa la corrispondenza dei 14 file portabili con quelli installati e dei quattro strumenti Windows con gli archivi ufficiali. Ho ripetuto i controlli della r633 su questi byte e superato gli 87 test associati. Le note risultano presenti per 157 e 149 pacchetti LXC alla rilettura. Il controllo dei 555 archivi Rust e delle 16 wheel lascia 58 crate senza un file di attribuzione riconosciuto. Le note reperite alla radice di 54 progetti o dipendenze richiedono ancora un giudizio di applicabilità. Mancano il riscontro sui due riferimenti OCI, la riconciliazione dei componenti effettivamente collegati o caricati e la provenienza autenticata per la distribuzione.",
+      "required": "Verificare il nuovo export OCI, le quattro ricevute native, i due archivi LXC e l’avvio su Windows pulito. Esaminare le note di dispatch, r-efi e dei due winapi e applicabilità delle altre 54. Completare la distinta dei componenti effettivi, i diritti di ridistribuzione e le attestazioni di build. Per il rilascio occorrono firme autorizzate.",
+      "evidence": [
+        "docs/QUALIFICATION_R633.md",
+        "docs/NATIVE_PAYLOAD_INVENTORY.md",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/ci/run-installed-cli-qualification.py",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_component_notices.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_platform_artifacts_r217.py",
+        "tests/test_lxc_private_age.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_verify_technical_rc.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

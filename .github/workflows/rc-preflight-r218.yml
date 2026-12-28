@@ -232,6 +232,11 @@ jobs:
     uses: ./.github/workflows/cluster-vault-native.yml
 
   signed-module-native:
+    # Reserve one slot at the caller. Keep the separately qualified
+    # dynamic module workflow and all its native targets unchanged.
+    concurrency:
+      group: mb-mac-arm-contract
+      queue: max
     needs: mandatory-security-scan
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/dynamic-plugins-v1.yml

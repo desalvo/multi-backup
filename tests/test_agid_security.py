@@ -96,3 +96,26 @@ class StructuredReview(unittest.TestCase):
                 gate.validate_decision(c, r, dict(record, decisions={"B-01": {**decision, key: value}}), plan)
         with self.assertRaises(ValueError):
             json.loads('{"id": 1, "id": 2}', object_pairs_hook=gate.unique_pairs)
+
+    def test_a03_requires_three_distinct_tracked_specialist_summaries(self):
+        plan = json.loads((ROOT / "docs/AGID_AUTOMATION.json").read_bytes())
+        row = plan["controls"]["A-03"]
+        paths = list(row["specialist_reviews"].values())
+        control = dict(id="A-03", status="verified", existing_evidence_candidates=paths)
+        review = dict(date="2026-12-28", reviewer="review_a", source_sha256="b" * 64, rationale="Reviewed")
+        decision = dict(verdict="APPROVE", scope="Lab", rationale="Reviewed", sections=row["sections"],
+                        evidence=paths)
+        record = dict(schema=1, kind="internal_ai_review", reviewer="review_a", author="implementation",
+                      external_attestation=False, source_sha256=review["source_sha256"], date=review["date"],
+                      references={"A": plan["sources"]["A"]["sha256"]}, decisions={"A-03": decision})
+        gate.validate_decision(control, review, record, plan)
+        for value in (None, {}, dict(row["specialist_reviews"], review_b=paths[0]),
+                      dict(row["specialist_reviews"], review_c="docs/agid-evidence/other.md")):
+            other = copy.deepcopy(plan)
+            other["controls"]["A-03"]["specialist_reviews"] = value
+            with self.assertRaises(ValueError):
+                gate.validate_decision(control, review, record, other)
+        for missing in paths:
+            decision["evidence"] = [p for p in paths if p != missing]
+            with self.assertRaises(ValueError):
+                gate.validate_decision(control, review, record, plan)

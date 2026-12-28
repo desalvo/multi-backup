@@ -64,7 +64,7 @@ def package_list(status, notices):
 
 def inventory(stream, targets):
     """Select known files only. Do not follow links or unpack the root filesystem."""
-    files, notices, seen = {}, {}, set()
+    files, notices, aliases, seen = {}, {}, {}, set()
     status = None
     size = 0
     with tarfile.open(fileobj=stream, mode="r|") as archive:
@@ -73,6 +73,20 @@ def inventory(stream, targets):
             require(index < 200000 and 0 <= item.size and size <= 4 * 1024**3, "Unbounded rootfs")
             name = item.name.removeprefix("./")
             require(not name.startswith("/") and ".." not in name.split("/"), "Unsafe member")
+            # Debian packages may share a documentation directory. Resolve a
+            # single basename only, in the archive index, never on a host.
+            doc = re.fullmatch(r"usr/share/doc/([a-z0-9][a-z0-9.+-]{0,159})", name)
+            if doc:
+                require(name not in seen, "Duplicate documentation path")
+                seen.add(name)
+                if item.issym():
+                    target = item.linkname
+                    require(re.fullmatch(r"[a-z0-9][a-z0-9.+-]{0,159}", target)
+                            and target != doc[1], "Invalid documentation alias")
+                    aliases[doc[1]] = target
+                else:
+                    require(item.isdir(), "Expected documentation directory")
+                continue
             notice = re.fullmatch(r"usr/share/doc/([a-z0-9][a-z0-9.+-]*)/copyright", name)
             if name not in targets and name != DB and not notice:
                 continue
@@ -98,8 +112,17 @@ def inventory(stream, targets):
                 require(prefix == b"\x7fELF", "Expected Linux executable")
             files[name] = dict(bytes=item.size, sha256=h.hexdigest())
     require(files.keys() == targets and status, "Missing runtime files")
+    packages = package_list(status, notices)
+    by_name = {p["name"]: p for p in packages}
+    for owner, target in aliases.items():
+        require(owner not in notices and target not in aliases, "Conflicting or chained documentation alias")
+        if owner in by_name:
+            require(target in by_name and target in notices and
+                    by_name[owner]["version"] == by_name[target]["version"],
+                    "Missing or inconsistent shared documentation")
+            by_name[owner].update(copyright_package=target, copyright_file_sha256=notices[target])
     return {"files": files, "dpkg_sha256": hashlib.sha256(status).hexdigest(),
-            "packages": package_list(status, notices)}
+            "packages": packages}
 
 
 def command(*args):

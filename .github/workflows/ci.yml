@@ -35,6 +35,11 @@ jobs:
        github.event.label.name == 'full-ci')
     uses: ./.github/workflows/cluster-vault-native.yml
   signed-module-contract:
+    # Reserve one slot at the caller. Keep the separately qualified
+    # dynamic module workflow and all its native targets unchanged.
+    concurrency:
+      group: mb-mac-arm-contract
+      queue: max
     needs: san-volume-contract
     if: >-
       (!cancelled()) &&

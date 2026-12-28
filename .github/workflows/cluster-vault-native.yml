@@ -19,6 +19,11 @@ concurrency:
 jobs:
   native:
     name: Native ${{ matrix.host }}
+    # Limit simultaneous macOS ARM requests across callers. Keep every pending
+    # job and leave other operating systems and architectures independent.
+    concurrency:
+      group: ${{ matrix.runner == 'macos-26' && 'mb-mac-arm-contract' || format('mb-native-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.runner) }}
+      queue: max
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:

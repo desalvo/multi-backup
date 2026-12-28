@@ -22,17 +22,9 @@ Copy-Item -LiteralPath $cli -Destination (Join-Path $bundle 'bin/multi-backup-na
 Copy-Item -LiteralPath 'LICENSE' -Destination $bundle
 Copy-Item -LiteralPath 'README.IT.md' -Destination $bundle
 Copy-Item -LiteralPath 'README.md' -Destination $bundle
-choco install age.portable -y --no-progress
-if ($LASTEXITCODE -ne 0) { throw 'Could not install age build-time dependency' }
-$chocoRoot = if ($env:ChocolateyInstall) { $env:ChocolateyInstall } else { 'C:\ProgramData\chocolatey' }
-$ageRoot = Join-Path $chocoRoot 'lib/age.portable/tools'
-foreach ($name in @('age.exe','age-keygen.exe')) {
-    $binary = Get-ChildItem -LiteralPath $ageRoot -Filter $name -File -Recurse | Select-Object -First 1
-    if (!$binary) { throw "Could not locate actual $name" }
-    Copy-Item -LiteralPath $binary.FullName -Destination (Join-Path $bundle 'bin')
-}
-$gh = Get-Command gh.exe -CommandType Application -ErrorAction Stop
-Copy-Item -LiteralPath $gh.Source -Destination (Join-Path $bundle 'bin')
+$helperDir = Join-Path $bundle 'bin'
+python scripts/ci/windows-helpers.py stage $helperDir
+if ($LASTEXITCODE -ne 0) { throw 'Verified age and GitHub CLI staging failed' }
 # Release 420940071, asset 666389255. Neither the Git launcher nor the
 # installation layout of a particular hosted runner is a packaging input.
 $lfsUrl = 'https://github.com/git-lfs/git-lfs/releases/download/v3.8.1/git-lfs-windows-amd64-v3.8.1.zip'
@@ -61,6 +53,8 @@ try {
 } finally {
     if (Test-Path -LiteralPath $lfsArchive) { Remove-Item -LiteralPath $lfsArchive -Force }
 }
+python scripts/ci/windows-helpers.py verify $helperDir
+if ($LASTEXITCODE -ne 0) { throw 'Staged program bytes differ from upstream' }
 $lfsVersion = & $lfsCopy version
 if ($LASTEXITCODE -ne 0 -or $lfsVersion -notmatch '^git-lfs/3\.8\.1( |$)') {
     throw 'Bundled Git LFS probe failed'
