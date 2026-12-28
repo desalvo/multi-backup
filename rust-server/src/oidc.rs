@@ -560,8 +560,12 @@ mod tests{
             assert!(check(&signed(&head,&missing)).is_err(),"missing {claim}");
         }
         let mut tampered=claims.clone();
-        tampered["iat"]=serde_json::json!(now().unwrap().saturating_sub(1));
+        // A second wall-clock sample can cross a boundary and reproduce
+        // the original iat. Always mutate the value that was actually signed.
+        let issued=claims["iat"].as_u64().unwrap();
+        tampered["iat"]=serde_json::json!(issued.checked_sub(1).unwrap());
         let bad_input=input(&head,&tampered);
+        assert_ne!(bad_input,input(&head,&claims),"fixture must change signed bytes");
         let original_signature=B64.decode(good.id_token.rsplit('.').next().unwrap()).unwrap();
         assert!(check(&response(&bad_input,&original_signature)).is_err());
         let mut alternate=good;

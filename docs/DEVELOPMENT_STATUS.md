@@ -1,3 +1,13 @@
+## r635 · OIDC
+
+r635 stabilizes the OIDC regression fixture across second boundaries. Authentication and package behavior are unchanged. Recheck all decisions on the current source.
+
+r634 passed all seven independent installer jobs on retry and the Windows–Unix trial. The first integrated attempt lost two hosted Mac jobs. Both Linux matrices agreed on all 180 module hashes. Reconcile subsequent attempts separately. No production authorization.
+
+La r635 corregge un dato di prova OIDC dipendente dall’orologio. Restano invariati autenticazione e pacchetti. La r634 ha superato la verifica separata dei programmi di installazione, il collaudo Windows–Unix e il confronto di 180 impronte dei moduli. Tenere separati i tentativi integrati e controllare i nuovi pareri.
+
+[Evidence / Evidenze](QUALIFICATION_R635.md)
+
 ## r634 · Windows portable test / Prova portabile Windows
 
 r634 selects one installed Git for Windows launcher for the isolated ZIP test. Retain the three A-03 specialist reports and reassess the exact source. No field change or distribution.

@@ -2505,3 +2505,13 @@ The r633 Windows runner passed installed recovery and the 14-file inventory, the
 La r633 ha superato il recupero installato e la verifica dei 14 file. PowerShell ha restituito tre percorsi Git come un solo comando. La r634 usa esclusivamente il programma in Git\cmd sotto Program Files e ne verifica la presenza prima della prova portabile. Ripetere il collaudo completo su un unico tentativo.
 
 [Windows r633](https://github.com/desalvo/multi-backup/actions/runs/52266627211/job/161633865915) · [Review index / Indice delle revisioni](https://github.com/desalvo/multi-backup/actions/runs/52266626417)
+
+## r635 · OIDC
+
+r635 stabilizes the OIDC regression fixture across second boundaries. Authentication and package behavior are unchanged. Recheck all decisions on the current source.
+
+r634 passed all seven independent installer jobs on retry and the Windows–Unix trial. The first integrated attempt lost two hosted Mac jobs. Both Linux matrices agreed on all 180 module hashes. Reconcile subsequent attempts separately. No production authorization.
+
+La r635 corregge un dato di prova OIDC dipendente dall’orologio. Restano invariati autenticazione e pacchetti. La r634 ha superato la verifica separata dei programmi di installazione, il collaudo Windows–Unix e il confronto di 180 impronte dei moduli. Tenere separati i tentativi integrati e controllare i nuovi pareri.
+
+[Evidence / Evidenze](QUALIFICATION_R635.md)

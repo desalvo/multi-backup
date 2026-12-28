@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "e8da4cd7ee2d3839f6c9ef7cd1638a0b775e64f5dbd2a528321782132a91410e",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Confinamento del server e durabilità del catalogo per la linea tecnica interna r635.",
+      "rationale": "Ho verificato l’impronta sulla copia dell’indice e confrontato i file con b6af43a69599017fbadae1f87c303b3f3c5b822c. La modifica Rust è confinata al modulo di test. Non varia l’isolamento del server con UID 10001, privilegi ridotti e radice in sola lettura. Ho rieseguito i tre test Rust su affinità e isolamento dello storage, soglia sincrona e TLS, più tre prove locali di isolamento del database. Ho verificato la coerenza degli inventari di prova r634 per 93 pacchetti OCI e 157 e 149 pacchetti LXC.",
+      "required": "Confermare sullo stesso tentativo r635 la build e i nuovi inventari. Ripetere i guasti delle repliche e il controllo del replay. Verificare a parte l’isolamento dell’host di destinazione e i domini fisici di guasto.",
+      "evidence": [
+        "Dockerfile",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_runtime_inventory.py",
+        "docs/AGID_AUTOMATION.json"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorizzazione, separazione delle identità e perimetro di rete del lettore isolato e del servizio replicato r635.",
+      "rationale": "Ho rieseguito con esito positivo nove test OIDC, sette test dei controlli server e due regressioni della rete replicata. Il nuovo dato temporale della prova negativa deriva dal valore originale e il confronto preliminare impone due input diversi. La verifica del rifiuto resta attiva. Le condizioni di autenticazione in esercizio e le policy di rete restano identiche alla r634. Il lettore isolato esclude le uscite e richiede entrambi i selettori del gateway. Il profilo replicato distingue l’ingresso applicativo dalle uscite verso catalogo e DNS.",
+      "required": "Ripetere il collaudo del server in CI. Verificare su rete applicativa le policy additive, il DNS e i permessi di modifica delle etichette dei pod e dei namespace. Il lettore isolato richiede attivazione esplicita e non prevede delega OIDC.",
+      "evidence": [
+        "rust-server/src/oidc.rs",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        "scripts/ci/test-isolated-reader.py",
+        "rust-server/src/security.rs",
+        "tests/test_replica_network.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R635.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Installazione, aggiornamento, revoca e ritorno dei moduli di laboratorio nella r635 con riscontri della r634.",
+      "rationale": "Ho rieseguito 90 prove Python di pacchetti e inventari. Ho confrontato le due matrici r634, con 180 impronte coincidenti. Il primo tentativo integrato registra 180 ripristini e ritorni, 568 controlli di ruolo e 1.704 dinieghi prima dell’avvio. Il rapporto locale distinto riporta 90 reinstallazioni e altrettanti rifiuti per firma alterata. Ho controllato le quattro utilità nell’inventario Windows di 14 file. La ricevuta del job separato 161651431130 conferma i recuperi installato e portabile. Nessuno di questi riscontri sostituisce i job macOS assenti. La r635 non modifica codice di installazione, firma o revoca.",
+      "required": "Ripetere la CI su un unico tentativo r635 con tutte le architetture. Prima della distribuzione verificare su host pulito i prerequisiti, le attribuzioni dei font inclusi, le altre licenze applicabili, la provenienza e le firme autorizzate. Questo giudizio lascia indipendente A-05.",
+      "evidence": [
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "rust/src/plugin_catalog.rs",
+        "tests/test_windows_helpers.py",
+        "tests/test_component_notices.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_qualification_ledger.py",
+        "docs/NATIVE_PAYLOAD_INVENTORY.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Attendibilità della prova di identità e rischi residui su credenziali, repliche e ripristino nel laboratorio r635.",
+      "rationale": "Il secondo campionamento dell’orologio poteva lasciare invariato il dato di prova quando cambiava il secondo. Ho verificato il delta nel modulo condizionale e rieseguito la regressione con esito positivo. La prova impone che la modifica riguardi il valore iniziale e conserva il controllo sul messaggio alterato, senza variare tolleranze o autorizzazioni operative. Ho ripetuto i 22 test locali per identità e destinazioni GitHub e PVE/PBS e riscontrato nella ricevuta r634 i tre test invariati su partizioni, revoca e copie offline.",
+      "required": "Confermare la regressione sull’esecuzione remota. Riesaminare il rischio al variare delle autorità di identità o del modello di replica. Mantenere separati i collaudi con credenziali reali o guest e prevedere il ritardo delle revoche offline.",
+      "evidence": [
+        "rust-server/src/oidc.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R635.md",
+        "scripts/ci/github-recovery-isolated.sh",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "rust/src/cluster_control.rs",
+        "rust/src/lease_checkpoint.rs",
+        "rust/src/cluster_offline.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione, accesso ai metadati, conservazione e audit nel laboratorio della r635.",
+      "rationale": "Ho rieseguito otto test Rust di monitoraggio, compresi i controlli che escludono dai contatori percorsi e identità e impediscono al monitor di elencare i manifesti di recupero. Il rapporto locale PG16 r634 comprende il controllo di revoca della sessione e rotazione con cache obsoleta. La ricevuta r634 conferma i sei controlli del nucleo su titolarità, rettifica, WORM e cancellazione selettiva. Il test OIDC utilizza dati sintetici e non modifica il trattamento delle informazioni del servizio.",
+      "required": "Controllare conservazione, destinatari e accesso ai registri, inclusi i dati sintetici degli eventuali fallimenti di test. Ripetere verifica della rotazione e pulizia dei temporanei anche dopo interruzioni. Esclusa una certificazione di conformità normativa.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/AGID_AUTOMATION.json"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

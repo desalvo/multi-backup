@@ -1,0 +1,163 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "e8da4cd7ee2d3839f6c9ef7cd1638a0b775e64f5dbd2a528321782132a91410e",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti e responsabilità di collaudo per il ciclo r635.",
+      "rationale": "La correzione della prova OIDC rispetta la separazione fra gestione delle identità, sviluppo, verifica e autorizzazione al rilascio. La prova continua a richiedere il rifiuto di un messaggio modificato e ora ne verifica esplicitamente il presupposto. Restano valide le competenze richieste per ogni interfaccia e l’esclusione di 118 ruoli Preview. Ho rieseguito i 19 test associati con esito positivo.",
+      "required": "Ripetere le verifiche di competenza a ogni modifica delle responsabilità e conservare in privato le registrazioni dei singoli incaricati.",
+      "evidence": [
+        "AGENTS.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Riesame indipendente del contenuto preparato per la r635 rispetto a b6af43a69599017fbadae1f87c303b3f3c5b822c.",
+      "rationale": "Ho ricalcolato l’impronta sui modi e sui blob dell’indice e confrontato il risultato con il validatore sulla copia locale. Le impronte coincidono. Le tre relazioni specialistiche e le clausole mappate restano invariate. L’aggiunta della relazione r635 alle evidenze candidate cambia l’impronta esaminata. Ho confermato il vincolo alle 69 posizioni documentali e superato i 16 test di tracciabilità e separazione.",
+      "required": "Confrontare il digest dell’indice CI finale con questa revisione. Ripetere il riesame a ogni variazione. Prima della distribuzione verificare separatamente provenienza dei giudizi e protezione dei rami.",
+      "evidence": [
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/agid-review-index.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_review_history.py",
+        "tests/test_assurance_cycle.py",
+        "tests/test_agid_security.py",
+        ".github/workflows/ci.yml"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Verifica specialistica IA interna delle interfacce di laboratorio e della regressione OIDC r635. Restano esclusi collaudo operativo, verifica esterna di penetrazione e autorizzazione alla pubblicazione.",
+      "rationale": "Ho riesaminato i tre pareri su client e agenti, server e rete, moduli e ripristino rispetto alle sezioni 4.3, 6.6 e 6.7. Il job Windows indipendente 161651431130 della r634 conferma il recupero installato e portabile. Le due matrici Linux concordano su 180 impronte e documentano 1.704 dinieghi. Il job server 161678424451 ha fallito la prova negativa OIDC. Due letture successive dell’orologio potevano lasciare invariato il dato di prova. Ora il test modifica il valore originario e accerta che il messaggio sia diverso prima di richiederne il rifiuto. Sono invariati i controlli applicativi. Ho rieseguito con successo il test compilato dalla r635 in 20 processi distinti e i 96 test associati al controllo. Il rapporto locale del server registra 68 superati e 26 ignorati. Le prove esterne mancanti e i tentativi integrati incompleti restano esclusi dal giudizio.",
+      "required": "Completare il collaudo integrato con tutte le piattaforme sul medesimo tentativo, senza sostituire i job non eseguiti con quelli di altri workflow. Ripetere la valutazione a ogni modifica del perimetro.",
+      "evidence": [
+        "docs/QUALIFICATION_R635.md",
+        "rust-server/src/oidc.rs",
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md",
+        "docs/QUALIFICATION_R633.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/windows-unix-driver.py",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_windows_helpers.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_agid_security.py",
+        "tests/test_rc_security_r214.py",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_verify_technical_rc.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Trattamento dei rischi, correzioni e supporto della linea tecnica r635.",
+      "rationale": "Il problema OIDC individuato dal collaudo riguarda la preparazione del caso di prova. Non cambia la validazione delle identità. Il registro conserva attribuzione e riesame del rischio, i manifest Python e le condizioni temporali di MB-58 sono invariati. Ho rieseguito con successo i 18 test associati. Il parere vale sul solo ramo di sviluppo.",
+      "required": "Riesaminare MB-58 entro il 30 dicembre 2026. Terminare la deroga se è disponibile una correzione, se cambia il rischio o al più tardi il 6 gennaio 2027 alle 00 UTC. Ripetere l’audit sui due manifest e indicare la durata del supporto prima della stabile.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_security_audit_summary.py",
+        ".github/workflows/weekly-security.yml"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "WITHHOLD",
+      "scope": "Inventario della r635, componenti effettivi e provenienza della distribuzione.",
+      "rationale": "Ho verificato nei rapporti del primo tentativo r634 le note per 93 pacchetti OCI, 157 LXC Debian 12 e 149 LXC Debian 13. Le due matrici Linux concordano su tutte le 180 impronte dei moduli. Le chiavi sono di laboratorio. Il collaudo Windows indipendente conferma l’avvio e il recupero portabile. Gli 88 test associati alla r635 sono passati. Il primo tentativo integrato dispone di sei dei sette pacchetti. Rimangono da esaminare le attribuzioni di dispatch e dei riferimenti Apple di objc2, nonché le note dei caratteri Hack, Ubuntu e icone egui identificati nei programmi. Le dichiarazioni dei 555 archivi e delle 16 wheel non stabiliscono da sole contenuto finale e diritti di distribuzione.",
+      "required": "Riconciliare le sette risorse e i rapporti nativi, OCI e LXC sullo stesso tentativo. Verificare su Windows pulito i prerequisiti e documentare componenti collegati e caricati, attribuzioni effettive e condizioni di distribuzione. Completare la provenienza autenticata e le firme autorizzate prima del rilascio.",
+      "evidence": [
+        "docs/QUALIFICATION_R635.md",
+        "docs/QUALIFICATION_R633.md",
+        "docs/NATIVE_PAYLOAD_INVENTORY.md",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/ci/run-installed-cli-qualification.py",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_component_notices.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_platform_artifacts_r217.py",
+        "tests/test_lxc_private_age.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_verify_technical_rc.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

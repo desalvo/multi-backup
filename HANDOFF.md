@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [61c5e0939ccabe56818feee8990bc431cf77dc54](https://github.com/desalvo/multi-backup/commit/61c5e0939ccabe56818feee8990bc431cf77dc54).
+Baseline source commit: [b6af43a69599017fbadae1f87c303b3f3c5b822c](https://github.com/desalvo/multi-backup/commit/b6af43a69599017fbadae1f87c303b3f3c5b822c).
 
-r634 selects one installed Git for Windows launcher for the isolated ZIP test. Retain the three A-03 specialist reports and reassess the exact source. No field change or distribution.
+r635 stabilizes the OIDC regression fixture across second boundaries. Authentication and package behavior are unchanged. Recheck all decisions on the current source.
 
-The r633 Windows runner passed installed recovery and the 14-file inventory, then tried three Git paths as a single command. Repeat standalone recovery and all integrated checks on one attempt. Reconcile all seven packages and the remaining A-05 evidence.
+r634 passed all seven independent installer jobs on retry and the Windows–Unix trial. The first integrated attempt lost two hosted Mac jobs. Both Linux matrices agreed on all 180 module hashes. Reconcile subsequent attempts separately. No production authorization.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [OIDC and trial evidence](docs/QUALIFICATION_R635.md)
 
 - [Specialist assessments and inventories](docs/QUALIFICATION_R633.md) · [Current decisions](docs/AGID_SECURITY_CONTROLS.json)
 
@@ -22,7 +24,7 @@ The r633 Windows runner passed installed recovery and the 14-file inventory, the
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r634-a.json) · [B](docs/agid-evidence/r634-b.json) · [C and D](docs/agid-evidence/r634-c.json)
+- [A](docs/agid-evidence/r635-a.json) · [B](docs/agid-evidence/r635-b.json) · [C and D](docs/agid-evidence/r635-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)
@@ -62,7 +64,7 @@ The r633 Windows runner passed installed recovery and the 14-file inventory, the
 - **MB-04** (in_progress) 180 package recoveries and matching module hashes, 568 role checks, 1,704 denials and 21 recovery routes. Lab scope 166/284. Obtain three authorized production receipts per module. Keep 118 Preview roles excluded.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
-- **MB-07** (in_progress) Repeat portable GUI and hybrid recovery with a single Git launcher. Verify all ARM jobs, OCI/LXC inventories and seven package hashes in one attempt.
+- **MB-07** (in_progress) Confirm the OIDC regression, obtain all mandatory hosted jobs in one attempt and verify all seven packages against the trial ledger.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.
