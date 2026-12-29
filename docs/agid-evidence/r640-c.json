@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Convergenza dei due membri Galera superstiti e protezione degli ambienti di collaudo della r640.",
+      "rationale": "Ho ricalcolato il digest su 1.404 file dell’indice e verificato i riferimenti dell’allegato C. Il controllo si colloca prima del riavvio del terzo nodo. Con id come chiave primaria, quaranta righe valide nei due intervalli disgiunti coprono gli identificatori da 1 a 40. Il confronto binario verifica anche i contenuti. Su entrambi i membri sono richiesti componente primario di due, disponibilità e stato sincronizzato. Ho verificato la sintassi Bash e superato le tre prove del nuovo file di test e le tre regressioni di isolamento del database. La configurazione del server e i vincoli di replica PostgreSQL restano invariati rispetto a 1a1e3adec1e23dd2120f7c5f5222ab077937e136. Il confronto finale con l’albero 4b5778685a1a17861cb6dabb631a8089ce6389a9 aggiunge la stessa nota bilingue in quattro documenti. Il lettore della revisione ricava r640 dal registro di sviluppo, in accordo con la cronologia del progetto. Ho ripetuto i tre test di convergenza e checkout.",
+      "required": "Verificare il job Galera r640 con MariaDB su tre nodi. Controllare il rientro, il rifiuto del backup degradato e il ripristino cifrato fino al punto richiesto. Le prove locali del controllore non misurano il comportamento del database. I 60 cicli limitano il numero di letture, mentre il tempo totale dipende anche dalle risposte SQL.",
+      "evidence": [
+        "scripts/test-mariadb-galera-pitr.sh",
+        "tests/test_galera_convergence.py",
+        "tests/test_db_network_isolation_r081.py",
+        "rust-server/src/cluster_durability.rs",
+        "docs/QUALIFICATION_R638.md",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi e segmentazione delle repliche, del lettore isolato e dei job di verifica.",
+      "rationale": "Ho controllato il delta del laboratorio e le policy di rete rimaste invariate. Le due regressioni sulle repliche sono passate. Il gateway combina selettore del namespace e del pod sulla TCP 8080. Le uscite delle repliche restano riservate al catalogo sulla TCP 5432 e al DNS di sistema sulla porta 53. Il lettore isolato richiede il deposito in sola lettura e blocca le uscite. La verifica della sorgente conserva tutta la cronologia e il rifiuto di credenziali persistenti. Il risultato Linux resta indipendente dai privilegi di pubblicazione.",
+      "required": "Confermare le prove di traffico e la configurazione delle etichette nel sistema previsto. Verificare che il checkout e le scansioni sulla nuova revisione arrivino a conclusione. Mantenere separati i permessi di verifica e di distribuzione.",
+      "evidence": [
+        "deploy/replica-network.yaml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "tests/test_replica_network.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        ".github/workflows/ci.yml",
+        "tests/test_lab_production.py",
+        "docs/QUALIFICATION_R638.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Integrità delle sorgenti e continuità del ciclo firmato di installazione, aggiornamento, ritorno e revoca.",
+      "rationale": "Ho verificato le impronte dei due ZIP delle matrici r639 al primo tentativo, esecuzioni 52397619193 e 52397619249. I 180 moduli coincidono fra le esecuzioni e i 24 firmatari di laboratorio sono distinti. Le registrazioni indicano zero avvii dopo revoca. Ho ricostruito esattamente i 1.392.896 byte del rapporto Linux del primo tentativo, inclusi il vincolo al controllo separato della build e il divieto di rilascio. Il job installer 162117692296 riuscito appartiene al secondo tentativo integrato. La r640 conserva il codice di firma, la logica di revoca e i controlli di distribuzione.",
+      "required": "Generare e verificare nuovamente entrambe le matrici e i rapporti della r640 sul commit effettivo. Separare ogni tentativo. Restano necessari i collaudi integrati e gli installer della stessa revisione per accettare la build. Le firme monouso non autorizzano la distribuzione.",
+      "evidence": [
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py",
+        ".github/workflows/signed-candidate-packages.yml",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/QUALIFICATION_R638.md",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di scambiare un ritardo di replica per perdita di dati o di accettare una scansione incompleta.",
+      "rationale": "Ho riesaminato il registro dei rischi e le sezioni dell’allegato D. Il conteggio osservato nel guasto Galera r639 rimane ignoto. Con il controllore r640 ho eseguito otto casi aggiuntivi, quattro per ciascun membro. Il recupero al sessantesimo ciclo passa. Ritardo persistente, righe incoerenti e errore nella lettura dello stato anche con output plausibile impediscono il successo. Ho riscontrato il checkout annullato nel job 162108095966 e confrontato i due YAML. Cambiano solo le due variabili per il trasferimento Git lento, limitate allo step iniziale. Restano invariati timeout di 45 minuti, profondità completa e scansioni. La precisazione bilingue finale descrive il controllo dei due superstiti e il trasferimento Git. Rimangono invariati i criteri di accettazione.",
+      "required": "Verificare il Git effettivo sul runner, la storia scaricata e le scansioni fino al loro completamento. Il limite di un byte al secondo su 180 secondi riguarda il trasferimento HTTP e non garantisce il recupero da ogni tipo di blocco. In caso di nuovo errore Galera raccogliere i conteggi aggregati e mantenere sospesa l’accettazione della build.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R638.md",
+        "scripts/test-mariadb-galera-pitr.sh",
+        "tests/test_galera_convergence.py",
+        ".github/workflows/security-scan-reusable.yml",
+        ".github/workflows/ci.yml",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione dei dati nelle prove Galera e nei rapporti tecnici, gestione delle copie e risposta agli incidenti.",
+      "rationale": "Il nuovo controllo usa righe sintetiche, legge due conteggi e limita i messaggi aggiunti a esito, porta o numero di cicli. La r640 conserva le regole del deposito e la gestione delle copie. Nei due riepiloghi r639 ricostruiti non ho rilevato percorsi temporanei locali o marcatori di chiavi private age e PEM. Ho verificato nella ricevuta 52397619249 del primo tentativo le nove prove Rust su monitoraggio, titolarità, rettifica, vincoli WORM e cancellazione con audit, relative a componenti invariati. Sono passati i sei test locali del profilo Linux.",
+      "required": "Limitare l’accesso agli originali, verificare la rimozione dei temporanei e il contenuto dei log dei container in caso di guasto. Mantenere sintetici i campioni e separare i rapporti dei diversi tentativi. I riferimenti a esecuzioni e impronte restano correlabili. Su incidente applicare le procedure di isolamento e recupero e conservare le sole prove necessarie.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R638.md",
+        "rust-server/src/monitoring.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

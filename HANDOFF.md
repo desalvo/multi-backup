@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [3b02becda3ea631e7e18eef68d12b14b9c3213c3](https://github.com/desalvo/multi-backup/commit/3b02becda3ea631e7e18eef68d12b14b9c3213c3).
+Baseline source commit: [1a1e3adec1e23dd2120f7c5f5222ab077937e136](https://github.com/desalvo/multi-backup/commit/1a1e3adec1e23dd2120f7c5f5222ab077937e136).
 
-r639 preserves signed Linux module qualification before macOS scheduling completes. Production Gate still verifies the matrix independently and requires every platform contract.
+r640 verifies all forty Galera records on both survivors before rejoin, tolerates bounded replication lag and detects stalled HTTPS transfers during full-history scans.
 
-r638 had 18 internal approvals and two independent signed matrices with 180 identical modules and 284 roles. GitHub could not assign macOS runners for six jobs across the first two workflows. Their final gates did not pass. Use only a fresh complete attempt for a build.
+r639 passed Linux production software qualification on 90 modules and 284 roles. The installer matrix passed in integrated attempt 2. Unassigned macOS jobs, a stalled checkout and the Galera check in integrated attempt 3 prevented complete acceptance. Rebuild on r640.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -28,7 +28,7 @@ r638 had 18 internal approvals and two independent signed matrices with 180 iden
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r639-a.json) · [B](docs/agid-evidence/r639-b.json) · [C and D](docs/agid-evidence/r639-c.json)
+- [A](docs/agid-evidence/r640-a.json) · [B](docs/agid-evidence/r640-b.json) · [C and D](docs/agid-evidence/r640-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)
@@ -65,10 +65,10 @@ r638 had 18 internal approvals and two independent signed matrices with 180 iden
 - **MB-01** (done) Windows native NTFS and Linux PG16 passed 34 cases with 21 comparisons. Repeat on each integrated source.
 - **MB-02** (in_progress) Validate all new internal decisions and monitor MB-58 on December 30 and before the January 6 UTC expiry.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
-- **MB-04** (in_progress) Verify the signed Linux module report and independently reproduce the 270 records on both targets. Report operational tiers separately.
+- **MB-04** (in_progress) Reproduce the signed Linux qualification at the new commit. All 270 two-target lab records were verified on r639, with operational tiers unchanged.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
-- **MB-07** (in_progress) Verify the full build only from green workflows on the exact commit. An unassigned macOS job cannot be counted. Rebuild all trial evidence after a retry.
+- **MB-07** (in_progress) Verify the two surviving Galera members before rejoin and require a complete checkout. Only green workflows from the same commit qualify a build. Keep each attempt separate.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

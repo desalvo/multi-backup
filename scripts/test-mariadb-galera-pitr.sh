@@ -152,8 +152,46 @@ for n in $(seq 31 40); do
     if [ $((n%2)) = 0 ]; then port=13317; fi
     mysql "$port" "INSERT INTO mb_galera_live.records VALUES ($n,'during-outage-$n')"
 done
-test "$(mysql 13316 'SELECT COUNT(*) FROM mb_galera_live.records')" = 40
-test "$(mysql 13317 'SELECT COUNT(*) FROM mb_galera_live.records')" = 40
+# The last write is on node 2. A primary peer can still be applying it when
+# the first read arrives. Retry only valid subsets of the fixture
+# (the same row count alone cannot detect an incorrect ID or payload).
+wait_quorum_rows(){
+    local port result count caught_up attempt
+    local query="SELECT COUNT(*), COUNT(CASE
+        WHEN id BETWEEN 1 AND 30 AND BINARY payload = BINARY CONCAT('initial-', id) THEN 1
+        WHEN id BETWEEN 31 AND 40 AND BINARY payload = BINARY CONCAT('during-outage-', id) THEN 1
+        END) FROM mb_galera_live.records"
+    for attempt in {1..60}; do
+        caught_up=1
+        for port in 13316 13317; do
+            result=$(mysql "$port" "$query") || return 1
+            count=${result%%$'\t'*}
+            if [[ ! "$count" =~ ^(3[0-9]|40)$ || "$result" != "$count"$'\t'"$count" ]]; then
+                echo "Invalid Galera failover data on $port" >&2
+                return 1
+            fi
+            if [[ "$count" != 40 ]]; then caught_up=0; fi
+        done
+        if [[ "$caught_up" == 1 ]]; then
+            for port in 13316 13317; do
+                result=$(status "$port" wsrep_cluster_size) || return 1
+                [[ "$result" == 2 ]] || return 1
+                result=$(status "$port" wsrep_cluster_status) || return 1
+                [[ "$result" == Primary ]] || return 1
+                result=$(status "$port" wsrep_ready) || return 1
+                [[ "$result" == ON ]] || return 1
+                result=$(status "$port" wsrep_local_state_comment) || return 1
+                [[ "$result" == Synced ]] || return 1
+            done
+            printf 'PASS quorum2 both surviving nodes verified 40 exact records in %s poll(s)\n' "$attempt"
+            return 0
+        fi
+        if [[ "$attempt" != 60 ]]; then sleep 1 || return 1; fi
+    done
+    echo "Galera quorum failed to converge to 40 exact records" >&2
+    return 1
+}
+wait_quorum_rows
 docker start "$N3" >/dev/null
 for port in 13316 13317 13318; do ready "$port" 3; done
 wait_rows 40

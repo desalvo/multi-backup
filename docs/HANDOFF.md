@@ -2528,6 +2528,12 @@ La r635 corregge un dato di prova OIDC dipendente dall’orologio. Restano invar
 
 [Evidence / Evidenze](QUALIFICATION_R635.md)
 
+## r640 · Galera quorum and security scan / Quorum Galera e scansione di sicurezza
+
+The lab checks all 40 records and primary quorum on both survivors before rejoin. The security job detects stalled Git transfers while retaining a full-history checkout.
+
+Il laboratorio verifica tutti i 40 record e il quorum primario su entrambi i nodi superstiti prima del rientro del terzo. La scansione di sicurezza rileva gli stalli di Git e mantiene la cronologia completa.
+
 ## r639 · Production software lab / Laboratorio per la qualifica produttiva
 
 The read-only Linux job preserves its signed module results if macOS runners are unavailable. All native platforms remain mandatory for the full build.

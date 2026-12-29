@@ -1,0 +1,215 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Validazione dei dati Galera e degli ingressi delle prove interne r640.",
+      "rationale": "Ho verificato i 35 riferimenti nel PDF B e confrontato la modifica iniziale con 1a1e3ade. Rispetto all’albero 4b577868 la revisione finale aggiunge lo stesso testo bilingue di sei righe in quattro documenti. Il lettore della revisione per le copertine restituisce ora r640. Ho ripetuto i controlli documentali e le prove del laboratorio Galera. La nuova interrogazione è fissa. Verifica gli identificativi e confronta i contenuti come byte. La chiave primaria rende univoche le righe. La funzione richiede due conteggi uguali e separati da tabulazione, compresi tra 30 e 40. Ho verificato il rifiuto anche in caso di righe aggiuntive, zeri iniziali, risposta vuota o parziale incoerente. Nella prova Proxmox il valore SQL resta separato dall’istruzione. Sono passati 102 test Python del piano B, 48 di supporto e tre nuovi test.",
+      "required": "Ripetere la verifica con il client MariaDB e i nodi Galera del job integrato. Le risposte controllate usate in locale verificano la logica Bash. Non dimostrano l’esecuzione della query su MariaDB.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "scripts/test-mariadb-galera-pitr.sh",
+        "tests/test_galera_convergence.py",
+        ".github/workflows/security-scan-reusable.yml",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi di servizio, separazione dei ruoli e autorizzazioni per il laboratorio.",
+      "rationale": "Le modifiche della r640 lasciano invariati i controlli di sessione, le revoche tra repliche e i poteri dei job. Il codice del servizio conserva il diniego predefinito. Ho riscontrato separatamente nei tentativi 1 e 2 r639 i controlli sul rifiuto degli accessi tra account e sulla revoca dopo rettifica. Le quattro matrici dei due flussi attestano ciascuna 1.704 dinieghi prima dell’avvio. Il rapporto del job 162094514192 conserva le quattro uscite locali e la separazione fra 166 ruoli a perimetro definito e 118 in anteprima.",
+      "required": "Riconfermare i controlli sul commit r640. Verificare sempre i permessi operativi per sito. L’esito del laboratorio Linux non abilita operazioni remote, distribuzione o pubblicazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        "rust-server/src/security.rs",
+        "rust-server/src/live_pg_acceptance.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Trattamento delle credenziali di checkout, chiavi temporanee e isolamento dai servizi.",
+      "rationale": "Ho confrontato la struttura del workflow di sicurezza con la baseline. Restano invariati i permessi in lettura e la disattivazione della persistenza delle credenziali. Il nuovo controllo Galera utilizza le credenziali temporanee del laboratorio già esistente. Ho verificato dodici firmatari per ciascuna matrice r639 e 48 impronte di firma distinte nei quattro insiemi. Il profilo pubblico Git e LFS continua a ripulire l’ambiente. Le ricevute r639 riportano esito positivo sulle prove di rotazione e sui permessi delle identità.",
+      "required": "Usare solo runner isolati e credenziali di prova. Verificare lo smaltimento di chiavi e dati temporanei anche dopo un’interruzione. Le impronte differenti non provano la cancellazione dei segreti. Restano escluse le chiavi stabili di distribuzione.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "rust/plugins/github/src/github_native.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità della cronologia acquisita, delle matrici firmate e dei dati di prova.",
+      "rationale": "Il dettaglio del job r639 162108095966 documenta il checkout annullato al limite dei 45 minuti. La nuova soglia di velocità agisce solo sul passo di acquisizione. Il confronto con la baseline conferma cronologia integrale, TLS invariato e controlli obbligatori. Ho ricalcolato le impronte degli ZIP delle quattro matrici r639 e verificato le firme delle 720 righe, ciascuna con il proprio tentativo. Ho riscontrato 180 impronte binarie identiche tra le matrici e 2.272 archivi distinti. Ho ripetuto i controlli Python di Patroni e il rifiuto di identità age errata.",
+      "required": "Richiedere checkout e scansioni completati sul commit r640 e ripetere i controlli di trasporto, CA e sequenza. Non attribuire un esito positivo alla scansione annullata. Verificare la provenienza dai job originali e tenere separati i tentativi.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "tests/test_ha_patrontls_config.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Staging, accessi ai file e protezione della destinazione durante il recupero.",
+      "rationale": "Il confronto con r639 conserva le regole del ripristino senza sostituzione. Ho ripetuto localmente quattro prove del motore nativo di archivio su Linux usando i contesti sintetici dei ruoli MySQL. Un archivio troncato e un’identità errata lasciano assente la destinazione. Il file ripristinato ha permessi privati e un solo collegamento. Il secondo tentativo ha conservato anche il file sentinella. Ho eseguito i test Python Windows e Unix e verificato 34 casi e 21 confronti nelle ricevute Windows r639 di ciascuno dei due tentativi integrati esaminati.",
+      "required": "Usare directory dedicate, scartare risultati incompleti e ripetere le prove NTFS e di concorrenza sulla build integrata r640. I test locali non includono la perdita di alimentazione o scrittori concorrenti non fidati nella cartella del laboratorio.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/lab-role-data.py",
+        "rust/src/archive.rs",
+        "tests/test_windows_unix.py",
+        "tests/test_native_recovery_archive.py",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione dei dati nelle diagnostiche di convergenza e negli esiti delle scansioni.",
+      "rationale": "La diagnostica aggiunta in Galera riporta solo porta di laboratorio, esito e numero di tentativi. I messaggi di errore non riproducono il contenuto delle righe o le credenziali. L’aggregazione della scansione continua a controllare gli esiti e la rilevazione di segreti mantiene l’oscuramento. Ho rieseguito i test locali di riservatezza e il controllo sui file pubblici. I rapporti r639 esaminati mantengono separati gli identificatori tecnici e gli stati dei servizi.",
+      "required": "Mantenere privati i log grezzi. L’assenza del conteggio osservato nel guasto Galera r639 lascia indeterminata la causa. Registrare l’esito sui nodi reali del laboratorio senza esportare dati delle tabelle o credenziali.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/lab-production.py",
+        "rust-server/src/monitoring.rs",
+        "tests/test_confidential_artifacts.py",
+        "scripts/test-mariadb-galera-pitr.sh",
+        "tests/test_galera_convergence.py",
+        ".github/workflows/security-scan-reusable.yml",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti di iterazione, gestione degli errori del client e controllo dei trasferimenti Git.",
+      "rationale": "Ho eseguito 20 casi Bash supplementari sui due superstiti, compresa la pipeline di stato con pipefail. Il sessantesimo tentativo può riuscire. Letture complete alternate tra i nodi, errore della pipeline e pausa interrotta impediscono il successo. I test del repository coprono anche ritardo persistente e stato wsrep inatteso. Il checkout configura un byte al secondo su 180 secondi e conserva i 45 minuti del job. Restano invariati i limiti ABI di 64 KiB per richiesta e risposta.",
+      "required": "Il limite di 60 cicli e 59 pause non include la durata delle chiamate SQL. La soglia HTTP non garantisce il completamento del trasferimento. Verificare entrambe le operazioni nei tempi dei job ospitati e rifiutare i risultati incompleti.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "rust/src/dynamic_task.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/operation_timeout.rs",
+        "tests/test_signed_catalog_matrix.py",
+        "scripts/test-mariadb-galera-pitr.sh",
+        "tests/test_galera_convergence.py",
+        ".github/workflows/security-scan-reusable.yml",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Integrità e ripristino dei dati sintetici, quorum Galera prima del rientro e qualifica software Linux interna.",
+      "rationale": "Il terzo membro può ripartire solo dopo che entrambi i superstiti hanno mostrato nello stesso ciclo tutti i 40 record corretti e dichiarato due membri, Primary, ON e Synced. Restano obbligatori il rientro a tre, il diniego del backup degradato e il ripristino isolato al punto richiesto con esclusione del record 999. Ho ripetuto localmente quattro cicli di archivio con lettura indipendente e dodici dinieghi. Ho ricostruito il rapporto Linux r639 del primo tentativo di 52397619193 ottenendo gli stessi byte per 90 moduli, 284 ruoli e 270 record di laboratorio. Le 270 ricevute operative restano separate e mancanti. Ho verificato che le nuove intestazioni r640 descrivono i criteri del collaudo senza attribuire esiti alle prove ancora da eseguire.",
+      "required": "Il job Galera r639 162131785865 è indicato come fallito. Eseguire la prova completa a tre nodi e il recupero dei binlog su r640. Nessun cluster Docker è stato eseguito in questa revisione. Richiedere i due workflow completi sullo stesso commit, con prove di ciascun tentativo separate. Nessuna autorizzazione alla pubblicazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/technical-candidate.py",
+        "rust/src/archive.rs",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_qualification_ledger.py",
+        "scripts/test-mariadb-galera-pitr.sh",
+        "tests/test_galera_convergence.py",
+        ".github/workflows/security-scan-reusable.yml"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

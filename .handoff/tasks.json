@@ -303,8 +303,14 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Verify the signed Linux module report and independently reproduce the 270 records on both targets. Report operational tiers separately.",
+    "title": "Reproduce the signed Linux qualification at the new commit. All 270 two-target lab records were verified on r639, with operational tiers unchanged.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/1a1e3adec1e23dd2120f7c5f5222ab077937e136",
+      "https://github.com/desalvo/multi-backup/actions/runs/52397619193/job/162094514192",
+      "https://github.com/desalvo/multi-backup/actions/runs/52397619249/job/162117692296",
+      "https://github.com/desalvo/multi-backup/actions/runs/52397619193/job/162108095966",
+      "https://github.com/desalvo/multi-backup/actions/runs/52397619249/job/162131785865",
+      "docs/QUALIFICATION_R638.md",
       "https://github.com/desalvo/multi-backup/commit/3b02becda3ea631e7e18eef68d12b14b9c3213c3",
       "https://github.com/desalvo/multi-backup/actions/runs/52382171785/attempts/1",
       "https://github.com/desalvo/multi-backup/actions/runs/52382171862/attempts/1",
@@ -519,8 +525,14 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Verify the full build only from green workflows on the exact commit. An unassigned macOS job cannot be counted. Rebuild all trial evidence after a retry.",
+    "title": "Verify the two surviving Galera members before rejoin and require a complete checkout. Only green workflows from the same commit qualify a build. Keep each attempt separate.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/1a1e3adec1e23dd2120f7c5f5222ab077937e136",
+      "https://github.com/desalvo/multi-backup/actions/runs/52397619193/job/162094514192",
+      "https://github.com/desalvo/multi-backup/actions/runs/52397619249/job/162117692296",
+      "https://github.com/desalvo/multi-backup/actions/runs/52397619193/job/162108095966",
+      "https://github.com/desalvo/multi-backup/actions/runs/52397619249/job/162131785865",
+      "docs/QUALIFICATION_R638.md",
       "https://github.com/desalvo/multi-backup/commit/3b02becda3ea631e7e18eef68d12b14b9c3213c3",
       "https://github.com/desalvo/multi-backup/actions/runs/52382171785/attempts/1",
       "https://github.com/desalvo/multi-backup/actions/runs/52382171862/attempts/1",

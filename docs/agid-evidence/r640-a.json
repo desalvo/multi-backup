@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-28",
+  "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti, responsabilità e competenze della r640 per le verifiche di laboratorio e la gestione delle prove interrotte.",
+      "rationale": "Per le sezioni 6.1, 6.3 e 6.10 ho confrontato i criteri del progetto con le due modifiche. Chi verifica la replica deve osservare i dati sui due superstiti prima del rientro del terzo nodo. Chi verifica la sorgente conserva la cronologia completa anche in caso di stallo. Il laboratorio distingue il risultato dei moduli Linux dall’accettazione dell’intera build. Restano separati sviluppo, riesame interno e decisione del titolare sulla pubblicazione. Le istruzioni bilingui distinguono gli esiti osservati dalle cause ipotizzate. Sono riusciti i 19 test associati. Ho riesaminato la nota bilingue finale. Conferma il quorum sui superstiti e la cronologia completa, mantenendo invariati i requisiti.",
+      "required": "Ripetere le verifiche operative di laboratorio sul commit r640 e conservare separatamente il riscontro privato della formazione. Nel profilo software non sono richieste prove fisiche. Restano obbligatorie tutte le piattaforme native della build.",
+      "evidence": [
+        "AGENTS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/security-scan-reusable.yml",
+        "scripts/test-mariadb-galera-pitr.sh",
+        "tests/test_galera_convergence.py",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_agid_security.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Riesame indipendente dell’indice r640 rispetto alla r639, commit 1a1e3adec1e23dd2120f7c5f5222ab077937e136.",
+      "rationale": "Ho ricostruito il digest dai contenuti e dai modi dei file nell’indice Git. Il risultato coincide con il validatore sul checkout. Ho riscontrato il documento A, le sezioni 6.4, 6.6 e 6.7 e la mappa di 69 posizioni. Le modifiche alla matrice estendono i riferimenti ammessi e mantengono le tre relazioni specialistiche nel contenuto verificato. Il profilo di qualifica conserva gli otto prerequisiti del Production Gate. Le prove automatiche e il rapporto Linux rimangono separati dalle decisioni dei revisori. Superati i 16 test di tracciabilità e separazione. Nel riesame finale ho confrontato l’indice con l’albero 4b5778685a1a17861cb6dabb631a8089ce6389a9. Le sole differenze sono quattro inserimenti identici di sei righe nella documentazione. Ho ricalcolato il digest risultante.",
+      "required": "Controllare il digest della CI sul commit finale e risalire al job originale per ogni rapporto. Confrontare le prove relative allo stesso tentativo e riesaminare ogni variazione del digest. Prima della distribuzione verificare identità dei revisori e protezione dei rami.",
+      "evidence": [
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/lab-production.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "tests/test_lab_production.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_assurance_cycle.py",
+        "tests/test_review_history.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Riesame specialistico IA interno delle interfacce e delle regressioni r640. Restano esclusi il penetration test esterno e l’attestazione operativa.",
+      "rationale": "Per le sezioni 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e ripristino. I job Galera r639 162077779145 e 162104545323 erano riusciti. Nel log del terzo tentativo 162131785865 ho riscontrato il fallimento alla riga 155, lettura immediata sul primo nodo dopo l’ultima scrittura sul secondo. Il conteggio osservato manca e il ritardo di replica resta un’ipotesi. La r640 richiede 40 chiavi primarie corrette e dati identici byte per byte sui due superstiti nello stesso ciclo di lettura. Verifica inoltre la componente primaria di due nodi pronti e sincronizzati prima del rientro. Ho ripetuto i 96 test associati, 36 complementari, i tre nuovi test, il controllo sintattico Bash e Ruff sul delta Python. Ho provato altri 20 casi simulati sui due nodi, inclusi completamento al sessantesimo ciclo, risposte malformate ed errori di stato. Tutti gli esiti attesi sono stati confermati. Nessun nuovo codice applicativo. Per l’aggiunta documentale finale ho confermato l’invarianza del software e dei tre pareri e ripetuto i 13 test dei gruppi Galera, sicurezza e indice delle revisioni.",
+      "required": "Ripetere in CI il laboratorio reale MariaDB Galera a tre nodi sulla r640. Verificare anche il rientro del terzo nodo, il rifiuto del backup degradato e il ripristino cifrato al punto richiesto. Le prove locali del controller lasciano aperto il collaudo del cluster. Conservare i limiti delle tre relazioni e dei servizi.",
+      "evidence": [
+        "docs/QUALIFICATION_R638.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/security-scan-reusable.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/test-mariadb-galera-pitr.sh",
+        "tests/test_galera_convergence.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_windows_unix.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_agid_security.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Gestione delle interruzioni, degli avvisi e delle correzioni sul ramo r640.",
+      "rationale": "Per le sezioni 6.2 e 6.8 ho riscontrato lo stallo durante il recupero del repository nel log 162108095966 e il superamento dei 45 minuti documentato nel job. I passaggi mancanti impediscono l’accettazione. La r640 introduce una soglia di trasferimento sul solo checkout e mantiene il limite del job. In una prova Git su loopback con dati sintetici e intervallo ridotto a un secondo il trasferimento fermo è stato interrotto con codice 128. La verifica della soglia effettiva di 180 secondi e delle ripetizioni del checkout resta a carico della CI. Ho verificato la continuità delle scansioni e dei manifest e ripetuto i 18 test associati con esito positivo. La correzione finale dell’identità sulle copertine mantiene inalterati la gestione del rischio e i vincoli su MB-58.",
+      "required": "Verificare il completamento delle scansioni sulla r640. Riesaminare MB-58 entro il 30 dicembre 2026. Terminare la deroga per la sola candidata di sviluppo se cambia il rischio, è disponibile una correzione o comunque entro il 6 gennaio 2027 alle 00 UTC. Definire il termine di supporto prima della stabile.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        ".github/workflows/ci.yml",
+        "tests/test_security_audit_summary.py",
+        "tests/test_pip_audit_summary.py"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "APPROVE",
+      "scope": "Controlli della catena di fornitura della r640 per il laboratorio software. Restano escluse la certificazione di una build, la firma stabile e la ridistribuzione.",
+      "rationale": "Per le sezioni 6.4, 6.5 e 6.6 ho verificato la modifica del checkout. Il confronto YAML conferma che cambiano solo le due variabili per il trasferimento lento. Rimangono fissi il commit dell’azione, la cronologia completa, la rimozione delle credenziali e i vincoli delle scansioni. Ho confrontato 11 ZIP con le impronte del dossier r639. Il rapporto 18094612061 del job 162094514192 si riproduce byte per byte con la matrice del primo tentativo. Ho verificato separatamente le quattro matrici dei primi due tentativi dei workflow 52397619193 e 52397619249. Ciascuna comprende 180 binari, 12 chiavi e 568 prove di archivio. Verificate 720 firme Ed25519 anche con un lettore indipendente e 2.160 rifiuti per commit, esecuzione o tentativo modificati. I tre lockfile e i manifest concordano con i riferimenti per 555 archivi Rust e 16 wheel. Superati i 101 test associati. Il risultato Linux della r639 resta specifico di quella revisione. I tentativi incompleti non qualificano la build. Nell’albero precedente l’intestazione della documentazione indicava r639 mentre il registro indicava r640. Ho riprodotto il disallineamento e verificato la correzione a 0.1.0-r640. I sei test delle copertine sono riusciti leggendo i contenuti dall’indice, con metadati Git del commit di base.",
+      "required": "Ripetere il controllo delle copertine sul commit finale. Verificare cronologia e scansioni della nuova sorgente, le 180 firme, le 12 chiavi e le 270 registrazioni del rapporto r640. Per la build richiedere entrambi i workflow completi sullo stesso commit e confrontare la nuova distinta con i sette pacchetti. Tenere separati i tentativi e le capacità dei servizi. Per la distribuzione verificare autorizzazione, firme stabili, attribuzioni, licenze, caricamenti effettivi e Windows pulito.",
+      "evidence": [
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R638.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/QUALIFICATION_R636.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/security-scan-reusable.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "tests/test_galera_convergence.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/trial-components.py",
+        "scripts/ci/trial-sbom.py",
+        "scripts/ci/locked-component-inventory.py",
+        "packaging/trial/archive-pins.json",
+        "packaging/trial/component-pins.json",
+        "packaging/trial/THIRD-PARTY-NOTICES.txt",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "tests/test_lab_production.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_trial_sbom.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_runtime_inventory.py",
+        "docs/DEVELOPMENT_STATUS.md",
+        "docs/HANDOFF.md",
+        "docs/operations/REVIEW.md",
+        "scripts/document_build_identity.py",
+        "tests/test_document_build_identity.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

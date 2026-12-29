@@ -1,5 +1,15 @@
 # r638 · Production software qualification on lab data / Qualifica produttiva software con dati di laboratorio
 
+## r640 · Quorum and checkout / Quorum e scaricamento
+
+The final write before rejoin goes to node 2. An immediate read from node 1 can race replication. The [r639 job](https://github.com/desalvo/multi-backup/actions/runs/52397619249/job/162131785865) failed that check. Its log did not record the actual row count. The new lab reads both survivors in the same polling pass, at most 60 times with one second between attempts. Only a valid subset of 30 to 39 records is retryable. Each node must have all 40 unique expected IDs with the original payload bytes, be synced and ready in a primary component of two, before the third can restart. SQL errors and malformed or inconsistent data fail the test. The complete three-node check, refusal of degraded backup, encrypted recovery and point-in-time exclusion remain mandatory. Unit fixtures cannot qualify the cluster.
+
+The [security job](https://github.com/desalvo/multi-backup/actions/runs/52397619193/job/162108095966) ran out of time while fetching Git history. Checkout uses a low-speed limit of one byte per second over three minutes to detect a stalled HTTP transfer early enough for its own retries. Full history, verified TLS, disposable credentials and the original timeout are retained. A failed checkout cannot approve the source.
+
+L’ultima scrittura arriva sul secondo nodo. Una lettura immediata sul primo può precedere la replica. Il log r639 documenta il fallimento del controllo senza indicare quante righe fossero visibili. Il laboratorio legge entrambi i superstiti nello stesso ciclo, con un massimo di 60 tentativi a intervalli di un secondo. Può attendere solo se le 30–39 righe presenti sono valide. Prima di riavviare il terzo nodo occorrono su entrambi i superstiti tutti i 40 identificatori con i contenuti originali, stato sincronizzato e quorum primario di due. Dati incoerenti, risposte malformate ed errori SQL bloccano la prova. Restano obbligatori il rientro del terzo nodo, il rifiuto del backup degradato e il ripristino cifrato fino al punto richiesto.
+
+La scansione della cronologia r639 ha esaurito i 45 minuti durante il trasferimento Git. Si rileva uno stallo se la velocità scende sotto un byte al secondo per tre minuti. Il tempo residuo consente al checkout di riprovare. Restano obbligatorie cronologia completa, verifica TLS e scansioni. Nessuna autorizzazione deriva da un trasferimento incompleto.
+
 ## r639 · Separate decisions for modules and the build / Decisioni distinte per moduli e build
 
 The production-module-lab job qualifies the Linux module contract on the exact branch push. It depends on security scanning, the native signed package matrix and the RAM/FUSE lab. It compiles its own current catalogue and checks both the source-bound decisions and the same-attempt matrix digest. Its read-only job saves the report as try-N-production-module-lab. Check the original Actions job, run, attempt and artifact digest. A local replay cannot authorize a build. A missing job or invalid signature leaves module qualification unconfirmed.
