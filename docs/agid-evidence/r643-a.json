@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-29",
+  "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti della r643 per le prove native e responsabilità di accettazione interna.",
+      "rationale": "Per i punti 6.1, 6.3 e 6.10 ho confrontato i ruoli e le esercitazioni previsti per client, server e moduli con la nuova sequenza della CI. Il responsabile della build deve riscontrare sul Mac ARM le prove di vault, desktop e ripristino con la CLI installata. Il laboratorio dei servizi richiede prima la verifica dei quattro installer. Restano obbligatorie le sei piattaforme del vault e le prove Intel. I 19 test della famiglia sono riusciti.",
+      "required": "Verificare il prossimo collaudo sui runner nativi e conservare separatamente il riscontro privato della formazione. Le decisioni sulla pubblicazione restano al titolare.",
+      "evidence": [
+        "docs/QUALIFICATION_R643.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_production_restart.py",
+        "AGENTS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Verifica indipendente dell’indice r643 rispetto al commit 7c46bf9c24fcfe45836f32ae6d12654a6c790e0b.",
+      "rationale": "Ho riscontrato il PDF A e le indicazioni su progettazione, verifica e validazione dei punti 6.4, 6.6 e 6.7. Il digest ricavato dai blob e modi dell’indice coincide con il validatore. Nel riesame preliminare ho segnalato una possibile seconda pubblicazione degli stessi artefatti interni se andava perso il risultato del vault. Ho verificato la correzione. Nel collaudo integrato un risultato ARM assente o diverso per commit, esecuzione, tentativo o piattaforma ora ferma la catena prima dei moduli. Il controllo finale richiede comunque gli installer. Superati i 16 test di tracciabilità e separazione.",
+      "required": "Confrontare il digest sul nuovo commit e verificare la provenienza dei log e degli artefatti. Se il valore manca, ripartire dalla sorgente senza sostituire i file precedenti. Il valore passato dai workflow non costituisce una firma.",
+      "evidence": [
+        "docs/QUALIFICATION_R643.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_production_restart.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/native-payload-inventory.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_assurance_cycle.py",
+        "tests/test_review_history.py",
+        "tests/test_ci_cost_policy.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Riesame specialistico IA interno delle interfacce già provate e delle regressioni sugli installer.",
+      "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e recupero. Restano pertinenti le verifiche di mancata sovrascrittura, revoca delle autorizzazioni e protezione del recupero. Ho confrontato la nuova procedura d’installazione con il blocco precedente. Sono mantenuti montaggio in sola lettura, verifica della firma ad hoc, avvio della GUI e ripristino con i programmi installati. La nuova verifica prima del montaggio respinge sorgenti mancanti, vuote o simboliche e destinazioni già occupate. Superati i 96 test mappati e 39 complementari, compresi i casi di supporto obsoleto e collegamento interrotto. La verifica locale non attesta un penetration test esterno.",
+      "required": "Richiedere una prova nativa della sequenza completa sulla r643 e conservare le esclusioni dei pareri specialistici. Verificare che gli strumenti e il binario che eseguono il ripristino provengano dall’app installata.",
+      "evidence": [
+        "docs/QUALIFICATION_R643.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_production_restart.py",
+        "docs/AGID_AUTOMATION.json",
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/stage-macos-helpers.py",
+        "tests/test_candidate_cycle.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_verify_technical_rc.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Disponibilità dei runner, gestione degli avvisi e supporto della candidata di sviluppo.",
+      "rationale": "Per i punti 6.2 e 6.8 ho riscontrato che il job del vault 162605597033 della r642 non ha eseguito passi, pur con esito positivo dell’installer ARM 162605197640. Le scansioni 162605193383 e 162562629966 sono riuscite. La r643 riduce le richieste separate di runner e introduce limiti espliciti per build e installazione senza eliminare le scansioni. Restano invariati i due manifest Python e il controllo MB-58 su ramo, versione, avviso e assenza di correzione. Superati i 18 test associati.",
+      "required": "Controllare le scansioni aggiornate della r643. Riesaminare MB-58 entro il 30 dicembre 2026 e revocare la deroga se cambia il rischio o arriva la correzione, comunque entro il 6 gennaio 2027 alle 00 UTC. Definire il termine di supporto prima della stabile.",
+      "evidence": [
+        "docs/QUALIFICATION_R643.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_production_restart.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_security_audit_summary.py",
+        "tests/test_pip_audit_summary.py"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "APPROVE",
+      "scope": "Provenienza e inventari della r643 per il collaudo software interno.",
+      "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato i 555 checksum dei tre lockfile e la compatibilità delle dipendenze dirette con le versioni registrate tra i 16 pacchetti Python. Per la sola r642 ho verificato le cinque impronte dei quattro inventari nativi rispetto al manifesto del secondo tentativo integrato, incluso lo ZIP Windows. Ho riprodotto il rapporto Linux dal primo tentativo di produzione con 568 archivi, 1704 rifiuti e 12 chiavi. Le 180 impronte dei moduli concordano fra i due flussi. Il nuovo script di build corrisponde al blocco del precedente installer, inclusi Go 1.27.4 e Sigsum. L’inventario registra gli script e i workflow aggiunti. I 101 test mappati sono riusciti. Le prove delle copertine con i file dell’indice e i metadati Git del commit di base riportano 0.1.0-r643.",
+      "required": "Verificare le nuove immagini Intel e ARM, gli artefatti originali e l’inventario finale dopo entrambe le CI sullo stesso commit. Prima di distribuire servono le verifiche delle licenze, dei caricamenti effettivi, di Windows pulito e delle firme autorizzate.",
+      "evidence": [
+        "docs/QUALIFICATION_R643.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_production_restart.py",
+        "docs/DEVELOPMENT_STATUS.md",
+        "docs/HANDOFF.md",
+        "docs/operations/REVIEW.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/document_build_identity.py",
+        "tests/test_document_build_identity.py",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/stage-macos-helpers.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "packaging/trial/archive-pins.json",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "tests/test_lab_production.py",
+        "tests/test_trial_sbom.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_runtime_inventory.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-29",
+  "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Identità del sistema, ambiente di installazione Apple Silicon e isolamento dei laboratori di servizio.",
+      "rationale": "Ho ricostruito il digest dai 1.410 file inclusi nell’indice e confrontato la r643 con 7c46bf9c24fcfe45836f32ae6d12654a6c790e0b. Per C 5.2, 5.5 e 5.6 ho seguito il percorso dal controllo del sistema operativo ai laboratori. La matrice del vault conserva sei piattaforme. Solo il collaudo tecnico sul Mac ARM richiede la fase DMG aggiuntiva. Il controllo installa in una cartella temporanea da un volume in sola lettura. Ho verificato la sintassi dei due script. Nelle 79 regressioni mirate passate rientrano l’isolamento del catalogo, la rete delle repliche e l’obbligo di verificare le quattro installazioni prima di lanciare i laboratori. Nessuna modifica alle regole di rete di server e DBMS.",
+      "required": "Controllare sulla macchina macOS 26 ARM tempi, montaggio, rimozione e log dell’installazione effettiva. Restano da eseguire le prove dei servizi sul commit corrispondente e le verifiche di rete nel sistema previsto.",
+      "evidence": [
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/test-native-dmg.sh",
+        "tests/test_production_restart.py",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_replica_network.py",
+        "docs/QUALIFICATION_R643.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi del runner, condizioni di attivazione e confini tra installazione nativa e verifica delle ricevute.",
+      "rationale": "Per C 5.1.3, 5.5.1, 5.5.2 e 5.6 ho confrontato i due chiamanti e il percorso autonomo. La CI conserva i permessi di lettura e disabilita la persistenza delle credenziali nel checkout dei DMG di produzione. La preparazione usa una directory temporanea e una sottocartella con modo 700. Le scelte di piattaforma provengono da elenchi fissi. La riduzione alla sola build Intel nel secondo passaggio richiede repository, ramo, evento, nome del flusso, conservazione separata e risultato ARM della stessa esecuzione. Il percorso autonomo richiede entrambe le architetture. Il controllo aggregato verifica l’identità dell’inventario prima della verifica separata dei pacchetti.",
+      "required": "Proteggere chiamanti e runner. La stringa di pianificazione non concede privilegi. Mantenere distinte l’identificazione preliminare dell’inventario e la successiva verifica delle impronte effettive. Verificare le assegnazioni GitHub sui due flussi.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_production_restart.py",
+        "docs/QUALIFICATION_R643.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Provenienza degli strumenti, integrità del pacchetto installato e continuità di aggiornamento, ritorno e revoca.",
+      "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho verificato il passaggio a Go 1.27.4, il servizio di checksum, il verificatore Sigsum fissato e i controlli sugli strumenti. La prova richiede la verifica codesign, l’esecuzione della copia installata, il recupero con la CLI del bundle e un inventario legato ai sorgenti. Sulla r642 ho confrontato il primo tentativo 52542184145 con il secondo 52542184666 senza combinarne le prove. Coincidono le 180 impronte dei moduli per architettura e fornitore. Ogni matrice registra 180 aggiornamenti, 180 ritorni e zero avvii dopo revoca. I due rapporti Linux corrispondono alla matrice di produzione e negano il rilascio. Le impronte dei quattro inventari di installazione compaiono nel manifesto del secondo tentativo integrato.",
+      "required": "Rieseguire sulla r643 il percorso completo sulle due architetture e verificare da capo i quattro pacchetti. La firma ad hoc del DMG e le chiavi del laboratorio non autorizzano la distribuzione. Gli esiti r642 servono solo per il confronto storico.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_signed_catalog_matrix.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/QUALIFICATION_R643.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Disponibilità dei runner, collisioni durante il riavvio e sostituzione di un’immagine di installazione.",
+      "rationale": "Per D 5.4, 5.6, 5.7 e 6.1–6.4 ho segnalato due rischi nella prima variante. Un risultato perso dopo il caricamento poteva generare una seconda richiesta con gli stessi nomi. Un’immagine residua poteva essere presa in considerazione al posto di quella nuova. Ho verificato la correzione di entrambi. Nel collaudo integrato il risultato mancante o diverso ferma il tentativo prima dei moduli. Lo script rifiuta input assente, vuoto o simbolico e destinazione esistente o con link pendente. Ho ripetuto i nove test dedicati con successo. Ho inoltre eseguito il comando finale di emissione con modifiche nell’indice e con commit errato. In entrambi i casi si è fermato senza emettere la ricevuta.",
+      "required": "Dopo una mancata assegnazione o una ricevuta persa riavviare dal controllo della sorgente, mantenendo separati i tentativi. Verificare i log della fase combinata entro il limite di 90 minuti. Rimane il rischio di un runner o di un chiamante alterato.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/test-native-dmg.sh",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        "docs/QUALIFICATION_R643.md"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione, durata e correlabilità delle prove di installazione e recupero.",
+      "rationale": "Per D 5.8 e 6.5 ho esaminato la ricevuta ARM, i file selezionati e gli inventari. La ricevuta include commit, esecuzione, tentativo e identificatore della prova. L’upload del pacchetto seleziona il DMG, la sua impronta e il riferimento alla sorgente per 21 giorni. L’inventario separato dura 30 giorni. I nuovi riferimenti Git identificano script e workflow. Nei quattro inventari della r642 integrata, tentativo 2, non ho trovato i prefissi di cartelle locali controllati né marcatori di chiavi private PEM o age. La possibilità di correlare gli identificativi con attività del repository resta presente. Non cambia la disciplina di protezione dei dati e risposta agli incidenti.",
+      "required": "Esaminare i nuovi inventari e le eventuali diagnostiche prima della condivisione. Verificare la rimozione delle copie temporanee dopo errori e interruzioni. Conservare separatamente le sole prove necessarie in caso di incidente.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/test-native-dmg.sh",
+        "tests/test_native_payload_inventory.py",
+        "docs/QUALIFICATION_R643.md"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

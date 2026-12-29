@@ -540,13 +540,16 @@ jobs:
           - {runner: macos-15-intel, arch: x86_64}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Install native Rust helper dependencies
-        run: brew install age gh git-lfs
-      - name: Build and verify Python-free Rust .app and single-app DMG
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Build authentic native GUI and relocatable DMG
         env:
           MAC_ARCH: ${{ matrix.arch }}
-          MACOSX_DEPLOYMENT_TARGET: '13.0'
-        run: bash scripts/package-rust-macos-preview.sh
+        run: bash scripts/ci/build-native-dmg.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rust-only-macos-${{ matrix.arch }}-preview

@@ -8,7 +8,15 @@ on:
       - ".github/workflows/cluster-vault-native.yml"
   workflow_dispatch:
   workflow_call:
+    inputs:
+      build_arm_dmg:
+        description: Install and verify the ARM DMG in the integrated trial
+        type: boolean
+        default: false
     outputs:
+      apple_dmg:
+        description: Same-attempt installed ARM DMG after native restore and inventory
+        value: ${{ jobs.native.outputs.apple_dmg }}
       apple_desktop:
         description: Apple Silicon desktop tests on the vault runner
         value: ${{ jobs.native.outputs.apple_desktop }}
@@ -29,9 +37,10 @@ jobs:
       group: ${{ matrix.runner == 'macos-26' && 'mb-mac-arm-native' || format('mb-native-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.runner) }}
       queue: max
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: ${{ inputs.build_arm_dmg && matrix.host == 'aarch64-apple-darwin' && 90 || 30 }}
     outputs:
       apple_desktop: ${{ steps.apple_desktop.outputs.receipt }}
+      apple_dmg: ${{ steps.installed_dmg.outputs.receipt }}
     strategy:
       fail-fast: false
       matrix:
@@ -100,3 +109,50 @@ jobs:
           cargo test --locked --manifest-path rust-desktop/Cargo.toml
           git diff --quiet HEAD --
           printf 'receipt=%s:%s:%s:desktop-arm64\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00
+        if: inputs.build_arm_dmg && matrix.host == 'aarch64-apple-darwin'
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Build authentic native GUI and relocatable DMG
+        if: inputs.build_arm_dmg && matrix.host == 'aarch64-apple-darwin'
+        env:
+          MAC_ARCH: arm64
+        timeout-minutes: 55
+        run: bash scripts/ci/build-native-dmg.sh
+      - name: Install from mounted DMG into fresh Applications directory and open GUI
+        if: inputs.build_arm_dmg && matrix.host == 'aarch64-apple-darwin'
+        env:
+          MAC_ARCH: arm64
+        timeout-minutes: 20
+        run: bash scripts/ci/test-native-dmg.sh
+      - name: Require unchanged committed dependency inputs
+        if: inputs.build_arm_dmg && matrix.host == 'aarch64-apple-darwin'
+        shell: bash
+        run: git diff --exit-code -- rust/Cargo.toml rust/Cargo.lock rust-desktop/Cargo.toml rust-desktop/Cargo.lock
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.build_arm_dmg && matrix.host == 'aarch64-apple-darwin'
+        with:
+          name: try-${{ github.run_attempt }}-rc217-macos-arm64-adhoc-dmg
+          path: |
+            multi-backup-r217-rc-preview-macos-arm64.dmg
+            multi-backup-r217-rc-preview-macos-arm64.dmg.sha256
+            SOURCE_SHA-mac-arm64.txt
+          retention-days: 21
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.build_arm_dmg && matrix.host == 'aarch64-apple-darwin'
+        with:
+          name: try-${{ github.run_attempt }}-native-payload-macos-arm64
+          path: native-payload.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Identify the installed ARM package after both uploads
+        if: inputs.build_arm_dmg && matrix.host == 'aarch64-apple-darwin'
+        id: installed_dmg
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --quiet HEAD --
+          printf 'receipt=%s:%s:%s:installed-dmg-arm64\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"

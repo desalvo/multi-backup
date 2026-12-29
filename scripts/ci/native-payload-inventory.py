@@ -300,7 +300,9 @@ def source_inputs(platform, commit):
               "scripts/ci/trial-components.py"}
     if platform.startswith("macos"):
         inputs.update(NOTICES.values())
-        inputs.update(["scripts/ci/stage-macos-helpers.py", "scripts/package-rust-macos-preview.sh"])
+        inputs.update(["scripts/ci/stage-macos-helpers.py", "scripts/package-rust-macos-preview.sh",
+                       "scripts/ci/build-native-dmg.sh", "scripts/ci/test-native-dmg.sh",
+                       ".github/workflows/cluster-vault-native.yml", ".github/workflows/rc-preflight-r218.yml"])
     elif platform == "windows-x64":
         inputs.update(WIN_NOTICES.values())
         inputs.update(["packaging/windows/rust-native-preview.iss", "scripts/package-rust-windows-preview.ps1",

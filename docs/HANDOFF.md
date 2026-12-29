@@ -1,5 +1,11 @@
 # Multi Backup - portable project handoff
 
+## r643 · [Native installations before service labs / Installazioni prima dei laboratori](QUALIFICATION_R643.md)
+
+The integrated trial installs the ARM DMG on the vault runner. Verify all four installer receipts before service labs. Production DMGs use the same pinned helpers.
+
+La CI integrata installa il DMG ARM sul runner del vault. Verificare le quattro ricevute prima dei laboratori. I DMG di produzione usano gli stessi strumenti con versione e impronta verificate.
+
 ## r642 · [Apple Silicon checks / Prove su Apple Silicon](QUALIFICATION_R642.md)
 
 The macOS 26 ARM vault runner also tests the desktop. Each workflow repeats that check separately if it lacks a matching result. Both r641 vault jobs ended before assignment.

@@ -172,7 +172,12 @@ def validate():
     assert 'multi-backup-rust.spec' in rpm_packager, 'Native Rust RPM spec missing'
     mac_matrix=jobs['rust-macos-native-preview']['strategy']['matrix']['include']
     assert {x['arch'] for x in mac_matrix}=={'arm64','x86_64'}, 'Both native Mac architectures are mandatory'
-    assert 'package-rust-macos-preview.sh' in str(jobs['rust-macos-native-preview']['steps']), 'Native Mac DMG packaging missing'
+    mac_steps = jobs['rust-macos-native-preview']['steps']
+    mac_build = (ROOT / 'scripts/ci/build-native-dmg.sh').read_text('utf-8')
+    assert any(step.get('run') == 'bash scripts/ci/build-native-dmg.sh' for step in mac_steps)
+    assert 'brew install' not in str(mac_steps) + mac_build
+    assert 'python3 scripts/ci/stage-macos-helpers.py --arch "$MAC_ARCH" --work "$work"' in mac_build
+    assert 'MB_MAC_HELPER_DIR="$work/bin" PATH="$work/bin:$PATH" bash scripts/package-rust-macos-preview.sh' in mac_build, 'Native Mac DMG packaging missing'
     assert 'package-rust-windows-preview.ps1' in str(jobs['rust-windows-native-preview']['steps']), 'Native Windows installer packaging missing'
     assert 'multi-backup-rust-preview-ubuntu24-x64.tar.gz' in str(jobs['rust-desktop-smoke']['steps']), 'Native Linux preview archive missing'
     assert (ROOT/'packaging/windows/rust-native-preview.iss').is_file(), 'Native Windows installer definition missing'

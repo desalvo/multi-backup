@@ -94,9 +94,9 @@ class ProductionRestart(unittest.TestCase):
 
     def test_arm_desktop_result_is_emitted_only_after_clean_native_test(self):
         native = yaml.safe_load((WORKFLOWS / "cluster-vault-native.yml").read_text())["jobs"]["native"]
-        step = native["steps"][-1]
+        step, = [s for s in native["steps"] if s.get("id") == "apple_desktop"]
         self.assertEqual(step["if"], "matrix.host == 'aarch64-apple-darwin'")
-        self.assertIn("removable_store_roundtrip", native["steps"][-2]["run"])
+        self.assertIn("removable_store_roundtrip", native["steps"][native["steps"].index(step) - 1]["run"])
         body = step["run"]
         self.assertIn("cargo test --locked --manifest-path rust-desktop/Cargo.toml", body)
         self.assertEqual(body.count("git diff --quiet HEAD --"), 2)
@@ -136,3 +136,89 @@ cargo() { return "$CARGO_EXIT"; }
                       token.replace("a"*40, "b"*40)):
             self.assertEqual(json.loads(match if token == wrong else fallback),
                              ["ubuntu-24.04", "macos-26", "windows-2025"])
+
+    def test_trial_runs_real_apple_checks_before_expensive_labs(self):
+        flow = yaml.safe_load((WORKFLOWS / "rc-preflight-r218.yml").read_text())["jobs"]
+        vault = flow["clustered-vault-native"]
+        self.assertEqual(vault["with"], {"build_arm_dmg": "${{ inputs.technical_trial == true }}"})
+        self.assertIn("needs.clustered-vault-native.result == 'success'", flow["signed-module-native"]["if"])
+        self.assertIn("needs.clustered-vault-native.outputs.apple_dmg == format('{0}:{1}:{2}:installed-dmg-arm64', "
+                      "github.sha, github.run_id, github.run_attempt)", flow["signed-module-native"]["if"])
+        installer = flow["native-installers"]
+        self.assertEqual(installer["needs"], ["clustered-vault-native", "signed-module-native"])
+        self.assertEqual(installer["with"]["apple_dmg"], "${{ needs.clustered-vault-native.outputs.apple_dmg }}")
+        early = {"mandatory-security-scan", "release-security", "clustered-vault-native",
+                 "release-notices", "signed-module-native", "native-installers", "verify-installers"}
+        for job in set(flow) - early - {"exact-source-gate"}:
+            self.assertEqual(flow[job]["needs"], "verify-installers", job)
+            self.assertNotIn("always()", flow[job].get("if", ""))
+        self.assertIn("verify-installers", flow["exact-source-gate"]["needs"])
+        self.assertIn("verify-platform-artifacts-r217.py", str(flow["verify-installers"]))
+        v = yaml.safe_load((WORKFLOWS / "cluster-vault-native.yml").read_text())
+        self.assertIs(v[True]["workflow_call"]["inputs"]["build_arm_dmg"]["default"], False)
+        steps = v["jobs"]["native"]["steps"]
+        start = next(i for i, s in enumerate(steps) if s.get("id") == "apple_desktop")
+        new = steps[start + 1:]
+        self.assertEqual([s.get("run") for s in new[1:3]], [
+            "bash scripts/ci/build-native-dmg.sh", "bash scripts/ci/test-native-dmg.sh"])
+        for s in new:
+            self.assertEqual(s["if"], "inputs.build_arm_dmg && matrix.host == 'aarch64-apple-darwin'")
+        self.assertEqual([s["with"]["name"] for s in new if "upload-artifact" in s.get("uses", "")], [
+            "try-${{ github.run_attempt }}-rc217-macos-arm64-adhoc-dmg",
+            "try-${{ github.run_attempt }}-native-payload-macos-arm64"])
+        self.assertEqual(new[-1]["id"], "installed_dmg")
+        self.assertIn('"$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"', new[-1]["run"])
+
+    def test_missing_stale_or_wrong_platform_installation_cannot_pass(self):
+        import json
+        import re
+        import sys
+        workflow = yaml.safe_load((WORKFLOWS / "native-installers-r217.yml").read_text())["jobs"]
+        expr = workflow["mac-dmg"]["strategy"]["matrix"]["include"]
+        self.assertIn("inputs.isolate_attempt && inputs.retain_artifacts &&", expr)
+        self.assertIn("inputs.apple_dmg == format('{0}:{1}:{2}:installed-dmg-arm64', "
+                      "github.sha, github.run_id, github.run_attempt)", expr)
+        matched, fallback = [json.loads(v) for v in re.findall(r"'(\[.*?\])'", expr)]
+        self.assertEqual(matched, [{"runner": "macos-15-intel", "arch": "x86_64"}])
+        self.assertEqual(fallback, [{"runner": "macos-26", "arch": "arm64"}] + matched)
+        step, = [s for s in workflow["all-platforms"]["steps"] if "native-payload.json" in s.get("run", "")]
+        code = step["run"].split("<<'PYTHON'\n", 1)[1].split("\nPYTHON")[0]
+        scope = dict(os.environ, GITHUB_SHA="a"*40, GITHUB_RUN_ID="11", GITHUB_RUN_ATTEMPT="2")
+        report = dict(source_commit="a"*40, run_id="11", run_attempt="2", platform="macos-arm64",
+                      artifacts={"multi-backup-r217-rc-preview-macos-arm64.dmg": "e"*64})
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder) / "apple-inventory/native-payload.json"
+            p.parent.mkdir()
+            for bad in ({"source_commit": "b"*40}, {"run_id": "10"}, {"run_attempt": "1"},
+                        {"artifacts": {}}, {"platform": "macos-x86_64"}, {}):
+                p.write_text(json.dumps(report | bad))
+                r = subprocess.run([sys.executable, "-c", code], env=scope, cwd=folder, capture_output=True)
+                self.assertEqual(r.returncode, int(bool(bad)), r.stderr)
+
+    def test_mac_install_rejects_stale_missing_or_linked_media_before_mount(self):
+        body = (WORKFLOWS.parents[1] / "scripts/ci/test-native-dmg.sh").read_text()
+        guard = body.split('work="$(mktemp -d)"', 1)[0]
+        self.assertNotIn("hdiutil", guard)
+        for state in ("missing", "empty", "linked", "stale", "dangling", "fresh"):
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as folder:
+                old = Path(folder) / "multi-backup-rust-preview-macos-arm64.dmg"
+                new = Path(folder) / "multi-backup-r217-rc-preview-macos-arm64.dmg"
+                original = Path(folder) / "original"
+                original.write_bytes(b"untouched")
+                if state == "linked":
+                    old.symlink_to(original)
+                elif state != "missing":
+                    old.write_bytes(b"" if state == "empty" else b"current")
+                if state == "stale":
+                    new.write_bytes(b"previous")
+                if state == "dangling":
+                    new.symlink_to("missing-target")
+                result = subprocess.run(["bash", "-c", guard], cwd=folder, env=dict(os.environ, MAC_ARCH="arm64"))
+                self.assertEqual(result.returncode == 0, state == "fresh")
+                self.assertEqual(original.read_bytes(), b"untouched")
+                if state in ("stale", "fresh"):
+                    self.assertEqual(new.read_bytes(), b"previous" if state == "stale" else b"current")
+                elif state == "dangling":
+                    self.assertTrue(new.is_symlink())
+                else:
+                    self.assertFalse(new.exists())

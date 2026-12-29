@@ -196,6 +196,10 @@ class MacHelperTests(unittest.TestCase):
 
     def test_workflow_requires_installed_probes_and_real_restore(self):
         workflow = (ROOT / ".github/workflows/native-installers-r217.yml").read_text()
+        for phase in ("build", "test"):
+            path = f"scripts/ci/{phase}-native-dmg.sh"
+            self.assertIn("run: bash " + path, workflow)
+            workflow += (ROOT / path).read_text()
         self.assertNotIn("brew install", workflow)
         for check in ('--installed "$helper"', '--work "$work"', 'MULTI_BACKUP_TEST_INSTALLED_CLI=',
                       'macos-15-intel', 'codesign --verify --deep --strict', 'if: inputs.retain_artifacts'):

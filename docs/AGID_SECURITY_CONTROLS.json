@@ -84,15 +84,23 @@
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-a.json",
-        "record_sha256": "c856e1d93b160e3a68dad54d6fb40429ed0ac587058eb43bde03fc8a0f6ab8bb",
-        "rationale": "Per i punti 6.1, 6.3 e 6.10 ho confrontato i ruoli e le esercitazioni di client, server e moduli con la nuova procedura del responsabile della build. Le sei piattaforme del vault restano obbligatorie. Chi esamina la build deve cercare la prova desktop nel job ARM del vault oppure nel job separato, oltre a controllare i risultati Linux e Windows. Le istruzioni esplicitano la mancata copertura specifica di macOS 15 ARM. Ho riscontrato che i due job r641 indicati sono stati annullati senza eseguire passi. Superati i 19 test della famiglia."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-a.json",
+        "record_sha256": "9b6a5aad2f44867a48e639c39ee497cd8c9218fb2d75b83782a77a6e5287e366",
+        "rationale": "Per i punti 6.1, 6.3 e 6.10 ho confrontato i ruoli e le esercitazioni previsti per client, server e moduli con la nuova sequenza della CI. Il responsabile della build deve riscontrare sul Mac ARM le prove di vault, desktop e ripristino con la CLI installata. Il laboratorio dei servizi richiede prima la verifica dei quattro installer. Restano obbligatorie le sei piattaforme del vault e le prove Intel. I 19 test della famiglia sono riusciti."
       }
     },
     {
@@ -219,15 +227,23 @@
         "tests/test_windows_helpers.py",
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-a.json",
-        "record_sha256": "c856e1d93b160e3a68dad54d6fb40429ed0ac587058eb43bde03fc8a0f6ab8bb",
-        "rationale": "Ho riscontrato l’impronta del PDF A e le indicazioni su progettazione, verifica e validazione dei punti 6.4, 6.6 e 6.7. Il digest ricavato dai blob e modi dell’indice coincide con il validatore sul checkout. Entrambi i chiamanti richiedono il successo dell’intera matrice del vault. L’esito desktop è vincolato a commit, esecuzione, tentativo e piattaforma. Se il valore manca o risulta obsoleto torna obbligatoria la prova separata. Il dato vale nel perimetro dei chiamanti esaminati. Da solo non autentica un esecutore o un pacchetto. Ho ripetuto i 16 test di tracciabilità e separazione con esito positivo."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-a.json",
+        "record_sha256": "9b6a5aad2f44867a48e639c39ee497cd8c9218fb2d75b83782a77a6e5287e366",
+        "rationale": "Ho riscontrato il PDF A e le indicazioni su progettazione, verifica e validazione dei punti 6.4, 6.6 e 6.7. Il digest ricavato dai blob e modi dell’indice coincide con il validatore. Nel riesame preliminare ho segnalato una possibile seconda pubblicazione degli stessi artefatti interni se andava perso il risultato del vault. Ho verificato la correzione. Nel collaudo integrato un risultato ARM assente o diverso per commit, esecuzione, tentativo o piattaforma ora ferma la catena prima dei moduli. Il controllo finale richiede comunque gli installer. Superati i 16 test di tracciabilità e separazione."
       }
     },
     {
@@ -424,15 +440,18 @@
         "tests/test_galera_convergence.py",
         "docs/QUALIFICATION_R641.md",
         "tests/test_production_restart.py",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-a.json",
-        "record_sha256": "c856e1d93b160e3a68dad54d6fb40429ed0ac587058eb43bde03fc8a0f6ab8bb",
-        "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e recupero. Restano pertinenti le prove di ripristino senza sovrascrittura, revoca delle autorizzazioni e isolamento del cluster. Il delta riguarda le verifiche di build. Ho ripetuto i 96 test mappati e 36 complementari con esito positivo. In una prova aggiuntiva dello script Bash con strumenti simulati ho verificato che sistema diverso da Darwin, uscita non valida del compilatore e cambiamenti rilevati solo dopo il test impediscono l’emissione dell’esito. Il caso valido lo produce. Queste simulazioni non attestano un’esecuzione macOS o un penetration test esterno."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-a.json",
+        "record_sha256": "9b6a5aad2f44867a48e639c39ee497cd8c9218fb2d75b83782a77a6e5287e366",
+        "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e recupero. Restano pertinenti le verifiche di mancata sovrascrittura, revoca delle autorizzazioni e protezione del recupero. Ho confrontato la nuova procedura d’installazione con il blocco precedente. Sono mantenuti montaggio in sola lettura, verifica della firma ad hoc, avvio della GUI e ripristino con i programmi installati. La nuova verifica prima del montaggio respinge sorgenti mancanti, vuote o simboliche e destinazioni già occupate. Superati i 96 test mappati e 39 complementari, compresi i casi di supporto obsoleto e collegamento interrotto. La verifica locale non attesta un penetration test esterno."
       }
     },
     {
@@ -507,15 +526,22 @@
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-a.json",
-        "record_sha256": "c856e1d93b160e3a68dad54d6fb40429ed0ac587058eb43bde03fc8a0f6ab8bb",
-        "rationale": "Per i punti 6.2 e 6.8 ho riscontrato nelle annotazioni r641 dei job 162514082937 e 162515378892 la mancata assegnazione del runner e il successo delle scansioni 162511623026 e 162511653635. La r642 conserva i tempi massimi, le scansioni e i vincoli sui due manifest Python. Per MB-58 il controllo impone ramo, versione, avviso e assenza di correzione, verifica anche i dati upstream e limita la durata della deroga. Tutti i 18 test associati sono riusciti. La valutazione della logica locale non sostituisce il controllo aggiornato degli avvisi."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-a.json",
+        "record_sha256": "9b6a5aad2f44867a48e639c39ee497cd8c9218fb2d75b83782a77a6e5287e366",
+        "rationale": "Per i punti 6.2 e 6.8 ho riscontrato che il job del vault 162605597033 della r642 non ha eseguito passi, pur con esito positivo dell’installer ARM 162605197640. Le scansioni 162605193383 e 162562629966 sono riuscite. La r643 riduce le richieste separate di runner e introduce limiti espliciti per build e installazione senza eliminare le scansioni. Restano invariati i due manifest Python e il controllo MB-58 su ramo, versione, avviso e assenza di correzione. Superati i 18 test associati."
       }
     },
     {
@@ -668,15 +694,18 @@
         "docs/QUALIFICATION_R641.md",
         "tests/test_production_restart.py",
         "tests/test_candidate_cycle.py",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-a.json",
-        "record_sha256": "c856e1d93b160e3a68dad54d6fb40429ed0ac587058eb43bde03fc8a0f6ab8bb",
-        "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato i 555 checksum dei tre lockfile Rust e la compatibilità delle dipendenze dirette con le versioni registrate tra i 16 pacchetti Python. Per la sola r641 ho confrontato le 180 impronte dei moduli fra i due flussi e riprodotto il rapporto del laboratorio Linux dalla matrice del primo tentativo di produzione, con 568 archivi, 1704 rifiuti e 12 chiavi. La r642 mantiene il test desktop con lockfile obbligatorio e non introduce azioni esterne o permessi ulteriori. Superati i 101 test mappati. Le prove sulle copertine con i file dell’indice e i metadati Git del commit di base riportano 0.1.0-r642."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-a.json",
+        "record_sha256": "9b6a5aad2f44867a48e639c39ee497cd8c9218fb2d75b83782a77a6e5287e366",
+        "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato i 555 checksum dei tre lockfile e la compatibilità delle dipendenze dirette con le versioni registrate tra i 16 pacchetti Python. Per la sola r642 ho verificato le cinque impronte dei quattro inventari nativi rispetto al manifesto del secondo tentativo integrato, incluso lo ZIP Windows. Ho riprodotto il rapporto Linux dal primo tentativo di produzione con 568 archivi, 1704 rifiuti e 12 chiavi. Le 180 impronte dei moduli concordano fra i due flussi. Il nuovo script di build corrisponde al blocco del precedente installer, inclusi Go 1.27.4 e Sigsum. L’inventario registra gli script e i workflow aggiunti. I 101 test mappati sono riusciti. Le prove delle copertine con i file dell’indice e i metadati Git del commit di base riportano 0.1.0-r643."
       }
     },
     {
@@ -830,15 +859,23 @@
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-b.json",
-        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
-        "rationale": "Ho verificato l’impronta dell’allegato B, confrontato la sua estrazione testuale e riscontrato tutte le 35 sezioni alle pagine indicate. Per 6.1 e 7.5 il valore ricevuto viene confrontato con una stringa formata nel workflow. Le due matrici passate al lettore JSON sono costanti. Nessun campo ricevuto diventa un comando o il nome di un runner. I casi su valore vuoto, troncato, commit, esecuzione e tentativo differenti mantengono il test Apple autonomo. Ho ripetuto le prove XML. Le interfacce sui percorsi e sul database sono invariate."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-b.json",
+        "record_sha256": "c452ceb1305b20eff74cb142b2e20a364af06ef8bdd5461cd328d0e32fea1df1",
+        "rationale": "Ho verificato l’impronta dell’allegato B, la corrispondenza del testo estratto e le 35 sezioni alle pagine previste. Per 6.1 e 7.5 il valore ricevuto seleziona matrici costanti e non viene eseguito dalla shell. Il controllo preliminare richiede commit, esecuzione, tentativo, piattaforma e nome del DMG previsti. Ho provato il lettore sul rapporto ARM r642 del secondo tentativo con il suo contesto originale e verificato il rifiuto di file assente, sovradimensionato, troncato e collegamento simbolico. I test su XML sono passati. Nessuna modifica alle interfacce SQL."
       }
     },
     {
@@ -990,15 +1027,22 @@
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-b.json",
-        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
-        "rationale": "Per 5.7 e 6.2 entrambi i chiamanti richiedono il successo del vault prima di passare il relativo risultato. I job standalone usano il valore vuoto. L’indicazione ricevuta può evitare una seconda esecuzione desktop, senza conferire diritti di sessione o pubblicazione. Ho verificato la conservazione dei permessi nei quattro workflow e i controlli sui rispettivi prerequisiti. L’autorizzazione applicativa del servizio rimane invariata."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-b.json",
+        "record_sha256": "c452ceb1305b20eff74cb142b2e20a364af06ef8bdd5461cd328d0e32fea1df1",
+        "rationale": "Per 5.7 e 6.2 il nuovo ingresso booleano è disabilitato per impostazione iniziale. Il percorso di prova lo abilita esplicitamente. La riduzione della matrice Mac richiede il repository, il ramo, l’evento, il workflow integrato e il riscontro del tentativo previsto. Restano necessari i successi della scansione e del vault. Le verifiche autonome mantengono le due architetture. Ho confrontato i permessi dei job con 7c46bf9c. Nessuna nuova autorizzazione di servizio o distribuzione."
       }
     },
     {
@@ -1149,15 +1193,22 @@
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-b.json",
-        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
-        "rationale": "Per 5.2.3, 5.7, 5.8 e 6.3.4 i flussi del vault e delle notifiche mantengono la sola lettura dei contenuti ed escludono la persistenza delle credenziali di checkout. La nuova riga di output contiene revisione, esecuzione, tentativo e identificatore della prova. Non trasporta token di accesso, chiavi o valori dei dati salvati. Il confronto con 81146a2c conferma che nessun job acquisisce segreti o poteri aggiuntivi."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-b.json",
+        "record_sha256": "c452ceb1305b20eff74cb142b2e20a364af06ef8bdd5461cd328d0e32fea1df1",
+        "rationale": "Per 5.2.3, 5.7, 5.8 e 6.3.4 il checkout della build di produzione ora esclude la persistenza delle credenziali. Il nuovo percorso prepara gli strumenti in una cartella temporanea con sottocartella privata e pulizia in uscita. Il verificatore non richiede token di pubblicazione. Le due operazioni di upload selezionano DMG, impronta, identificativo della sorgente e inventario. Non includono la cartella di lavoro o chiavi di distribuzione."
       }
     },
     {
@@ -1310,15 +1361,22 @@
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-b.json",
-        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
-        "rationale": "Per 5.8.6 e 6.3 la ricevuta di pianificazione lega la prova alla revisione, alla singola esecuzione e al tentativo. Se il valore manca o risulta obsoleto si pianifica una prova nativa distinta. La stringa è prevedibile e non autentica un esecutore. Restano necessari i controlli separati sulle osservazioni firmate, sulla matrice e sul trasporto. Ho rieseguito i test di associazione delle osservazioni al contesto e di configurazione TLS."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-b.json",
+        "record_sha256": "c452ceb1305b20eff74cb142b2e20a364af06ef8bdd5461cd328d0e32fea1df1",
+        "rationale": "Per 5.8.6 e 6.3 il percorso di produzione usa ora la stessa preparazione verificata degli installer. Ho riscontrato il controllo della versione Go, il proxy HTTPS con servizio di checksum, il verificatore Sigsum vincolato a versione e le prove negative sugli strumenti. Il risultato del vault segue i due upload. Il riscontro del DMG identifica commit, esecuzione e tentativo. Il flusso successivo verifica separatamente le impronte dei pacchetti e gli identificatori Git dei nuovi script."
       }
     },
     {
@@ -1454,15 +1512,22 @@
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/rc-preflight-r218.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-b.json",
-        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
-        "rationale": "Per 5.6, 6.1 e 6.4 solo la voce ARM di Darwin emette il risultato. Il passo scrive nel percorso quotato fornito dal runner dopo due controlli dei file tracciati. Nel collaudo aggiuntivo con comandi simulati, una modifica rilevata solo dopo Cargo ha impedito l’emissione. Un percorso di output non scrivibile come file ha prodotto un errore e un percorso valido con spazi ha funzionato. Il controllo si limita ai file tracciati. Le regole di creazione esclusiva nel ripristino restano invariate."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-b.json",
+        "record_sha256": "c452ceb1305b20eff74cb142b2e20a364af06ef8bdd5461cd328d0e32fea1df1",
+        "rationale": "Per 5.6, 6.1 e 6.4 ho segnalato il rischio di due upload omonimi se si perde il risultato di una matrice già completata. La correzione esaminata blocca il tentativo tecnico prima dei moduli quando manca il valore atteso. Ho rieseguito i sei scenari del controllo iniziale sul DMG. Solo il file nuovo valido prosegue. La destinazione preesistente e il collegamento pendente rimangono intatti. Il trasferimento usa mv -n e verifica entrambe le posizioni. Il montaggio in sola lettura avviene in una cartella temporanea."
       }
     },
     {
@@ -1588,15 +1653,22 @@
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-b.json",
-        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
-        "rationale": "Per 5.4, 6.4 e 6.6 ho riscontrato nelle due annotazioni della r641 la mancata assegnazione del runner. La documentazione separa questi casi dai test eseguiti. Il nuovo controllo Git è silenzioso e la stringa per la pianificazione non include contenuto dei backup o identità degli utenti. La prova desktop deve rimanere visibile nel job del vault o in quello delle notifiche. Ho rieseguito i controlli sugli artefatti riservati."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-b.json",
+        "record_sha256": "c452ceb1305b20eff74cb142b2e20a364af06ef8bdd5461cd328d0e32fea1df1",
+        "rationale": "Per 5.4, 6.4.2 e 6.6 le nuove informazioni di coordinamento comprendono identificativi tecnici e piattaforma. Le anomalie di identità producono un errore senza stampare l’inventario. Il nome della lista delle impronte distingue i tentativi. I dati della verifica Linux r642 indicano esplicitamente che resta da superare il controllo della build. Ho rieseguito le regressioni sugli artefatti riservati."
       }
     },
     {
@@ -1718,15 +1790,22 @@
         "tests/test_production_restart.py",
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-b.json",
-        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
-        "rationale": "Per 5.3.5, 5.5, 6.4.4 e 6.5 la matrice del vault conserva sei destinazioni e limita a 30 minuti il job che ora include il desktop ARM. I due percorsi mantengono le prove Linux e Windows. Il test aggiuntivo ha respinto un sistema diverso da Darwin e un compilatore che emetteva l’host atteso terminando in errore. Restano invariati i limiti delle chiamate native. Il validatore locale ha segnalato solo il campo di coda già presente nella r641."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-b.json",
+        "record_sha256": "c452ceb1305b20eff74cb142b2e20a364af06ef8bdd5461cd328d0e32fea1df1",
+        "rationale": "Per 5.3.5, 5.5, 6.4.4 e 6.5 la sola voce ARM del vault con installazione attiva dispone di 90 minuti. I passi di costruzione e prova hanno limiti di 55 e 20 minuti. Le altre voci mantengono 30 minuti. Il lettore preliminare controlla la dimensione prima della decodifica JSON con limite di 4 MiB. Il blocco dei laboratori in attesa dei quattro installer limita il lavoro inutile. Nessuna modifica alle interfacce FFI o ai limiti del codice nativo."
       }
     },
     {
@@ -1966,15 +2045,21 @@
         "tests/test_production_restart.py",
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-b.json",
-        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
-        "rationale": "Per 5.1, 5.2.6, 6.1, 6.3 e 6.4 ho confrontato i passi dei quattro workflow con la r641. Le prove del vault, del registro e del supporto rimovibile precedono la nuova prova desktop. Le verifiche di ripristino e le 27 famiglie richieste restano obbligatorie. Ho rieseguito 101 test mirati con esito positivo. La suite generale registrata riporta 594 casi, quattro dei quali saltati per assenza del nucleo Rust locale. Le prove simulate non qualificano una build nativa."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-b.json",
+        "record_sha256": "c452ceb1305b20eff74cb142b2e20a364af06ef8bdd5461cd328d0e32fea1df1",
+        "rationale": "Per 5.1, 5.2.6, 6.1, 6.3 e 6.4 ho verificato il percorso che copia l’app dal volume montato, controlla la firma locale e i programmi installati e usa la CLI di quella copia nella matrice di ripristino. Le verifiche dei quattro installer precedono i laboratori. Sul digest finale ho eseguito 134 test mirati con esito positivo. Il rapporto storico r642 della CI produttiva distingue 568 archivi e 1704 rifiuti dalle operazioni esterne. Tali numeri non attestano una nuova prova su macOS."
       }
     },
     {
@@ -2088,15 +2173,22 @@
         "tests/test_production_restart.py",
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-c.json",
-        "record_sha256": "798adb99a1ea0bc773bd5c524ca671c37dedb08cc8a7038034fa87f8412c0207",
-        "rationale": "Ho ricalcolato il digest dai 1.407 file inclusi nell’indice e verificato i riferimenti di C 5.2, 5.5 e 5.6. Il confronto con 81146a2c78b6d764158298b98e6406501c8d3c89 conserva le sei piattaforme del vault. Il nuovo passo sul Mac richiede Darwin, arm64, compilatore Rust nativo e commit previsto. Controlla i file tracciati prima e dopo la prova desktop. Con comandi simulati ho verificato il rifiuto anche con sistema diverso da Darwin, uscita anomala di rustc pur con identificativo corretto e sorgenti alterati dopo Cargo. Tutti e tre i casi impediscono l’emissione dell’esito. Le protezioni del server e del database sono invariate e le tre regressioni di isolamento del database sono passate."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-c.json",
+        "record_sha256": "4dbd24c7809d073ca8a2b3968db1f0faf774d24a045e2af66e04965e8de74ed7",
+        "rationale": "Ho ricostruito il digest dai 1.410 file inclusi nell’indice e confrontato la r643 con 7c46bf9c24fcfe45836f32ae6d12654a6c790e0b. Per C 5.2, 5.5 e 5.6 ho seguito il percorso dal controllo del sistema operativo ai laboratori. La matrice del vault conserva sei piattaforme. Solo il collaudo tecnico sul Mac ARM richiede la fase DMG aggiuntiva. Il controllo installa in una cartella temporanea da un volume in sola lettura. Ho verificato la sintassi dei due script. Nelle 79 regressioni mirate passate rientrano l’isolamento del catalogo, la rete delle repliche e l’obbligo di verificare le quattro installazioni prima di lanciare i laboratori. Nessuna modifica alle regole di rete di server e DBMS."
       }
     },
     {
@@ -2182,15 +2274,22 @@
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-c.json",
-        "record_sha256": "798adb99a1ea0bc773bd5c524ca671c37dedb08cc8a7038034fa87f8412c0207",
-        "rationale": "Ho confrontato le autorizzazioni con C 5.1.3, 5.5 e 5.6. La prova desktop aggiunta al vault usa il checkout senza persistenza delle credenziali e i permessi di lettura esistenti. Il valore passato al flusso notifiche sceglie fra due elenchi fissi di runner, senza interpolazione nella shell o scelta arbitraria della macchina. I due chiamanti qualificanti esigono il successo del vault. Il chiamante indipendente conserva la prova Apple tramite il valore vuoto predefinito. Il delta lascia invariati i selettori del gateway, le sole uscite delle repliche verso catalogo e DNS e il blocco delle uscite del lettore isolato. Entrambi i test delle repliche sono passati."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-c.json",
+        "record_sha256": "4dbd24c7809d073ca8a2b3968db1f0faf774d24a045e2af66e04965e8de74ed7",
+        "rationale": "Per C 5.1.3, 5.5.1, 5.5.2 e 5.6 ho confrontato i due chiamanti e il percorso autonomo. La CI conserva i permessi di lettura e disabilita la persistenza delle credenziali nel checkout dei DMG di produzione. La preparazione usa una directory temporanea e una sottocartella con modo 700. Le scelte di piattaforma provengono da elenchi fissi. La riduzione alla sola build Intel nel secondo passaggio richiede repository, ramo, evento, nome del flusso, conservazione separata e risultato ARM della stessa esecuzione. Il percorso autonomo richiede entrambe le architetture. Il controllo aggregato verifica l’identità dell’inventario prima della verifica separata dei pacchetti."
       }
     },
     {
@@ -2311,15 +2410,19 @@
         "tests/test_candidate_cycle.py",
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-c.json",
-        "record_sha256": "798adb99a1ea0bc773bd5c524ca671c37dedb08cc8a7038034fa87f8412c0207",
-        "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho confrontato i risultati dei primi tentativi r641 nelle esecuzioni 52527156764 e 52527156704. Coincidono le 180 impronte per modulo e architettura. In ognuna risultano 180 aggiornamenti, 180 ritorni e zero avvii dopo revoca. L’impronta calcolata sui byte della matrice Linux di produzione coincide con quella del rapporto del laboratorio che richiede ancora il controllo separato della build. Nella r642 il risultato desktop non viene usato come firma. La politica cambia soltanto numero di revisione. Restano i vincoli del catalogo, le verifiche di revoca e l’esclusione di 118 ruoli Preview. Ho eseguito sette test della matrice firmata e sei del laboratorio, tutti superati."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-c.json",
+        "record_sha256": "4dbd24c7809d073ca8a2b3968db1f0faf774d24a045e2af66e04965e8de74ed7",
+        "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho verificato il passaggio a Go 1.27.4, il servizio di checksum, il verificatore Sigsum fissato e i controlli sugli strumenti. La prova richiede la verifica codesign, l’esecuzione della copia installata, il recupero con la CLI del bundle e un inventario legato ai sorgenti. Sulla r642 ho confrontato il primo tentativo 52542184145 con il secondo 52542184666 senza combinarne le prove. Coincidono le 180 impronte dei moduli per architettura e fornitore. Ogni matrice registra 180 aggiornamenti, 180 ritorni e zero avvii dopo revoca. I due rapporti Linux corrispondono alla matrice di produzione e negano il rilascio. Le impronte dei quattro inventari di installazione compaiono nel manifesto del secondo tentativo integrato."
       }
     },
     {
@@ -2526,15 +2629,22 @@
         "tests/test_production_restart.py",
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-c.json",
-        "record_sha256": "798adb99a1ea0bc773bd5c524ca671c37dedb08cc8a7038034fa87f8412c0207",
-        "rationale": "Per D 5.4, 5.6, 5.7 e 6.1–6.4 ho seguito il dato dal passo ARM ai due chiamanti. Le annotazioni dei job 162515378892 e 162514082937 segnalano mancata assegnazione. Condividere il runner riduce le richieste ma concentra due prove nello stesso limite di 30 minuti. Il rischio più grave sarebbe accettare una prova mancante. L’esito viene scritto solo dopo la prova con dipendenze bloccate. Se manca o indica altra revisione, esecuzione o tentativo viene mantenuta la prova Mac separata. Il fallimento del vault blocca comunque l’accettazione. Linux e Windows rimangono in entrambe le selezioni. Ho eseguito con successo 51 regressioni mirate, comprese le prove sulla generazione e sul consumo del risultato."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-c.json",
+        "record_sha256": "4dbd24c7809d073ca8a2b3968db1f0faf774d24a045e2af66e04965e8de74ed7",
+        "rationale": "Per D 5.4, 5.6, 5.7 e 6.1–6.4 ho segnalato due rischi nella prima variante. Un risultato perso dopo il caricamento poteva generare una seconda richiesta con gli stessi nomi. Un’immagine residua poteva essere presa in considerazione al posto di quella nuova. Ho verificato la correzione di entrambi. Nel collaudo integrato il risultato mancante o diverso ferma il tentativo prima dei moduli. Lo script rifiuta input assente, vuoto o simbolico e destinazione esistente o con link pendente. Ho ripetuto i nove test dedicati con successo. Ho inoltre eseguito il comando finale di emissione con modifiche nell’indice e con commit errato. In entrambi i casi si è fermato senza emettere la ricevuta."
       }
     },
     {
@@ -2594,15 +2704,23 @@
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
         ".github/workflows/release-notices-v1.yml",
-        "docs/QUALIFICATION_R642.md"
+        "docs/QUALIFICATION_R642.md",
+        "docs/QUALIFICATION_R643.md",
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/check-production-gate.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_macos_helpers.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
-        "record": "docs/agid-evidence/r642-c.json",
-        "record_sha256": "798adb99a1ea0bc773bd5c524ca671c37dedb08cc8a7038034fa87f8412c0207",
-        "rationale": "Per D 5.8 e 6.5 ho esaminato la stringa scritta su GITHUB_OUTPUT. Contiene commit, identificativo dell’esecuzione, tentativo e indicatore della prova. Il caso positivo controllato ha prodotto solo questi campi nella ricevuta. I confronti Git silenziosi evitano di riportare le differenze dei file. Il nuovo passo non carica log o file supplementari, non usa dati di un tenant e conserva la separazione fra esito tecnico e permessi di rilascio. Il codice di monitoraggio per contatori e le politiche di conservazione del laboratorio sono invariati. Gli identificativi di esecuzione consentono comunque correlazioni con le attività del repository."
+        "source_sha256": "5e5e3901a738ff5554bc414efa456f5a587c880d730d948a9b04fe1816f8ccad",
+        "record": "docs/agid-evidence/r643-c.json",
+        "record_sha256": "4dbd24c7809d073ca8a2b3968db1f0faf774d24a045e2af66e04965e8de74ed7",
+        "rationale": "Per D 5.8 e 6.5 ho esaminato la ricevuta ARM, i file selezionati e gli inventari. La ricevuta include commit, esecuzione, tentativo e identificatore della prova. L’upload del pacchetto seleziona il DMG, la sua impronta e il riferimento alla sorgente per 21 giorni. L’inventario separato dura 30 giorni. I nuovi riferimenti Git identificano script e workflow. Nei quattro inventari della r642 integrata, tentativo 2, non ho trovato i prefissi di cartelle locali controllati né marcatori di chiavi private PEM o age. La possibilità di correlare gli identificativi con attività del repository resta presente. Non cambia la disciplina di protezione dei dati e risposta agli incidenti."
       }
     }
   ]

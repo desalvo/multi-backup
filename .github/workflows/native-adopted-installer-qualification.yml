@@ -22,6 +22,8 @@ on:
       - 'rust/tests/age_native_compatibility.rs'
       - 'scripts/package-rust-macos-preview.sh'
       - 'scripts/ci/stage-macos-helpers.py'
+      - 'scripts/ci/build-native-dmg.sh'
+      - 'scripts/ci/test-native-dmg.sh'
       - 'tests/test_macos_helpers.py'
       - 'packaging/macos/LICENSE.*'
       - 'packaging/linux/age-helper/age-sigsum-key.pub'

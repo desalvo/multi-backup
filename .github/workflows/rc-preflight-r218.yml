@@ -68,25 +68,30 @@ concurrency:
 # identify the recipe, not an r217 source commit.
 jobs:
   scoped-ready:
+    needs: verify-installers
     name: Exact-SHA bounded provider READY acceptance
     uses: ./.github/workflows/scoped-ready-r218.yml
 
   software:
+    needs: verify-installers
     name: Rust core/server/GUI, PG agents, OCI and Kind
     uses: ./.github/workflows/software-readiness-r168.yml
 
   cloud-recovery:
+    needs: verify-installers
     name: age/XZ ZIP64 authenticated cloud recovery with catalog-swap negative
     uses: ./.github/workflows/cloud-explorer-preview-r218.yml
 
   native-installers:
+    needs: [clustered-vault-native, signed-module-native]
     name: Actual Ubuntu, macOS Apple/Intel, Windows native install and self-test
     uses: ./.github/workflows/native-installers-r217.yml
     with:
       isolate_attempt: true
+      apple_dmg: ${{ needs.clustered-vault-native.outputs.apple_dmg }}
 
   verify-installers:
-    name: Verify the four native receipts even if a separate lab fails
+    name: Verify all four native receipts before launching service labs
     needs: native-installers
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -107,60 +112,76 @@ jobs:
       - name: Retain the verified hash list separately from any candidate bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: verified-installer-hashes-${{ github.sha }}
+          name: try-${{ github.run_attempt }}-verified-installer-hashes-${{ github.sha }}
           path: ${{ runner.temp }}/platform-assets-manifest.json
           retention-days: 21
           if-no-files-found: error
   lxc-templates:
+    needs: verify-installers
     name: Debian 12 and 13 Proxmox LXC appliance archives
     uses: ./.github/workflows/lxc-templates-r221.yml
 
   real_database:
+    needs: verify-installers
     uses: ./.github/workflows/database-live-integration.yml
 
   galera_live:
+    needs: verify-installers
     name: Real three-node Galera quorum and encrypted PITR
     uses: ./.github/workflows/database-galera-integration.yml
 
   mysql84:
+    needs: verify-installers
     uses: ./.github/workflows/mysql84-real-r209.yml
 
   patroni-logical:
+    needs: verify-installers
     uses: ./.github/workflows/patroni-db-real-r209.yml
 
   rdx-restic:
+    needs: verify-installers
     uses: ./.github/workflows/rdx-restic-live.yml
 
   ceph_rbd_cephfs:
+    needs: verify-installers
     uses: ./.github/workflows/cephfs-kind-real-r182.yml
 
   iscsi_tgt:
+    needs: verify-installers
     uses: ./.github/workflows/iscsi-live-r198.yml
 
   oracle_free:
+    needs: verify-installers
     uses: ./.github/workflows/oracle-free-live.yml
 
   minio_worm_iam:
+    needs: verify-installers
     uses: ./.github/workflows/s3-worm-iam-real-r211.yml
 
   minio_s3_object:
+    needs: verify-installers
     uses: ./.github/workflows/s3-minio-live-r048.yml
     with:
       run_under_scoped_ready: true
 
   openssh_sshfs:
+    needs: verify-installers
     uses: ./.github/workflows/ssh-sshfs-live-integration.yml
 
   webdav_https:
+    needs: verify-installers
     uses: ./.github/workflows/webdav-live-r046.yml
 
   lustre_qemu:
+    needs: verify-installers
     uses: ./.github/workflows/lustre-qemu-rust-e2e-r182.yml
 
   nfs_smb_gluster:
+    needs: verify-installers
     uses: ./.github/workflows/network-filesystems-live-r042.yml
 
   tape-virtual:
+    needs: verify-installers
     name: Native changer and reference LTFS virtual acceptance
     uses: ./.github/workflows/tape-vtl-live-r231.yml
 
@@ -172,7 +193,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - name: Install XML entity-expansion prevention dependency
@@ -191,6 +212,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_tape_gate_r233.py -v
           python3 -m unittest discover -s tests -p test_release_qualification_r235.py -v
           python3 -m unittest discover -s tests -p test_candidate_cycle.py -v
+          python3 -m unittest discover -s tests -p test_production_restart.py -v
           python3 -m unittest discover -s tests -p test_technical_candidate.py -v
           python3 -m unittest discover -s tests -p test_attempt_artifacts.py -v
           python3 -m unittest discover -s tests -p test_assemble_rc_r236.py -v
@@ -218,6 +240,7 @@ jobs:
           echo "Preview only: no production credentials, release/tag mutation or stable promotion." >> "$GITHUB_STEP_SUMMARY"
 
   nvmeof-live:
+    needs: verify-installers
     name: Real Linux NVMe/TCP read-only namespace acceptance
     uses: ./.github/workflows/nvmeof-live-r244.yml
 
@@ -225,11 +248,13 @@ jobs:
     name: Exact-source RustSec, Python and history secret scan
     uses: ./.github/workflows/security-scan-reusable.yml
 
-  # Let the installers request macOS runners first. Keep each family mandatory.
+  # The vault leg also builds and installs the ARM DMG in technical trials.
   clustered-vault-native:
     needs: release-security
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.release-security.result == 'success' }}
     uses: ./.github/workflows/cluster-vault-native.yml
+    with:
+      build_arm_dmg: ${{ inputs.technical_trial == true }}
 
   signed-module-native:
     # Reserve one slot at the caller. Keep the separately qualified
@@ -237,8 +262,13 @@ jobs:
     concurrency:
       group: mb-mac-arm-native
       queue: max
-    needs: mandatory-security-scan
-    if: ${{ !cancelled() }}
+    needs: [mandatory-security-scan, clustered-vault-native]
+    # No second upload to an already used name if a completed matrix loses an output.
+    if: >-
+      !cancelled() && needs.mandatory-security-scan.result == 'success' &&
+      needs.clustered-vault-native.result == 'success' &&
+      (inputs.technical_trial != true ||
+       needs.clustered-vault-native.outputs.apple_dmg == format('{0}:{1}:{2}:installed-dmg-arm64', github.sha, github.run_id, github.run_attempt))
     uses: ./.github/workflows/dynamic-plugins-v1.yml
 
   release-notices:
@@ -249,15 +279,18 @@ jobs:
       apple_desktop: ${{ needs.clustered-vault-native.outputs.apple_desktop }}
 
   san-volume-contract:
+    needs: verify-installers
     uses: ./.github/workflows/san-provider-preview.yml
     with:
       skip_nvme: true
 
   candidate-lifecycle:
+    needs: verify-installers
     if: inputs.technical_trial
     uses: ./.github/workflows/signed-candidate-packages.yml
 
   candidate-ram:
+    needs: verify-installers
     if: inputs.technical_trial
     uses: ./.github/workflows/cloud-ram-fuse-lab.yml
 

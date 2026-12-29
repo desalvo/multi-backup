@@ -219,8 +219,13 @@ class PayloadInventory(unittest.TestCase):
         self.assertIn("install -m 644 LICENSE ", (ROOT / "scripts/package-rust-macos-preview.sh").read_text())
         workflow = (ROOT / ".github/workflows/native-installers-r217.yml").read_text()
         self.assertIn("(Join-Path $dest 'bin/git-lfs.exe') version", workflow)
+        self.assertIn("run: bash scripts/ci/test-native-dmg.sh", workflow)
+        workflow += (ROOT / "scripts/ci/test-native-dmg.sh").read_text()
         self.assertEqual(workflow.count("scripts/ci/native-payload-inventory.py --platform "), 3)
-        self.assertEqual(workflow.count("name: try-${{ github.run_attempt }}-native-payload-"), 3)
+        self.assertEqual(workflow.split("  all-platforms:", 1)[0].count(
+            "name: try-${{ github.run_attempt }}-native-payload-"), 3)
+        self.assertIn("name: try-${{ github.run_attempt }}-native-payload-macos-arm64",
+                      workflow.split("  all-platforms:", 1)[1])
 
     def test_windows_compares_case_insensitively_without_collisions(self):
         self.stage({k.upper(): v for k, v in self.files.items()})

@@ -43,7 +43,8 @@ class CandidateCycle(unittest.TestCase):
                     self.assertEqual(jobs[job]["needs"], ["production-source", parent])
                     self.assertIn("needs.production-source.result == 'success'", jobs[job]["if"])
                 else:
-                    self.assertEqual(jobs[job]["needs"], parent)
+                    expected = [parent, "clustered-vault-native"] if job == "signed-module-native" else parent
+                    self.assertEqual(jobs[job]["needs"], expected)
                 self.assertIn("!cancelled()", jobs[job]["if"])
                 self.assertIn(job, jobs[gate]["needs"])
                 self.assertIn(parent, jobs[gate]["needs"])
