@@ -674,3 +674,9 @@ Il job Linux in sola lettura conserva i risultati firmati dei moduli se mancano 
 [Read the acceptance criteria and limits](../QUALIFICATION_R638.md). The branch profile checks signed lifecycle, restored role dispatch and native archive roundtrips for 284 roles on both Linux targets. The service tiers and release checks below remain separate.
 
 [Perimetro e criteri di accettazione](../QUALIFICATION_R638.md). La CI del ramo verifica pacchetti firmati, instradamento dei ruoli dopo il recupero e ripristino di dati sintetici per i 284 ruoli su entrambe le architetture Linux. Restano separati i livelli operativi dei servizi e i controlli di rilascio.
+
+## r641 · [Native checks and retries / Controlli nativi e riavvio](../QUALIFICATION_R641.md)
+
+Apple Silicon jobs share one queue. Restart each failed scheduling attempt from its source job and require all mandatory evidence on the same commit.
+
+I job Apple Silicon condividono una coda. Se manca un runner, ripartire dal job sorgente di ogni flusso interessato. Tutte le prove obbligatorie devono riferirsi al medesimo commit.

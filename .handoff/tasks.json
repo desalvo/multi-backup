@@ -97,6 +97,11 @@
     "title": "Validate all new internal decisions and monitor MB-58 on December 30 and before the January 6 UTC expiry.",
     "status": "in_progress",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/707d0b5e38e9bf1b6422a9a9126e824b93a12bc9",
+      "https://github.com/desalvo/multi-backup/actions/runs/52416330947/attempts/3",
+      "https://github.com/desalvo/multi-backup/actions/runs/52416330728/attempts/3",
+      "https://github.com/desalvo/multi-backup/actions/runs/52416330728/job/162248370014",
+      "docs/QUALIFICATION_R641.md",
       "https://github.com/desalvo/multi-backup/commit/3b02becda3ea631e7e18eef68d12b14b9c3213c3",
       "https://github.com/desalvo/multi-backup/actions/runs/52382171785/attempts/1",
       "https://github.com/desalvo/multi-backup/actions/runs/52382171862/attempts/1",
@@ -303,8 +308,13 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Reproduce the signed Linux qualification at the new commit. All 270 two-target lab records were verified on r639, with operational tiers unchanged.",
+    "title": "Repeat the Linux software lab on the new source. r640 passed 568 archive checks. Retain the service limits.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/707d0b5e38e9bf1b6422a9a9126e824b93a12bc9",
+      "https://github.com/desalvo/multi-backup/actions/runs/52416330947/attempts/3",
+      "https://github.com/desalvo/multi-backup/actions/runs/52416330728/attempts/3",
+      "https://github.com/desalvo/multi-backup/actions/runs/52416330728/job/162248370014",
+      "docs/QUALIFICATION_R641.md",
       "https://github.com/desalvo/multi-backup/commit/1a1e3adec1e23dd2120f7c5f5222ab077937e136",
       "https://github.com/desalvo/multi-backup/actions/runs/52397619193/job/162094514192",
       "https://github.com/desalvo/multi-backup/actions/runs/52397619249/job/162117692296",
@@ -525,8 +535,13 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Verify the two surviving Galera members before rejoin and require a complete checkout. Only green workflows from the same commit qualify a build. Keep each attempt separate.",
+    "title": "Check both workflows at the same commit. Restart from each source job if capacity fails and verify the resulting unsigned archive. Keep attempts separate.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/707d0b5e38e9bf1b6422a9a9126e824b93a12bc9",
+      "https://github.com/desalvo/multi-backup/actions/runs/52416330947/attempts/3",
+      "https://github.com/desalvo/multi-backup/actions/runs/52416330728/attempts/3",
+      "https://github.com/desalvo/multi-backup/actions/runs/52416330728/job/162248370014",
+      "docs/QUALIFICATION_R641.md",
       "https://github.com/desalvo/multi-backup/commit/1a1e3adec1e23dd2120f7c5f5222ab077937e136",
       "https://github.com/desalvo/multi-backup/actions/runs/52397619193/job/162094514192",
       "https://github.com/desalvo/multi-backup/actions/runs/52397619249/job/162117692296",

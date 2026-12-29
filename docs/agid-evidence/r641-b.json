@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-29",
+  "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Validazione degli ingressi del nuovo job di produzione r641 e regressioni sugli ingressi esistenti.",
+      "rationale": "Ho riscontrato le 35 sezioni distinte dell’allegato B alle pagine mappate. Per 6.1 e 7.5 il confronto tra HEAD e GITHUB_SHA tratta la revisione come dato quotato, senza interpolare messaggi del commit nella shell. Il filtro del messaggio resta una condizione del flusso. Il test esegue il comando reale e rifiuta una revisione differente. Ho rieseguito i casi XML con DTD e codifiche diverse. Rispetto a 707d0b5e restano immutate le interfacce SQL e di risoluzione dei percorsi.",
+      "required": "Conservare il controllo del commit su ogni checkout operativo e le prove negative di importazione nella CI completa.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        "tests/test_libvirt_xml_security.py",
+        "tests/test_candidate_cycle.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorizzazione dei flussi di laboratorio e separazione dalle operazioni di pubblicazione.",
+      "rationale": "Per 5.7 e 6.2 ho confrontato i cinque workflow con la r640. Gli eventi e i poteri dei job preesistenti restano identici. Le tre dipendenze con controllo esplicito di cancellazione richiedono ora il successo della verifica sorgente. Gli altri produttori dipendono dalla stessa radice e il controllo finale conserva gli otto prerequisiti. L’ammissione del laboratorio verifica repository, evento, ramo e identità del job. Restano invariati i controlli lato server sulle utenze.",
+      "required": "Controllare separatamente diritti di riavvio e protezioni dei rami. Il riesame non autorizza distribuzioni o accesso a servizi reali.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        "scripts/ci/lab-production.py",
+        "tests/test_lab_production.py",
+        "rust-server/src/security.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi, token di checkout e separazione delle chiavi durante le verifiche di sorgente e vault.",
+      "rationale": "Per 5.2.3, 5.7, 5.8 e 6.3.4 il nuovo job eredita la sola lettura dei contenuti, usa un checkout vincolato a commit e disabilita la persistenza delle credenziali. Il checkout del vault riceve la stessa protezione. Non sono stati aggiunti segreti, artefatti di chiavi o comandi di amministrazione. Le credenziali di prova e i firmatari del laboratorio restano separati dalla distribuzione.",
+      "required": "Verificare isolamento e rimozione delle chiavi effimere sugli esecutori effettivi. Conservare i segreti di distribuzione fuori dalle prove.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-role-data.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità della matrice firmata e separazione dei tentativi di verifica.",
+      "rationale": "Per 5.8.6 e 6.3 la coda coordina l’assegnazione delle macchine e non conferisce fiducia a una ricevuta. I consumatori recuperano ancora la matrice del proprio tentativo e l’impronta fornita dal produttore. Ho verificato la conservazione dei passi di validazione e rieseguito le prove che respingono il riuso delle osservazioni firmate in un altro contesto. Nessuna modifica alle verifiche TLS o al formato crittografico.",
+      "required": "Confrontare identificativi, firme e impronte degli artefatti prodotti nel nuovo tentativo. Il test locale non ne attesta la provenienza.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_lab_production.py",
+        "tests/test_ha_patrontls_config.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Separazione degli ambienti e controllo delle alterazioni dei file tracciati.",
+      "rationale": "Per 5.6, 6.1 e 6.4 i casi di regressione creano un repository temporaneo. La verifica respinge sia la modifica del file di lavoro sia il caso in cui il file sia stato riportato al valore iniziale lasciando una modifica nell’indice. Il controllo riguarda file tracciati su un runner nuovo. Non certifica file estranei o checkout successivi. La gestione dei collegamenti e la creazione esclusiva in ripristino restano immutate.",
+      "required": "Mantenere ambienti effimeri e verificare nuovamente ciascun artefatto in ingresso. Ripetere i casi di mancata sovrascrittura sui sistemi nativi.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        "rust/src/archive.rs",
+        "tests/test_native_recovery_archive.py",
+        "scripts/ci/lab-role-data.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Diagnostica del controllo sorgente e tracciabilità delle interruzioni.",
+      "rationale": "Per 5.4, 6.4.2 e 6.6 il confronto Git è silenzioso e la shell termina in errore senza stampare differenze o segreti. La documentazione separa i quattro mancati avvii di r640 e collega i rispettivi job. Ho verificato le prove sui file riservati. Le metriche aggregate del servizio restano invariate. Un nuovo tentativo non trasforma in successi le prove interrotte.",
+      "required": "Conservare esiti e annotazioni originali secondo le regole di conservazione. Evitare la pubblicazione dei log diagnostici grezzi.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        "docs/SECURITY_DECISIONS.md",
+        "rust-server/src/monitoring.rs",
+        "tests/test_confidential_artifacts.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Concorrenza dei job Apple Silicon, limiti delle risorse e confini nativi.",
+      "rationale": "Per 5.3.5, 5.5, 6.4.4 e 6.5 ho verificato le matrici prima e dopo la modifica. I controlli ARM condividono la coda e le compilazioni Intel mantengono gruppi distinti. Il chiamante dei moduli prenota il posto per tutta la verifica riusabile. La nuova radice ha un limite di otto minuti. Non cambiano i limiti di richiesta e risposta del codice nativo, le chiamate FFI o i limiti di esecuzione dei job esistenti.",
+      "required": "Controllare le durate reali e le assegnazioni di GitHub. La coda può prolungare l’attesa e non garantisce disponibilità di runner.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_windows_helpers.py",
+        "rust/src/dynamic_task.rs"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Ammissibilità delle prove di backup e ripristino per il laboratorio tecnico r641.",
+      "rationale": "Per 5.1, 5.2.6, 6.1, 6.3 e 6.4 ho verificato la raggiungibilità dei produttori dal nuovo job iniziale e il mantenimento delle 27 famiglie obbligatorie della prova tecnica. La revisione della politica cambia solo l’identificativo. Nella verifica finale ho eseguito 98 test mirati, tutti superati, compresi quelli sulle ricevute, i moduli firmati, gli archivi e il rifiuto delle prove incomplete. Non cambia il codice di backup o ripristino. I risultati Linux della r640 restano riferiti al solo sorgente precedente.",
+      "required": "Richiedere entrambi i flussi completi sullo stesso commit, con prove del rispettivo tentativo e controllo dell’archivio finale. Conservare le esclusioni Preview e i vincoli di pubblicazione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        ".github/workflows/rc-preflight-r218.yml",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "tests/test_technical_candidate.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

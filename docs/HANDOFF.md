@@ -1,5 +1,11 @@
 # Multi Backup - portable project handoff
 
+## r641 · [Native checks and retries / Controlli nativi e riavvio](QUALIFICATION_R641.md)
+
+Apple Silicon jobs share one queue. Restart each failed scheduling attempt from its source job and require all mandatory evidence on the same commit.
+
+I job Apple Silicon condividono una coda. Se manca un runner, ripartire dal job sorgente di ogni flusso interessato. Tutte le prove obbligatorie devono riferirsi al medesimo commit.
+
 **Project:** `desalvo/multi-backup`  
 **Last working distributed build:** `0.1.0-r018-rc1` (Python/Tk)  
 **Merged development baseline:** Rust-native r037 preview on main; not a certified stable release  

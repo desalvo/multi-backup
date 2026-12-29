@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-29",
+  "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Riesame interno della piattaforma di verifica, dei prerequisiti della build e dell’isolamento del catalogo nella r641.",
+      "rationale": "Ho ricalcolato l’impronta dai 1.406 file inclusi nell’indice e confrontato la modifica con 707d0b5e38e9bf1b6422a9a9126e824b93a12bc9. Per le sezioni 5.2, 5.5 e 5.6 di C ho esaminato la provenienza del checkout, le protezioni del server e l’isolamento del database. Il nuovo job di origine verifica il commit richiesto, i file tracciati e l’indice. Nel test locale si accetta il checkout corretto e si rifiutano un altro commit, un file modificato e una modifica solo nell’indice. La piattaforma applicativa e le regole del DBMS restano invariate. Ho eseguito con successo le tre regressioni di isolamento del database e le tre su Galera e checkout.",
+      "required": "Verificare su CI la sorgente di ogni job e la prova Galera a tre nodi. Il controllo iniziale copre i file tracciati del proprio checkout. Restano necessari i controlli in ogni ambiente di compilazione.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_galera_convergence.py",
+        "deploy/replica-network.yaml",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R641.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi dei job, configurazione delle repliche e segmentazione del lettore isolato.",
+      "rationale": "Per C 5.1.3, 5.5 e 5.6 ho verificato i limiti di accesso delle due superfici. Il controllo iniziale opera in lettura e disabilita la persistenza delle credenziali di checkout, come ora avviene anche per il vault. La coda usa identificatori di piattaforma senza richiedere nuovi permessi di distribuzione. Le repliche accettano il gateway selezionato per namespace e pod sulla TCP 8080. In uscita restano il catalogo sulla TCP 5432 e il DNS di sistema sulla porta 53. Il profilo Helm isolato richiede deposito in sola lettura e gateway esplicito, esclude servizi di autenticazione delegata e imposta uscite vuote. Ho ripetuto i due test delle repliche con esito positivo.",
+      "required": "Nel cluster di destinazione verificare etichette, eventuali regole additive e applicazione effettiva delle policy di rete. La prova locale riguarda la configurazione e le relative regressioni.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        "tests/test_replica_network.py",
+        "tests/test_production_restart.py",
+        "docs/QUALIFICATION_R641.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Nuova esecuzione della matrice dei moduli firmati e integrità del ciclo di installazione, aggiornamento, ripristino e revoca.",
+      "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho seguito il percorso dalla sorgente alle ricevute. Il job di origine precede anche i produttori dei dodici gruppi della matrice. La raccolta seleziona il tentativo in corso. Il laboratorio e il controllo della build richiedono separatamente l’impronta fornita dal produttore. Restano i controlli sulle firme, sulla sostituzione del modulo e sul blocco degli avvii dopo revoca. Hanno superato la verifica locale sette prove della matrice firmata e sei del laboratorio, incluse ricevute riutilizzate, direzione di aggiornamento errata e variazione del contesto. La politica r641 conserva 27 famiglie obbligatorie e 118 ruoli Preview esclusi dalla RC tecnica.",
+      "required": "Ricalcolare le matrici su entrambe le architetture Linux e controllare gli installer e la provenienza dei pacchetti nel nuovo tentativo. Per le anteprime con nome stabile controllare gli identificatori originali su GitHub. Le firme di prova non autorizzano la distribuzione.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/lab-production.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/QUALIFICATION_R641.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Disponibilità dei runner, integrità delle prove e confine tra il laboratorio e l’accettazione della build.",
+      "rationale": "Ho esaminato le quattro annotazioni del terzo tentativo r640. Nessun passo è partito nei job ARM del vault e dei moduli dei due flussi. Secondo D 5.4, 5.6, 5.7 e 6.1–6.4 distinguo il ritardo operativo dal rischio più grave di accettare prove parziali o di altra origine. La coda comune limita la contesa e il job di origine collega tutti i 28 job della CI produttiva. I tre chiamanti che usano !cancelled() richiedono esplicitamente il successo della verifica iniziale. Il controllo finale continua a richiedere otto esiti positivi. Il flusso dei moduli riserva il posto dal chiamante e non riacquisisce la stessa coda nel figlio. Tra le 48 regressioni mirate che ho eseguito con successo figurano il riavvio, la separazione dei tentativi e il rifiuto della matrice incompleta.",
+      "required": "La coda può aumentare i tempi e non garantisce disponibilità. Controllare l’assegnazione effettiva dei runner e i risultati nativi. Dopo un errore di programmazione ripartire dalla sorgente e verificare separatamente i due flussi sul medesimo commit.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "tests/test_candidate_cycle.py",
+        "tests/test_production_restart.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_lab_production.py",
+        "docs/QUALIFICATION_R641.md"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione dei dati nelle verifiche ripetute e conservazione delle prove di laboratorio.",
+      "rationale": "Per D 5.8 e 6.5 ho considerato la correlazione tra esecuzioni e la divulgazione di informazioni. Il nuovo confronto Git usa la modalità silenziosa e non stampa differenze, nomi dei file o contenuti. La prova usa un’identità fittizia in una cartella temporanea. Le evidenze riportano riferimenti tecnici ai job, senza trascrivere log grezzi. Le registrazioni dei gruppi firmati mantengono 14 giorni di conservazione, mentre matrice e rapporti Linux ne mantengono 30. Nel codice di monitoraggio esaminato restano separati i contatori e gli identificatori. Il delta non estende le facoltà di lettura, ripristino o cancellazione dei dati dei tenant.",
+      "required": "La ripetizione genera altre copie di rapporti correlabili. Limitare la visibilità delle prove originali, verificare la scadenza per ogni tentativo e applicare le procedure di isolamento e conservazione controllata in caso di incidente.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "tests/test_production_restart.py",
+        "scripts/ci/lab-production.py",
+        "rust-server/src/monitoring.rs",
+        "docs/QUALIFICATION_R641.md"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

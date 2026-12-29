@@ -125,10 +125,10 @@ class WindowsHelpers(unittest.TestCase):
                 self.assertIn("macos-15-intel", str(row["strategy"]["matrix"]))
             self.assertEqual(row["concurrency"]["queue"], "max")
             self.assertNotIn("cancel-in-progress", row["concurrency"])
-            self.assertIn(f"matrix.runner == '{label}' && 'mb-mac-arm-" + group + "'", row["concurrency"]["group"])
+            self.assertIn(f"matrix.runner == '{label}' && 'mb-mac-arm-native'", row["concurrency"]["group"])
             self.assertFalse(row.get("continue-on-error", False))
 
         for flow, task in (("ci", "signed-module-contract"), ("rc-preflight-r218", "signed-module-native")):
             job = yaml.safe_load((WORKFLOWS / (flow + ".yml")).read_text())["jobs"][task]
-            self.assertEqual(job["concurrency"], {"group": "mb-mac-arm-contract", "queue": "max"})
+            self.assertEqual(job["concurrency"], {"group": "mb-mac-arm-native", "queue": "max"})
             self.assertEqual(job["uses"], "./.github/workflows/dynamic-plugins-v1.yml")

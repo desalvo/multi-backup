@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-29",
+  "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti di laboratorio, assegnazione delle responsabilità e gestione del riavvio della r641.",
+      "rationale": "Per i punti 6.1, 6.3 e 6.10 ho confrontato i ruoli documentati e gli esercizi per client, server, moduli e responsabile di build con la procedura di riavvio. Il nuovo controllo iniziale verifica il commit e le modifiche locali prima di produrre le prove. Il responsabile della build deve distinguere l’assenza di un runner da un errore del test e controllare entrambi i flussi sul medesimo commit. La coda conserva le piattaforme obbligatorie. I 19 test associati hanno superato la verifica.",
+      "required": "Ripetere le prove native e conservare nel registro privato il riscontro delle competenze individuali. L’autorizzazione alla pubblicazione rimane di esclusiva competenza del titolare.",
+      "evidence": [
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        "AGENTS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Revisione separata della sorgente r641 rispetto al commit 707d0b5e38e9bf1b6422a9a9126e824b93a12bc9.",
+      "rationale": "Ho verificato l’impronta del PDF A e letto i punti 6.4, 6.6 e 6.7. Ho ricostruito il digest dai blob e dai modi dell’indice Git con le esclusioni previste per i pareri. Coincide con quello calcolato sul checkout. Le otto dipendenze del controllo di produzione e il vincolo sulle ricevute del tentativo corrente restano invariati. Il riavvio dalla sorgente coinvolge tutti i produttori delle prove. Il laboratorio Linux non può approvare da solo la build. Superati i 16 test di tracciabilità e separazione.",
+      "required": "Confrontare il digest al termine della CI, verificare i job originari e conservare le identità dei revisori. Ripetere il riesame se cambia il digest.",
+      "evidence": [
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_assurance_cycle.py",
+        "tests/test_review_history.py",
+        "tests/test_ci_cost_policy.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Valutazione specialistica IA interna delle interfacce già provate e delle regressioni della r641.",
+      "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e recupero. Restano pertinenti le prove di mancata sovrascrittura, revoca di accesso, gestione della perdita di quorum e rifiuto di copie alterate. La modifica riguarda la CI. Dal confronto YAML dei cinque flussi risultano invariate le matrici native. Le annotazioni della r640 confermano quattro mancate assegnazioni senza passi eseguiti. Ho ripetuto i 96 test mappati e 33 prove complementari, comprese le regressioni su commit errato e modifiche nel checkout o nel solo indice. Tutti superati. Il parere non attesta un penetration test esterno o un collaudo operativo.",
+      "required": "Rieseguire tutte le prove obbligatorie su r641, verificando in particolare vault e moduli firmati su Apple Silicon. In caso di interruzione mantenere separati i tentativi e non promuovere i ruoli Preview.",
+      "evidence": [
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        "docs/AGID_AUTOMATION.json",
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md",
+        ".github/workflows/security-scan-reusable.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "tests/test_candidate_cycle.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_verify_technical_rc.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Gestione del rischio, scansioni e supporto della sola candidata di sviluppo.",
+      "rationale": "Per i punti 6.2 e 6.8 ho riscontrato il successo delle scansioni r640 nei job 162237320071 e 162240048670 del terzo tentativo. Il nuovo flusso mantiene la scansione obbligatoria. I due manifest prevedono la stessa fascia di Pillow. Il controllo MB-58 vincola l’eccezione al ramo di prova, alla versione e al singolo avviso atteso, con nuova verifica dei metadati e termine esclusivo in UTC. Superati i 18 test associati. Il controllo della logica locale lascia alla nuova CI il riscontro aggiornato degli avvisi.",
+      "required": "Verificare entrambi i manifest nella CI r641. Riesaminare MB-58 entro il 30 dicembre 2026 e revocare la deroga se cambia il rischio o arriva una correzione, comunque entro il 6 gennaio 2027 alle 00 UTC. Definire il termine di supporto prima della stabile.",
+      "evidence": [
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_security_audit_summary.py",
+        "tests/test_pip_audit_summary.py"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "APPROVE",
+      "scope": "Provenienza e inventari della sorgente r641 per la prova tecnica interna.",
+      "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato che il nuovo checkout usa un riferimento immutabile e che i checkout iniziale e del vault disattivano la persistenza delle credenziali. I tre lockfile corrispondono alle 555 impronte distinte del registro Rust. Le versioni dirette dei due manifest Python sono compatibili con le 16 voci dell’inventario. Ho rilevato una revisione r640 residua nella sorgente delle copertine. Dopo la correzione, i sei test di identità con file letti dall’indice e metadati Git della base confermano 0.1.0-r641. Superati i 101 test della famiglia. Le prove precedenti non certificano i binari r641.",
+      "required": "Verificare le copertine sul nuovo commit, le firme della matrice Linux, i pacchetti effettivi e la distinta del trial rispetto al digest GitHub. Prima della distribuzione controllare anche collegamenti, caricamenti, licenze, attribuzioni, firme autorizzate e installazione Windows pulita.",
+      "evidence": [
+        "docs/QUALIFICATION_R641.md",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        "docs/DEVELOPMENT_STATUS.md",
+        "docs/HANDOFF.md",
+        "docs/operations/REVIEW.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/document_build_identity.py",
+        "tests/test_document_build_identity.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "packaging/trial/archive-pins.json",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "tests/test_lab_production.py",
+        "tests/test_trial_sbom.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_runtime_inventory.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

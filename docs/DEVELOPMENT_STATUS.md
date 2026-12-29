@@ -1,3 +1,9 @@
+## r641 · [Native checks and retries / Controlli nativi e riavvio](QUALIFICATION_R641.md)
+
+Apple Silicon jobs share one queue. Restart each failed scheduling attempt from its source job and require all mandatory evidence on the same commit.
+
+I job Apple Silicon condividono una coda. Se manca un runner, ripartire dal job sorgente di ogni flusso interessato. Tutte le prove obbligatorie devono riferirsi al medesimo commit.
+
 ## r640 · Galera quorum and security scan / Quorum Galera e scansione di sicurezza
 
 The lab checks all 40 records and primary quorum on both survivors before rejoin. The security job detects stalled Git transfers while retaining a full-history checkout.

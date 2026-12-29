@@ -39,7 +39,11 @@ class CandidateCycle(unittest.TestCase):
         ):
             jobs = yaml.safe_load((WF / (flow + ".yml")).read_text())["jobs"]
             for job, parent in order.items():
-                self.assertEqual(jobs[job]["needs"], parent)
+                if flow == "ci":
+                    self.assertEqual(jobs[job]["needs"], ["production-source", parent])
+                    self.assertIn("needs.production-source.result == 'success'", jobs[job]["if"])
+                else:
+                    self.assertEqual(jobs[job]["needs"], parent)
                 self.assertIn("!cancelled()", jobs[job]["if"])
                 self.assertIn(job, jobs[gate]["needs"])
                 self.assertIn(parent, jobs[gate]["needs"])

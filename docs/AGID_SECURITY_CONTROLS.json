@@ -76,15 +76,22 @@
         "scripts/ci/signed-candidate-packages.py",
         "scripts/test-mariadb-galera-pitr.sh",
         "tests/test_galera_convergence.py",
-        ".github/workflows/security-scan-reusable.yml"
+        ".github/workflows/security-scan-reusable.yml",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        "tests/test_windows_helpers.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-a.json",
-        "record_sha256": "3b09d103c5549b8d62dc5544c606e6216c4681fc8667e9f68ec85ed657793382",
-        "rationale": "Per le sezioni 6.1, 6.3 e 6.10 ho confrontato i criteri del progetto con le due modifiche. Chi verifica la replica deve osservare i dati sui due superstiti prima del rientro del terzo nodo. Chi verifica la sorgente conserva la cronologia completa anche in caso di stallo. Il laboratorio distingue il risultato dei moduli Linux dall’accettazione dell’intera build. Restano separati sviluppo, riesame interno e decisione del titolare sulla pubblicazione. Le istruzioni bilingui distinguono gli esiti osservati dalle cause ipotizzate. Sono riusciti i 19 test associati. Ho riesaminato la nota bilingue finale. Conferma il quorum sui superstiti e la cronologia completa, mantenendo invariati i requisiti."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-a.json",
+        "record_sha256": "dd06ce36e30bbc6243f478000aa81fc66cbe69e06868169e4dff0b61cb7f5aaa",
+        "rationale": "Per i punti 6.1, 6.3 e 6.10 ho confrontato i ruoli documentati e gli esercizi per client, server, moduli e responsabile di build con la procedura di riavvio. Il nuovo controllo iniziale verifica il commit e le modifiche locali prima di produrre le prove. Il responsabile della build deve distinguere l’assenza di un runner da un errore del test e controllare entrambi i flussi sul medesimo commit. La coda conserva le piattaforme obbligatorie. I 19 test associati hanno superato la verifica."
       }
     },
     {
@@ -205,15 +212,20 @@
         "docs/RELEASE_QUALIFICATION_POLICY.json",
         "scripts/ci/lab-production.py",
         "scripts/ci/lab-role-data.py",
-        "tests/test_lab_production.py"
+        "tests/test_lab_production.py",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_windows_helpers.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-a.json",
-        "record_sha256": "3b09d103c5549b8d62dc5544c606e6216c4681fc8667e9f68ec85ed657793382",
-        "rationale": "Ho ricostruito il digest dai contenuti e dai modi dei file nell’indice Git. Il risultato coincide con il validatore sul checkout. Ho riscontrato il documento A, le sezioni 6.4, 6.6 e 6.7 e la mappa di 69 posizioni. Le modifiche alla matrice estendono i riferimenti ammessi e mantengono le tre relazioni specialistiche nel contenuto verificato. Il profilo di qualifica conserva gli otto prerequisiti del Production Gate. Le prove automatiche e il rapporto Linux rimangono separati dalle decisioni dei revisori. Superati i 16 test di tracciabilità e separazione. Nel riesame finale ho confrontato l’indice con l’albero 4b5778685a1a17861cb6dabb631a8089ce6389a9. Le sole differenze sono quattro inserimenti identici di sei righe nella documentazione. Ho ricalcolato il digest risultante."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-a.json",
+        "record_sha256": "dd06ce36e30bbc6243f478000aa81fc66cbe69e06868169e4dff0b61cb7f5aaa",
+        "rationale": "Ho verificato l’impronta del PDF A e letto i punti 6.4, 6.6 e 6.7. Ho ricostruito il digest dai blob e dai modi dell’indice Git con le esclusioni previste per i pareri. Coincide con quello calcolato sul checkout. Le otto dipendenze del controllo di produzione e il vincolo sulle ricevute del tentativo corrente restano invariati. Il riavvio dalla sorgente coinvolge tutti i produttori delle prove. Il laboratorio Linux non può approvare da solo la build. Superati i 16 test di tracciabilità e separazione."
       }
     },
     {
@@ -407,15 +419,17 @@
         "scripts/ci/lab-role-data.py",
         "tests/test_lab_production.py",
         "scripts/test-mariadb-galera-pitr.sh",
-        "tests/test_galera_convergence.py"
+        "tests/test_galera_convergence.py",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-a.json",
-        "record_sha256": "3b09d103c5549b8d62dc5544c606e6216c4681fc8667e9f68ec85ed657793382",
-        "rationale": "Per le sezioni 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e ripristino. I job Galera r639 162077779145 e 162104545323 erano riusciti. Nel log del terzo tentativo 162131785865 ho riscontrato il fallimento alla riga 155, lettura immediata sul primo nodo dopo l’ultima scrittura sul secondo. Il conteggio osservato manca e il ritardo di replica resta un’ipotesi. La r640 richiede 40 chiavi primarie corrette e dati identici byte per byte sui due superstiti nello stesso ciclo di lettura. Verifica inoltre la componente primaria di due nodi pronti e sincronizzati prima del rientro. Ho ripetuto i 96 test associati, 36 complementari, i tre nuovi test, il controllo sintattico Bash e Ruff sul delta Python. Ho provato altri 20 casi simulati sui due nodi, inclusi completamento al sessantesimo ciclo, risposte malformate ed errori di stato. Tutti gli esiti attesi sono stati confermati. Nessun nuovo codice applicativo. Per l’aggiunta documentale finale ho confermato l’invarianza del software e dei tre pareri e ripetuto i 13 test dei gruppi Galera, sicurezza e indice delle revisioni."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-a.json",
+        "record_sha256": "dd06ce36e30bbc6243f478000aa81fc66cbe69e06868169e4dff0b61cb7f5aaa",
+        "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e recupero. Restano pertinenti le prove di mancata sovrascrittura, revoca di accesso, gestione della perdita di quorum e rifiuto di copie alterate. La modifica riguarda la CI. Dal confronto YAML dei cinque flussi risultano invariate le matrici native. Le annotazioni della r640 confermano quattro mancate assegnazioni senza passi eseguiti. Ho ripetuto i 96 test mappati e 33 prove complementari, comprese le regressioni su commit errato e modifiche nel checkout o nel solo indice. Tutti superati. Il parere non attesta un penetration test esterno o un collaudo operativo."
       }
     },
     {
@@ -481,15 +495,23 @@
         "scripts/ci/lab-role-data.py",
         "tests/test_lab_production.py",
         "scripts/ci/check-dynamic-migration.py",
-        "scripts/ci/signed-candidate-packages.py"
+        "scripts/ci/signed-candidate-packages.py",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        "tests/test_windows_helpers.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-a.json",
-        "record_sha256": "3b09d103c5549b8d62dc5544c606e6216c4681fc8667e9f68ec85ed657793382",
-        "rationale": "Per le sezioni 6.2 e 6.8 ho riscontrato lo stallo durante il recupero del repository nel log 162108095966 e il superamento dei 45 minuti documentato nel job. I passaggi mancanti impediscono l’accettazione. La r640 introduce una soglia di trasferimento sul solo checkout e mantiene il limite del job. In una prova Git su loopback con dati sintetici e intervallo ridotto a un secondo il trasferimento fermo è stato interrotto con codice 128. La verifica della soglia effettiva di 180 secondi e delle ripetizioni del checkout resta a carico della CI. Ho verificato la continuità delle scansioni e dei manifest e ripetuto i 18 test associati con esito positivo. La correzione finale dell’identità sulle copertine mantiene inalterati la gestione del rischio e i vincoli su MB-58."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-a.json",
+        "record_sha256": "dd06ce36e30bbc6243f478000aa81fc66cbe69e06868169e4dff0b61cb7f5aaa",
+        "rationale": "Per i punti 6.2 e 6.8 ho riscontrato il successo delle scansioni r640 nei job 162237320071 e 162240048670 del terzo tentativo. Il nuovo flusso mantiene la scansione obbligatoria. I due manifest prevedono la stessa fascia di Pillow. Il controllo MB-58 vincola l’eccezione al ramo di prova, alla versione e al singolo avviso atteso, con nuova verifica dei metadati e termine esclusivo in UTC. Superati i 18 test associati. Il controllo della logica locale lascia alla nuova CI il riscontro aggiornato degli avvisi."
       }
     },
     {
@@ -638,15 +660,18 @@
         "tests/test_lab_production.py",
         "scripts/test-mariadb-galera-pitr.sh",
         "tests/test_galera_convergence.py",
-        ".github/workflows/security-scan-reusable.yml"
+        ".github/workflows/security-scan-reusable.yml",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-a.json",
-        "record_sha256": "3b09d103c5549b8d62dc5544c606e6216c4681fc8667e9f68ec85ed657793382",
-        "rationale": "Per le sezioni 6.4, 6.5 e 6.6 ho verificato la modifica del checkout. Il confronto YAML conferma che cambiano solo le due variabili per il trasferimento lento. Rimangono fissi il commit dell’azione, la cronologia completa, la rimozione delle credenziali e i vincoli delle scansioni. Ho confrontato 11 ZIP con le impronte del dossier r639. Il rapporto 18094612061 del job 162094514192 si riproduce byte per byte con la matrice del primo tentativo. Ho verificato separatamente le quattro matrici dei primi due tentativi dei workflow 52397619193 e 52397619249. Ciascuna comprende 180 binari, 12 chiavi e 568 prove di archivio. Verificate 720 firme Ed25519 anche con un lettore indipendente e 2.160 rifiuti per commit, esecuzione o tentativo modificati. I tre lockfile e i manifest concordano con i riferimenti per 555 archivi Rust e 16 wheel. Superati i 101 test associati. Il risultato Linux della r639 resta specifico di quella revisione. I tentativi incompleti non qualificano la build. Nell’albero precedente l’intestazione della documentazione indicava r639 mentre il registro indicava r640. Ho riprodotto il disallineamento e verificato la correzione a 0.1.0-r640. I sei test delle copertine sono riusciti leggendo i contenuti dall’indice, con metadati Git del commit di base."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-a.json",
+        "record_sha256": "dd06ce36e30bbc6243f478000aa81fc66cbe69e06868169e4dff0b61cb7f5aaa",
+        "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato che il nuovo checkout usa un riferimento immutabile e che i checkout iniziale e del vault disattivano la persistenza delle credenziali. I tre lockfile corrispondono alle 555 impronte distinte del registro Rust. Le versioni dirette dei due manifest Python sono compatibili con le 16 voci dell’inventario. Ho rilevato una revisione r640 residua nella sorgente delle copertine. Dopo la correzione, i sei test di identità con file letti dall’indice e metadati Git della base confermano 0.1.0-r641. Superati i 101 test della famiglia. Le prove precedenti non certificano i binari r641."
       }
     },
     {
@@ -792,15 +817,22 @@
         "scripts/ci/signed-candidate-packages.py",
         "scripts/test-mariadb-galera-pitr.sh",
         "tests/test_galera_convergence.py",
-        ".github/workflows/security-scan-reusable.yml"
+        ".github/workflows/security-scan-reusable.yml",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-b.json",
-        "record_sha256": "22087fdf483fb39805cf083bedc089626686b47ad33c7c1e0d164f96e3e218c4",
-        "rationale": "Ho verificato i 35 riferimenti nel PDF B e confrontato la modifica iniziale con 1a1e3ade. Rispetto all’albero 4b577868 la revisione finale aggiunge lo stesso testo bilingue di sei righe in quattro documenti. Il lettore della revisione per le copertine restituisce ora r640. Ho ripetuto i controlli documentali e le prove del laboratorio Galera. La nuova interrogazione è fissa. Verifica gli identificativi e confronta i contenuti come byte. La chiave primaria rende univoche le righe. La funzione richiede due conteggi uguali e separati da tabulazione, compresi tra 30 e 40. Ho verificato il rifiuto anche in caso di righe aggiuntive, zeri iniziali, risposta vuota o parziale incoerente. Nella prova Proxmox il valore SQL resta separato dall’istruzione. Sono passati 102 test Python del piano B, 48 di supporto e tre nuovi test."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-b.json",
+        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
+        "rationale": "Ho riscontrato le 35 sezioni distinte dell’allegato B alle pagine mappate. Per 6.1 e 7.5 il confronto tra HEAD e GITHUB_SHA tratta la revisione come dato quotato, senza interpolare messaggi del commit nella shell. Il filtro del messaggio resta una condizione del flusso. Il test esegue il comando reale e rifiuta una revisione differente. Ho rieseguito i casi XML con DTD e codifiche diverse. Rispetto a 707d0b5e restano immutate le interfacce SQL e di risoluzione dei percorsi."
       }
     },
     {
@@ -944,15 +976,22 @@
         "scripts/ci/lab-role-data.py",
         "tests/test_lab_production.py",
         "scripts/ci/check-dynamic-migration.py",
-        "scripts/ci/signed-candidate-packages.py"
+        "scripts/ci/signed-candidate-packages.py",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-b.json",
-        "record_sha256": "22087fdf483fb39805cf083bedc089626686b47ad33c7c1e0d164f96e3e218c4",
-        "rationale": "Le modifiche della r640 lasciano invariati i controlli di sessione, le revoche tra repliche e i poteri dei job. Il codice del servizio conserva il diniego predefinito. Ho riscontrato separatamente nei tentativi 1 e 2 r639 i controlli sul rifiuto degli accessi tra account e sulla revoca dopo rettifica. Le quattro matrici dei due flussi attestano ciascuna 1.704 dinieghi prima dell’avvio. Il rapporto del job 162094514192 conserva le quattro uscite locali e la separazione fra 166 ruoli a perimetro definito e 118 in anteprima."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-b.json",
+        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
+        "rationale": "Per 5.7 e 6.2 ho confrontato i cinque workflow con la r640. Gli eventi e i poteri dei job preesistenti restano identici. Le tre dipendenze con controllo esplicito di cancellazione richiedono ora il successo della verifica sorgente. Gli altri produttori dipendono dalla stessa radice e il controllo finale conserva gli otto prerequisiti. L’ammissione del laboratorio verifica repository, evento, ramo e identità del job. Restano invariati i controlli lato server sulle utenze."
       }
     },
     {
@@ -1094,15 +1133,23 @@
         "scripts/ci/lab-role-data.py",
         "tests/test_lab_production.py",
         "scripts/ci/check-dynamic-migration.py",
-        "scripts/ci/signed-candidate-packages.py"
+        "scripts/ci/signed-candidate-packages.py",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        "tests/test_windows_helpers.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-b.json",
-        "record_sha256": "22087fdf483fb39805cf083bedc089626686b47ad33c7c1e0d164f96e3e218c4",
-        "rationale": "Ho confrontato la struttura del workflow di sicurezza con la baseline. Restano invariati i permessi in lettura e la disattivazione della persistenza delle credenziali. Il nuovo controllo Galera utilizza le credenziali temporanee del laboratorio già esistente. Ho verificato dodici firmatari per ciascuna matrice r639 e 48 impronte di firma distinte nei quattro insiemi. Il profilo pubblico Git e LFS continua a ripulire l’ambiente. Le ricevute r639 riportano esito positivo sulle prove di rotazione e sui permessi delle identità."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-b.json",
+        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
+        "rationale": "Per 5.2.3, 5.7, 5.8 e 6.3.4 il nuovo job eredita la sola lettura dei contenuti, usa un checkout vincolato a commit e disabilita la persistenza delle credenziali. Il checkout del vault riceve la stessa protezione. Non sono stati aggiunti segreti, artefatti di chiavi o comandi di amministrazione. Le credenziali di prova e i firmatari del laboratorio restano separati dalla distribuzione."
       }
     },
     {
@@ -1247,15 +1294,22 @@
         "scripts/ci/lab-role-data.py",
         "tests/test_lab_production.py",
         "scripts/ci/check-dynamic-migration.py",
-        "scripts/ci/signed-candidate-packages.py"
+        "scripts/ci/signed-candidate-packages.py",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-b.json",
-        "record_sha256": "22087fdf483fb39805cf083bedc089626686b47ad33c7c1e0d164f96e3e218c4",
-        "rationale": "Il dettaglio del job r639 162108095966 documenta il checkout annullato al limite dei 45 minuti. La nuova soglia di velocità agisce solo sul passo di acquisizione. Il confronto con la baseline conferma cronologia integrale, TLS invariato e controlli obbligatori. Ho ricalcolato le impronte degli ZIP delle quattro matrici r639 e verificato le firme delle 720 righe, ciascuna con il proprio tentativo. Ho riscontrato 180 impronte binarie identiche tra le matrici e 2.272 archivi distinti. Ho ripetuto i controlli Python di Patroni e il rifiuto di identità age errata."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-b.json",
+        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
+        "rationale": "Per 5.8.6 e 6.3 la coda coordina l’assegnazione delle macchine e non conferisce fiducia a una ricevuta. I consumatori recuperano ancora la matrice del proprio tentativo e l’impronta fornita dal produttore. Ho verificato la conservazione dei passi di validazione e rieseguito le prove che respingono il riuso delle osservazioni firmate in un altro contesto. Nessuna modifica alle verifiche TLS o al formato crittografico."
       }
     },
     {
@@ -1384,15 +1438,21 @@
         "scripts/ci/lab-role-data.py",
         "tests/test_lab_production.py",
         "scripts/ci/check-dynamic-migration.py",
-        "scripts/ci/signed-candidate-packages.py"
+        "scripts/ci/signed-candidate-packages.py",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-b.json",
-        "record_sha256": "22087fdf483fb39805cf083bedc089626686b47ad33c7c1e0d164f96e3e218c4",
-        "rationale": "Il confronto con r639 conserva le regole del ripristino senza sostituzione. Ho ripetuto localmente quattro prove del motore nativo di archivio su Linux usando i contesti sintetici dei ruoli MySQL. Un archivio troncato e un’identità errata lasciano assente la destinazione. Il file ripristinato ha permessi privati e un solo collegamento. Il secondo tentativo ha conservato anche il file sentinella. Ho eseguito i test Python Windows e Unix e verificato 34 casi e 21 confronti nelle ricevute Windows r639 di ciascuno dei due tentativi integrati esaminati."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-b.json",
+        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
+        "rationale": "Per 5.6, 6.1 e 6.4 i casi di regressione creano un repository temporaneo. La verifica respinge sia la modifica del file di lavoro sia il caso in cui il file sia stato riportato al valore iniziale lasciando una modifica nell’indice. Il controllo riguarda file tracciati su un runner nuovo. Non certifica file estranei o checkout successivi. La gestione dei collegamenti e la creazione esclusiva in ripristino restano immutate."
       }
     },
     {
@@ -1510,15 +1570,22 @@
         "scripts/ci/signed-candidate-packages.py",
         "scripts/test-mariadb-galera-pitr.sh",
         "tests/test_galera_convergence.py",
-        ".github/workflows/security-scan-reusable.yml"
+        ".github/workflows/security-scan-reusable.yml",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-b.json",
-        "record_sha256": "22087fdf483fb39805cf083bedc089626686b47ad33c7c1e0d164f96e3e218c4",
-        "rationale": "La diagnostica aggiunta in Galera riporta solo porta di laboratorio, esito e numero di tentativi. I messaggi di errore non riproducono il contenuto delle righe o le credenziali. L’aggregazione della scansione continua a controllare gli esiti e la rilevazione di segreti mantiene l’oscuramento. Ho rieseguito i test locali di riservatezza e il controllo sui file pubblici. I rapporti r639 esaminati mantengono separati gli identificatori tecnici e gli stati dei servizi."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-b.json",
+        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
+        "rationale": "Per 5.4, 6.4.2 e 6.6 il confronto Git è silenzioso e la shell termina in errore senza stampare differenze o segreti. La documentazione separa i quattro mancati avvii di r640 e collega i rispettivi job. Ho verificato le prove sui file riservati. Le metriche aggregate del servizio restano invariate. Un nuovo tentativo non trasforma in successi le prove interrotte."
       }
     },
     {
@@ -1635,15 +1702,19 @@
         "tests/test_lab_production.py",
         "scripts/test-mariadb-galera-pitr.sh",
         "tests/test_galera_convergence.py",
-        ".github/workflows/security-scan-reusable.yml"
+        ".github/workflows/security-scan-reusable.yml",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-b.json",
-        "record_sha256": "22087fdf483fb39805cf083bedc089626686b47ad33c7c1e0d164f96e3e218c4",
-        "rationale": "Ho eseguito 20 casi Bash supplementari sui due superstiti, compresa la pipeline di stato con pipefail. Il sessantesimo tentativo può riuscire. Letture complete alternate tra i nodi, errore della pipeline e pausa interrotta impediscono il successo. I test del repository coprono anche ritardo persistente e stato wsrep inatteso. Il checkout configura un byte al secondo su 180 secondi e conserva i 45 minuti del job. Restano invariati i limiti ABI di 64 KiB per richiesta e risposta."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-b.json",
+        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
+        "rationale": "Per 5.3.5, 5.5, 6.4.4 e 6.5 ho verificato le matrici prima e dopo la modifica. I controlli ARM condividono la coda e le compilazioni Intel mantengono gruppi distinti. Il chiamante dei moduli prenota il posto per tutta la verifica riusabile. La nuova radice ha un limite di otto minuti. Non cambiano i limiti di richiesta e risposta del codice nativo, le chiamate FFI o i limiti di esecuzione dei job esistenti."
       }
     },
     {
@@ -1878,15 +1949,19 @@
         "tests/test_lab_production.py",
         "scripts/test-mariadb-galera-pitr.sh",
         "tests/test_galera_convergence.py",
-        ".github/workflows/security-scan-reusable.yml"
+        ".github/workflows/security-scan-reusable.yml",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-b.json",
-        "record_sha256": "22087fdf483fb39805cf083bedc089626686b47ad33c7c1e0d164f96e3e218c4",
-        "rationale": "Il terzo membro può ripartire solo dopo che entrambi i superstiti hanno mostrato nello stesso ciclo tutti i 40 record corretti e dichiarato due membri, Primary, ON e Synced. Restano obbligatori il rientro a tre, il diniego del backup degradato e il ripristino isolato al punto richiesto con esclusione del record 999. Ho ripetuto localmente quattro cicli di archivio con lettura indipendente e dodici dinieghi. Ho ricostruito il rapporto Linux r639 del primo tentativo di 52397619193 ottenendo gli stessi byte per 90 moduli, 284 ruoli e 270 record di laboratorio. Le 270 ricevute operative restano separate e mancanti. Ho verificato che le nuove intestazioni r640 descrivono i criteri del collaudo senza attribuire esiti alle prove ancora da eseguire."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-b.json",
+        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
+        "rationale": "Per 5.1, 5.2.6, 6.1, 6.3 e 6.4 ho verificato la raggiungibilità dei produttori dal nuovo job iniziale e il mantenimento delle 27 famiglie obbligatorie della prova tecnica. La revisione della politica cambia solo l’identificativo. Nella verifica finale ho eseguito 98 test mirati, tutti superati, compresi quelli sulle ricevute, i moduli firmati, gli archivi e il rifiuto delle prove incomplete. Non cambia il codice di backup o ripristino. I risultati Linux della r640 restano riferiti al solo sorgente precedente."
       }
     },
     {
@@ -1995,15 +2070,19 @@
         "tests/test_lab_production.py",
         "scripts/test-mariadb-galera-pitr.sh",
         "tests/test_galera_convergence.py",
-        ".github/workflows/security-scan-reusable.yml"
+        ".github/workflows/security-scan-reusable.yml",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-c.json",
-        "record_sha256": "a914f581068fec68fa47f7ee08118561d6592c7e30149f35edf546ee0e65310a",
-        "rationale": "Ho ricalcolato il digest su 1.404 file dell’indice e verificato i riferimenti dell’allegato C. Il controllo si colloca prima del riavvio del terzo nodo. Con id come chiave primaria, quaranta righe valide nei due intervalli disgiunti coprono gli identificatori da 1 a 40. Il confronto binario verifica anche i contenuti. Su entrambi i membri sono richiesti componente primario di due, disponibilità e stato sincronizzato. Ho verificato la sintassi Bash e superato le tre prove del nuovo file di test e le tre regressioni di isolamento del database. La configurazione del server e i vincoli di replica PostgreSQL restano invariati rispetto a 1a1e3adec1e23dd2120f7c5f5222ab077937e136. Il confronto finale con l’albero 4b5778685a1a17861cb6dabb631a8089ce6389a9 aggiunge la stessa nota bilingue in quattro documenti. Il lettore della revisione ricava r640 dal registro di sviluppo, in accordo con la cronologia del progetto. Ho ripetuto i tre test di convergenza e checkout."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-c.json",
+        "record_sha256": "af3147e4815226e96dc7758f6c519d39a689dc6da23fc7a180250412aa1709f8",
+        "rationale": "Ho ricalcolato l’impronta dai 1.406 file inclusi nell’indice e confrontato la modifica con 707d0b5e38e9bf1b6422a9a9126e824b93a12bc9. Per le sezioni 5.2, 5.5 e 5.6 di C ho esaminato la provenienza del checkout, le protezioni del server e l’isolamento del database. Il nuovo job di origine verifica il commit richiesto, i file tracciati e l’indice. Nel test locale si accetta il checkout corretto e si rifiutano un altro commit, un file modificato e una modifica solo nell’indice. La piattaforma applicativa e le regole del DBMS restano invariate. Ho eseguito con successo le tre regressioni di isolamento del database e le tre su Galera e checkout."
       }
     },
     {
@@ -2081,15 +2160,22 @@
         "scripts/ci/lab-production.py",
         "scripts/ci/lab-role-data.py",
         "tests/test_lab_production.py",
-        "scripts/ci/signed-candidate-packages.py"
+        "scripts/ci/signed-candidate-packages.py",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-c.json",
-        "record_sha256": "a914f581068fec68fa47f7ee08118561d6592c7e30149f35edf546ee0e65310a",
-        "rationale": "Ho controllato il delta del laboratorio e le policy di rete rimaste invariate. Le due regressioni sulle repliche sono passate. Il gateway combina selettore del namespace e del pod sulla TCP 8080. Le uscite delle repliche restano riservate al catalogo sulla TCP 5432 e al DNS di sistema sulla porta 53. Il lettore isolato richiede il deposito in sola lettura e blocca le uscite. La verifica della sorgente conserva tutta la cronologia e il rifiuto di credenziali persistenti. Il risultato Linux resta indipendente dai privilegi di pubblicazione."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-c.json",
+        "record_sha256": "af3147e4815226e96dc7758f6c519d39a689dc6da23fc7a180250412aa1709f8",
+        "rationale": "Per C 5.1.3, 5.5 e 5.6 ho verificato i limiti di accesso delle due superfici. Il controllo iniziale opera in lettura e disabilita la persistenza delle credenziali di checkout, come ora avviene anche per il vault. La coda usa identificatori di piattaforma senza richiedere nuovi permessi di distribuzione. Le repliche accettano il gateway selezionato per namespace e pod sulla TCP 8080. In uscita restano il catalogo sulla TCP 5432 e il DNS di sistema sulla porta 53. Il profilo Helm isolato richiede deposito in sola lettura e gateway esplicito, esclude servizi di autenticazione delegata e imposta uscite vuote. Ho ripetuto i due test delle repliche con esito positivo."
       }
     },
     {
@@ -2204,15 +2290,20 @@
         ".github/workflows/signed-candidate-packages.yml",
         "scripts/ci/lab-production.py",
         "scripts/ci/lab-role-data.py",
-        "tests/test_lab_production.py"
+        "tests/test_lab_production.py",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-c.json",
-        "record_sha256": "a914f581068fec68fa47f7ee08118561d6592c7e30149f35edf546ee0e65310a",
-        "rationale": "Ho verificato le impronte dei due ZIP delle matrici r639 al primo tentativo, esecuzioni 52397619193 e 52397619249. I 180 moduli coincidono fra le esecuzioni e i 24 firmatari di laboratorio sono distinti. Le registrazioni indicano zero avvii dopo revoca. Ho ricostruito esattamente i 1.392.896 byte del rapporto Linux del primo tentativo, inclusi il vincolo al controllo separato della build e il divieto di rilascio. Il job installer 162117692296 riuscito appartiene al secondo tentativo integrato. La r640 conserva il codice di firma, la logica di revoca e i controlli di distribuzione."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-c.json",
+        "record_sha256": "af3147e4815226e96dc7758f6c519d39a689dc6da23fc7a180250412aa1709f8",
+        "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho seguito il percorso dalla sorgente alle ricevute. Il job di origine precede anche i produttori dei dodici gruppi della matrice. La raccolta seleziona il tentativo in corso. Il laboratorio e il controllo della build richiedono separatamente l’impronta fornita dal produttore. Restano i controlli sulle firme, sulla sostituzione del modulo e sul blocco degli avvii dopo revoca. Hanno superato la verifica locale sette prove della matrice firmata e sei del laboratorio, incluse ricevute riutilizzate, direzione di aggiornamento errata e variazione del contesto. La politica r641 conserva 27 famiglie obbligatorie e 118 ruoli Preview esclusi dalla RC tecnica."
       }
     },
     {
@@ -2414,15 +2505,19 @@
         "tests/test_lab_production.py",
         "scripts/test-mariadb-galera-pitr.sh",
         "tests/test_galera_convergence.py",
-        ".github/workflows/security-scan-reusable.yml"
+        ".github/workflows/security-scan-reusable.yml",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-c.json",
-        "record_sha256": "a914f581068fec68fa47f7ee08118561d6592c7e30149f35edf546ee0e65310a",
-        "rationale": "Ho riesaminato il registro dei rischi e le sezioni dell’allegato D. Il conteggio osservato nel guasto Galera r639 rimane ignoto. Con il controllore r640 ho eseguito otto casi aggiuntivi, quattro per ciascun membro. Il recupero al sessantesimo ciclo passa. Ritardo persistente, righe incoerenti e errore nella lettura dello stato anche con output plausibile impediscono il successo. Ho riscontrato il checkout annullato nel job 162108095966 e confrontato i due YAML. Cambiano solo le due variabili per il trasferimento Git lento, limitate allo step iniziale. Restano invariati timeout di 45 minuti, profondità completa e scansioni. La precisazione bilingue finale descrive il controllo dei due superstiti e il trasferimento Git. Rimangono invariati i criteri di accettazione."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-c.json",
+        "record_sha256": "af3147e4815226e96dc7758f6c519d39a689dc6da23fc7a180250412aa1709f8",
+        "rationale": "Ho esaminato le quattro annotazioni del terzo tentativo r640. Nessun passo è partito nei job ARM del vault e dei moduli dei due flussi. Secondo D 5.4, 5.6, 5.7 e 6.1–6.4 distinguo il ritardo operativo dal rischio più grave di accettare prove parziali o di altra origine. La coda comune limita la contesa e il job di origine collega tutti i 28 job della CI produttiva. I tre chiamanti che usano !cancelled() richiedono esplicitamente il successo della verifica iniziale. Il controllo finale continua a richiedere otto esiti positivi. Il flusso dei moduli riserva il posto dal chiamante e non riacquisisce la stessa coda nel figlio. Tra le 48 regressioni mirate che ho eseguito con successo figurano il riavvio, la separazione dei tentativi e il rifiuto della matrice incompleta."
       }
     },
     {
@@ -2474,15 +2569,22 @@
         "scripts/ci/lab-role-data.py",
         "tests/test_lab_production.py",
         "scripts/ci/check-dynamic-migration.py",
-        "scripts/ci/signed-candidate-packages.py"
+        "scripts/ci/signed-candidate-packages.py",
+        "docs/QUALIFICATION_R641.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/release-notices-v1.yml"
       ],
       "review": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "3c2e1d6827710a2962abe279b2025e9aaa73747121fd4b73c70bdaf1b33dfab8",
-        "record": "docs/agid-evidence/r640-c.json",
-        "record_sha256": "a914f581068fec68fa47f7ee08118561d6592c7e30149f35edf546ee0e65310a",
-        "rationale": "Il nuovo controllo usa righe sintetiche, legge due conteggi e limita i messaggi aggiunti a esito, porta o numero di cicli. La r640 conserva le regole del deposito e la gestione delle copie. Nei due riepiloghi r639 ricostruiti non ho rilevato percorsi temporanei locali o marcatori di chiavi private age e PEM. Ho verificato nella ricevuta 52397619249 del primo tentativo le nove prove Rust su monitoraggio, titolarità, rettifica, vincoli WORM e cancellazione con audit, relative a componenti invariati. Sono passati i sei test locali del profilo Linux."
+        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
+        "record": "docs/agid-evidence/r641-c.json",
+        "record_sha256": "af3147e4815226e96dc7758f6c519d39a689dc6da23fc7a180250412aa1709f8",
+        "rationale": "Per D 5.8 e 6.5 ho considerato la correlazione tra esecuzioni e la divulgazione di informazioni. Il nuovo confronto Git usa la modalità silenziosa e non stampa differenze, nomi dei file o contenuti. La prova usa un’identità fittizia in una cartella temporanea. Le evidenze riportano riferimenti tecnici ai job, senza trascrivere log grezzi. Le registrazioni dei gruppi firmati mantengono 14 giorni di conservazione, mentre matrice e rapporti Linux ne mantengono 30. Nel codice di monitoraggio esaminato restano separati i contatori e gli identificatori. Il delta non estende le facoltà di lettura, ripristino o cancellazione dei dati dei tenant."
       }
     }
   ]
