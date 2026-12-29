@@ -116,12 +116,12 @@ class WindowsHelpers(unittest.TestCase):
 
     def test_apple_arm_contention_keeps_both_architectures_and_all_checks(self):
         for workflow, job, group in (("native-installers-r217", "mac-dmg", "contract"),
-                                     ("cluster-vault-native", "native", "sequoia"),
-                                     ("release-notices-v1", "desktop", "sequoia")):
+                                     ("cluster-vault-native", "native", "vault"),
+                                     ("release-notices-v1", "desktop", "desktop")):
             row = yaml.safe_load((WORKFLOWS / (workflow + ".yml")).read_text())["jobs"][job]
-            label = "macos-26" if group == "contract" else "macos-15"
+            label = "macos-26"
             self.assertIn(label, str(row["strategy"]["matrix"]))
-            if group == "contract":
+            if group in ("contract", "vault"):
                 self.assertIn("macos-15-intel", str(row["strategy"]["matrix"]))
             self.assertEqual(row["concurrency"]["queue"], "max")
             self.assertNotIn("cancel-in-progress", row["concurrency"])

@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [707d0b5e38e9bf1b6422a9a9126e824b93a12bc9](https://github.com/desalvo/multi-backup/commit/707d0b5e38e9bf1b6422a9a9126e824b93a12bc9).
+Baseline source commit: [81146a2c78b6d764158298b98e6406501c8d3c89](https://github.com/desalvo/multi-backup/commit/81146a2c78b6d764158298b98e6406501c8d3c89).
 
-r641 queues native Apple Silicon checks across both workflows and adds one production restart point for a clean, complete attempt.
+r642 runs vault and desktop checks together on macOS 26 ARM with a separate native test if the same-attempt result is missing.
 
-r640 attempt 3 passed Galera, all four integrated installers and the separate Linux lab with 90 modules, 284 roles and 568 archives. Both workflows lacked macOS ARM runners for the vault and signed modules. Repeat both workflows on r641 before accepting any build.
+Both r641 vault checks on macOS 15 ARM lacked a runner. Four integrated installers passed and 180 module hashes agreed between the two builds. Require fresh green workflows on r642 and verify the unsigned ZIP.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [Apple Silicon checks](docs/QUALIFICATION_R642.md)
 
 - [Restart and acceptance](docs/QUALIFICATION_R641.md)
 
@@ -30,7 +32,7 @@ r640 attempt 3 passed Galera, all four integrated installers and the separate Li
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r641-a.json) · [B](docs/agid-evidence/r641-b.json) · [C and D](docs/agid-evidence/r641-c.json)
+- [A](docs/agid-evidence/r642-a.json) · [B](docs/agid-evidence/r642-b.json) · [C and D](docs/agid-evidence/r642-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)

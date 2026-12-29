@@ -83,15 +83,16 @@
         "tests/test_windows_helpers.py",
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/native-installers-r217.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-a.json",
-        "record_sha256": "dd06ce36e30bbc6243f478000aa81fc66cbe69e06868169e4dff0b61cb7f5aaa",
-        "rationale": "Per i punti 6.1, 6.3 e 6.10 ho confrontato i ruoli documentati e gli esercizi per client, server, moduli e responsabile di build con la procedura di riavvio. Il nuovo controllo iniziale verifica il commit e le modifiche locali prima di produrre le prove. Il responsabile della build deve distinguere l’assenza di un runner da un errore del test e controllare entrambi i flussi sul medesimo commit. La coda conserva le piattaforme obbligatorie. I 19 test associati hanno superato la verifica."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-a.json",
+        "record_sha256": "c856e1d93b160e3a68dad54d6fb40429ed0ac587058eb43bde03fc8a0f6ab8bb",
+        "rationale": "Per i punti 6.1, 6.3 e 6.10 ho confrontato i ruoli e le esercitazioni di client, server e moduli con la nuova procedura del responsabile della build. Le sei piattaforme del vault restano obbligatorie. Chi esamina la build deve cercare la prova desktop nel job ARM del vault oppure nel job separato, oltre a controllare i risultati Linux e Windows. Le istruzioni esplicitano la mancata copertura specifica di macOS 15 ARM. Ho riscontrato che i due job r641 indicati sono stati annullati senza eseguire passi. Superati i 19 test della famiglia."
       }
     },
     {
@@ -217,15 +218,16 @@
         "tests/test_production_restart.py",
         "tests/test_windows_helpers.py",
         ".github/workflows/cluster-vault-native.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-a.json",
-        "record_sha256": "dd06ce36e30bbc6243f478000aa81fc66cbe69e06868169e4dff0b61cb7f5aaa",
-        "rationale": "Ho verificato l’impronta del PDF A e letto i punti 6.4, 6.6 e 6.7. Ho ricostruito il digest dai blob e dai modi dell’indice Git con le esclusioni previste per i pareri. Coincide con quello calcolato sul checkout. Le otto dipendenze del controllo di produzione e il vincolo sulle ricevute del tentativo corrente restano invariati. Il riavvio dalla sorgente coinvolge tutti i produttori delle prove. Il laboratorio Linux non può approvare da solo la build. Superati i 16 test di tracciabilità e separazione."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-a.json",
+        "record_sha256": "c856e1d93b160e3a68dad54d6fb40429ed0ac587058eb43bde03fc8a0f6ab8bb",
+        "rationale": "Ho riscontrato l’impronta del PDF A e le indicazioni su progettazione, verifica e validazione dei punti 6.4, 6.6 e 6.7. Il digest ricavato dai blob e modi dell’indice coincide con il validatore sul checkout. Entrambi i chiamanti richiedono il successo dell’intera matrice del vault. L’esito desktop è vincolato a commit, esecuzione, tentativo e piattaforma. Se il valore manca o risulta obsoleto torna obbligatoria la prova separata. Il dato vale nel perimetro dei chiamanti esaminati. Da solo non autentica un esecutore o un pacchetto. Ho ripetuto i 16 test di tracciabilità e separazione con esito positivo."
       }
     },
     {
@@ -421,15 +423,16 @@
         "scripts/test-mariadb-galera-pitr.sh",
         "tests/test_galera_convergence.py",
         "docs/QUALIFICATION_R641.md",
-        "tests/test_production_restart.py"
+        "tests/test_production_restart.py",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-a.json",
-        "record_sha256": "dd06ce36e30bbc6243f478000aa81fc66cbe69e06868169e4dff0b61cb7f5aaa",
-        "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e recupero. Restano pertinenti le prove di mancata sovrascrittura, revoca di accesso, gestione della perdita di quorum e rifiuto di copie alterate. La modifica riguarda la CI. Dal confronto YAML dei cinque flussi risultano invariate le matrici native. Le annotazioni della r640 confermano quattro mancate assegnazioni senza passi eseguiti. Ho ripetuto i 96 test mappati e 33 prove complementari, comprese le regressioni su commit errato e modifiche nel checkout o nel solo indice. Tutti superati. Il parere non attesta un penetration test esterno o un collaudo operativo."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-a.json",
+        "record_sha256": "c856e1d93b160e3a68dad54d6fb40429ed0ac587058eb43bde03fc8a0f6ab8bb",
+        "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e recupero. Restano pertinenti le prove di ripristino senza sovrascrittura, revoca delle autorizzazioni e isolamento del cluster. Il delta riguarda le verifiche di build. Ho ripetuto i 96 test mappati e 36 complementari con esito positivo. In una prova aggiuntiva dello script Bash con strumenti simulati ho verificato che sistema diverso da Darwin, uscita non valida del compilatore e cambiamenti rilevati solo dopo il test impediscono l’emissione dell’esito. Il caso valido lo produce. Queste simulazioni non attestano un’esecuzione macOS o un penetration test esterno."
       }
     },
     {
@@ -503,15 +506,16 @@
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-a.json",
-        "record_sha256": "dd06ce36e30bbc6243f478000aa81fc66cbe69e06868169e4dff0b61cb7f5aaa",
-        "rationale": "Per i punti 6.2 e 6.8 ho riscontrato il successo delle scansioni r640 nei job 162237320071 e 162240048670 del terzo tentativo. Il nuovo flusso mantiene la scansione obbligatoria. I due manifest prevedono la stessa fascia di Pillow. Il controllo MB-58 vincola l’eccezione al ramo di prova, alla versione e al singolo avviso atteso, con nuova verifica dei metadati e termine esclusivo in UTC. Superati i 18 test associati. Il controllo della logica locale lascia alla nuova CI il riscontro aggiornato degli avvisi."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-a.json",
+        "record_sha256": "c856e1d93b160e3a68dad54d6fb40429ed0ac587058eb43bde03fc8a0f6ab8bb",
+        "rationale": "Per i punti 6.2 e 6.8 ho riscontrato nelle annotazioni r641 dei job 162514082937 e 162515378892 la mancata assegnazione del runner e il successo delle scansioni 162511623026 e 162511653635. La r642 conserva i tempi massimi, le scansioni e i vincoli sui due manifest Python. Per MB-58 il controllo impone ramo, versione, avviso e assenza di correzione, verifica anche i dati upstream e limita la durata della deroga. Tutti i 18 test associati sono riusciti. La valutazione della logica locale non sostituisce il controllo aggiornato degli avvisi."
       }
     },
     {
@@ -663,15 +667,16 @@
         ".github/workflows/security-scan-reusable.yml",
         "docs/QUALIFICATION_R641.md",
         "tests/test_production_restart.py",
-        "tests/test_candidate_cycle.py"
+        "tests/test_candidate_cycle.py",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_a",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-a.json",
-        "record_sha256": "dd06ce36e30bbc6243f478000aa81fc66cbe69e06868169e4dff0b61cb7f5aaa",
-        "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato che il nuovo checkout usa un riferimento immutabile e che i checkout iniziale e del vault disattivano la persistenza delle credenziali. I tre lockfile corrispondono alle 555 impronte distinte del registro Rust. Le versioni dirette dei due manifest Python sono compatibili con le 16 voci dell’inventario. Ho rilevato una revisione r640 residua nella sorgente delle copertine. Dopo la correzione, i sei test di identità con file letti dall’indice e metadati Git della base confermano 0.1.0-r641. Superati i 101 test della famiglia. Le prove precedenti non certificano i binari r641."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-a.json",
+        "record_sha256": "c856e1d93b160e3a68dad54d6fb40429ed0ac587058eb43bde03fc8a0f6ab8bb",
+        "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato i 555 checksum dei tre lockfile Rust e la compatibilità delle dipendenze dirette con le versioni registrate tra i 16 pacchetti Python. Per la sola r641 ho confrontato le 180 impronte dei moduli fra i due flussi e riprodotto il rapporto del laboratorio Linux dalla matrice del primo tentativo di produzione, con 568 archivi, 1704 rifiuti e 12 chiavi. La r642 mantiene il test desktop con lockfile obbligatorio e non introduce azioni esterne o permessi ulteriori. Superati i 101 test mappati. Le prove sulle copertine con i file dell’indice e i metadati Git del commit di base riportano 0.1.0-r642."
       }
     },
     {
@@ -824,15 +829,16 @@
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-b.json",
-        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
-        "rationale": "Ho riscontrato le 35 sezioni distinte dell’allegato B alle pagine mappate. Per 6.1 e 7.5 il confronto tra HEAD e GITHUB_SHA tratta la revisione come dato quotato, senza interpolare messaggi del commit nella shell. Il filtro del messaggio resta una condizione del flusso. Il test esegue il comando reale e rifiuta una revisione differente. Ho rieseguito i casi XML con DTD e codifiche diverse. Rispetto a 707d0b5e restano immutate le interfacce SQL e di risoluzione dei percorsi."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-b.json",
+        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
+        "rationale": "Ho verificato l’impronta dell’allegato B, confrontato la sua estrazione testuale e riscontrato tutte le 35 sezioni alle pagine indicate. Per 6.1 e 7.5 il valore ricevuto viene confrontato con una stringa formata nel workflow. Le due matrici passate al lettore JSON sono costanti. Nessun campo ricevuto diventa un comando o il nome di un runner. I casi su valore vuoto, troncato, commit, esecuzione e tentativo differenti mantengono il test Apple autonomo. Ho ripetuto le prove XML. Le interfacce sui percorsi e sul database sono invariate."
       }
     },
     {
@@ -983,15 +989,16 @@
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-b.json",
-        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
-        "rationale": "Per 5.7 e 6.2 ho confrontato i cinque workflow con la r640. Gli eventi e i poteri dei job preesistenti restano identici. Le tre dipendenze con controllo esplicito di cancellazione richiedono ora il successo della verifica sorgente. Gli altri produttori dipendono dalla stessa radice e il controllo finale conserva gli otto prerequisiti. L’ammissione del laboratorio verifica repository, evento, ramo e identità del job. Restano invariati i controlli lato server sulle utenze."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-b.json",
+        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
+        "rationale": "Per 5.7 e 6.2 entrambi i chiamanti richiedono il successo del vault prima di passare il relativo risultato. I job standalone usano il valore vuoto. L’indicazione ricevuta può evitare una seconda esecuzione desktop, senza conferire diritti di sessione o pubblicazione. Ho verificato la conservazione dei permessi nei quattro workflow e i controlli sui rispettivi prerequisiti. L’autorizzazione applicativa del servizio rimane invariata."
       }
     },
     {
@@ -1141,15 +1148,16 @@
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-b.json",
-        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
-        "rationale": "Per 5.2.3, 5.7, 5.8 e 6.3.4 il nuovo job eredita la sola lettura dei contenuti, usa un checkout vincolato a commit e disabilita la persistenza delle credenziali. Il checkout del vault riceve la stessa protezione. Non sono stati aggiunti segreti, artefatti di chiavi o comandi di amministrazione. Le credenziali di prova e i firmatari del laboratorio restano separati dalla distribuzione."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-b.json",
+        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
+        "rationale": "Per 5.2.3, 5.7, 5.8 e 6.3.4 i flussi del vault e delle notifiche mantengono la sola lettura dei contenuti ed escludono la persistenza delle credenziali di checkout. La nuova riga di output contiene revisione, esecuzione, tentativo e identificatore della prova. Non trasporta token di accesso, chiavi o valori dei dati salvati. Il confronto con 81146a2c conferma che nessun job acquisisce segreti o poteri aggiuntivi."
       }
     },
     {
@@ -1301,15 +1309,16 @@
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-b.json",
-        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
-        "rationale": "Per 5.8.6 e 6.3 la coda coordina l’assegnazione delle macchine e non conferisce fiducia a una ricevuta. I consumatori recuperano ancora la matrice del proprio tentativo e l’impronta fornita dal produttore. Ho verificato la conservazione dei passi di validazione e rieseguito le prove che respingono il riuso delle osservazioni firmate in un altro contesto. Nessuna modifica alle verifiche TLS o al formato crittografico."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-b.json",
+        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
+        "rationale": "Per 5.8.6 e 6.3 la ricevuta di pianificazione lega la prova alla revisione, alla singola esecuzione e al tentativo. Se il valore manca o risulta obsoleto si pianifica una prova nativa distinta. La stringa è prevedibile e non autentica un esecutore. Restano necessari i controlli separati sulle osservazioni firmate, sulla matrice e sul trasporto. Ho rieseguito i test di associazione delle osservazioni al contesto e di configurazione TLS."
       }
     },
     {
@@ -1444,15 +1453,16 @@
         "tests/test_candidate_cycle.py",
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/rc-preflight-r218.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-b.json",
-        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
-        "rationale": "Per 5.6, 6.1 e 6.4 i casi di regressione creano un repository temporaneo. La verifica respinge sia la modifica del file di lavoro sia il caso in cui il file sia stato riportato al valore iniziale lasciando una modifica nell’indice. Il controllo riguarda file tracciati su un runner nuovo. Non certifica file estranei o checkout successivi. La gestione dei collegamenti e la creazione esclusiva in ripristino restano immutate."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-b.json",
+        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
+        "rationale": "Per 5.6, 6.1 e 6.4 solo la voce ARM di Darwin emette il risultato. Il passo scrive nel percorso quotato fornito dal runner dopo due controlli dei file tracciati. Nel collaudo aggiuntivo con comandi simulati, una modifica rilevata solo dopo Cargo ha impedito l’emissione. Un percorso di output non scrivibile come file ha prodotto un errore e un percorso valido con spazi ha funzionato. Il controllo si limita ai file tracciati. Le regole di creazione esclusiva nel ripristino restano invariate."
       }
     },
     {
@@ -1577,15 +1587,16 @@
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-b.json",
-        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
-        "rationale": "Per 5.4, 6.4.2 e 6.6 il confronto Git è silenzioso e la shell termina in errore senza stampare differenze o segreti. La documentazione separa i quattro mancati avvii di r640 e collega i rispettivi job. Ho verificato le prove sui file riservati. Le metriche aggregate del servizio restano invariate. Un nuovo tentativo non trasforma in successi le prove interrotte."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-b.json",
+        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
+        "rationale": "Per 5.4, 6.4 e 6.6 ho riscontrato nelle due annotazioni della r641 la mancata assegnazione del runner. La documentazione separa questi casi dai test eseguiti. Il nuovo controllo Git è silenzioso e la stringa per la pianificazione non include contenuto dei backup o identità degli utenti. La prova desktop deve rimanere visibile nel job del vault o in quello delle notifiche. Ho rieseguito i controlli sugli artefatti riservati."
       }
     },
     {
@@ -1706,15 +1717,16 @@
         "docs/QUALIFICATION_R641.md",
         "tests/test_production_restart.py",
         ".github/workflows/cluster-vault-native.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-b.json",
-        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
-        "rationale": "Per 5.3.5, 5.5, 6.4.4 e 6.5 ho verificato le matrici prima e dopo la modifica. I controlli ARM condividono la coda e le compilazioni Intel mantengono gruppi distinti. Il chiamante dei moduli prenota il posto per tutta la verifica riusabile. La nuova radice ha un limite di otto minuti. Non cambiano i limiti di richiesta e risposta del codice nativo, le chiamate FFI o i limiti di esecuzione dei job esistenti."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-b.json",
+        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
+        "rationale": "Per 5.3.5, 5.5, 6.4.4 e 6.5 la matrice del vault conserva sei destinazioni e limita a 30 minuti il job che ora include il desktop ARM. I due percorsi mantengono le prove Linux e Windows. Il test aggiuntivo ha respinto un sistema diverso da Darwin e un compilatore che emetteva l’host atteso terminando in errore. Restano invariati i limiti delle chiamate native. Il validatore locale ha segnalato solo il campo di coda già presente nella r641."
       }
     },
     {
@@ -1953,15 +1965,16 @@
         "docs/QUALIFICATION_R641.md",
         "tests/test_production_restart.py",
         ".github/workflows/cluster-vault-native.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_b",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-b.json",
-        "record_sha256": "57eaa533561eaf8ff3c61fe678404fd9e53009f24f489e5fd9a75d5db4d8049a",
-        "rationale": "Per 5.1, 5.2.6, 6.1, 6.3 e 6.4 ho verificato la raggiungibilità dei produttori dal nuovo job iniziale e il mantenimento delle 27 famiglie obbligatorie della prova tecnica. La revisione della politica cambia solo l’identificativo. Nella verifica finale ho eseguito 98 test mirati, tutti superati, compresi quelli sulle ricevute, i moduli firmati, gli archivi e il rifiuto delle prove incomplete. Non cambia il codice di backup o ripristino. I risultati Linux della r640 restano riferiti al solo sorgente precedente."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-b.json",
+        "record_sha256": "c7e6ee2e9e37b86a0e9adb4a1175f5387e8eec4193a4220db5df65d5a6269915",
+        "rationale": "Per 5.1, 5.2.6, 6.1, 6.3 e 6.4 ho confrontato i passi dei quattro workflow con la r641. Le prove del vault, del registro e del supporto rimovibile precedono la nuova prova desktop. Le verifiche di ripristino e le 27 famiglie richieste restano obbligatorie. Ho rieseguito 101 test mirati con esito positivo. La suite generale registrata riporta 594 casi, quattro dei quali saltati per assenza del nucleo Rust locale. Le prove simulate non qualificano una build nativa."
       }
     },
     {
@@ -2074,15 +2087,16 @@
         "docs/QUALIFICATION_R641.md",
         "tests/test_production_restart.py",
         ".github/workflows/cluster-vault-native.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-c.json",
-        "record_sha256": "af3147e4815226e96dc7758f6c519d39a689dc6da23fc7a180250412aa1709f8",
-        "rationale": "Ho ricalcolato l’impronta dai 1.406 file inclusi nell’indice e confrontato la modifica con 707d0b5e38e9bf1b6422a9a9126e824b93a12bc9. Per le sezioni 5.2, 5.5 e 5.6 di C ho esaminato la provenienza del checkout, le protezioni del server e l’isolamento del database. Il nuovo job di origine verifica il commit richiesto, i file tracciati e l’indice. Nel test locale si accetta il checkout corretto e si rifiutano un altro commit, un file modificato e una modifica solo nell’indice. La piattaforma applicativa e le regole del DBMS restano invariate. Ho eseguito con successo le tre regressioni di isolamento del database e le tre su Galera e checkout."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-c.json",
+        "record_sha256": "798adb99a1ea0bc773bd5c524ca671c37dedb08cc8a7038034fa87f8412c0207",
+        "rationale": "Ho ricalcolato il digest dai 1.407 file inclusi nell’indice e verificato i riferimenti di C 5.2, 5.5 e 5.6. Il confronto con 81146a2c78b6d764158298b98e6406501c8d3c89 conserva le sei piattaforme del vault. Il nuovo passo sul Mac richiede Darwin, arm64, compilatore Rust nativo e commit previsto. Controlla i file tracciati prima e dopo la prova desktop. Con comandi simulati ho verificato il rifiuto anche con sistema diverso da Darwin, uscita anomala di rustc pur con identificativo corretto e sorgenti alterati dopo Cargo. Tutti e tre i casi impediscono l’emissione dell’esito. Le protezioni del server e del database sono invariate e le tre regressioni di isolamento del database sono passate."
       }
     },
     {
@@ -2167,15 +2181,16 @@
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-c.json",
-        "record_sha256": "af3147e4815226e96dc7758f6c519d39a689dc6da23fc7a180250412aa1709f8",
-        "rationale": "Per C 5.1.3, 5.5 e 5.6 ho verificato i limiti di accesso delle due superfici. Il controllo iniziale opera in lettura e disabilita la persistenza delle credenziali di checkout, come ora avviene anche per il vault. La coda usa identificatori di piattaforma senza richiedere nuovi permessi di distribuzione. Le repliche accettano il gateway selezionato per namespace e pod sulla TCP 8080. In uscita restano il catalogo sulla TCP 5432 e il DNS di sistema sulla porta 53. Il profilo Helm isolato richiede deposito in sola lettura e gateway esplicito, esclude servizi di autenticazione delegata e imposta uscite vuote. Ho ripetuto i due test delle repliche con esito positivo."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-c.json",
+        "record_sha256": "798adb99a1ea0bc773bd5c524ca671c37dedb08cc8a7038034fa87f8412c0207",
+        "rationale": "Ho confrontato le autorizzazioni con C 5.1.3, 5.5 e 5.6. La prova desktop aggiunta al vault usa il checkout senza persistenza delle credenziali e i permessi di lettura esistenti. Il valore passato al flusso notifiche sceglie fra due elenchi fissi di runner, senza interpolazione nella shell o scelta arbitraria della macchina. I due chiamanti qualificanti esigono il successo del vault. Il chiamante indipendente conserva la prova Apple tramite il valore vuoto predefinito. Il delta lascia invariati i selettori del gateway, le sole uscite delle repliche verso catalogo e DNS e il blocco delle uscite del lettore isolato. Entrambi i test delle repliche sono passati."
       }
     },
     {
@@ -2295,15 +2310,16 @@
         "tests/test_production_restart.py",
         "tests/test_candidate_cycle.py",
         ".github/workflows/cluster-vault-native.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-c.json",
-        "record_sha256": "af3147e4815226e96dc7758f6c519d39a689dc6da23fc7a180250412aa1709f8",
-        "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho seguito il percorso dalla sorgente alle ricevute. Il job di origine precede anche i produttori dei dodici gruppi della matrice. La raccolta seleziona il tentativo in corso. Il laboratorio e il controllo della build richiedono separatamente l’impronta fornita dal produttore. Restano i controlli sulle firme, sulla sostituzione del modulo e sul blocco degli avvii dopo revoca. Hanno superato la verifica locale sette prove della matrice firmata e sei del laboratorio, incluse ricevute riutilizzate, direzione di aggiornamento errata e variazione del contesto. La politica r641 conserva 27 famiglie obbligatorie e 118 ruoli Preview esclusi dalla RC tecnica."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-c.json",
+        "record_sha256": "798adb99a1ea0bc773bd5c524ca671c37dedb08cc8a7038034fa87f8412c0207",
+        "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho confrontato i risultati dei primi tentativi r641 nelle esecuzioni 52527156764 e 52527156704. Coincidono le 180 impronte per modulo e architettura. In ognuna risultano 180 aggiornamenti, 180 ritorni e zero avvii dopo revoca. L’impronta calcolata sui byte della matrice Linux di produzione coincide con quella del rapporto del laboratorio che richiede ancora il controllo separato della build. Nella r642 il risultato desktop non viene usato come firma. La politica cambia soltanto numero di revisione. Restano i vincoli del catalogo, le verifiche di revoca e l’esclusione di 118 ruoli Preview. Ho eseguito sette test della matrice firmata e sei del laboratorio, tutti superati."
       }
     },
     {
@@ -2509,15 +2525,16 @@
         "docs/QUALIFICATION_R641.md",
         "tests/test_production_restart.py",
         ".github/workflows/cluster-vault-native.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-c.json",
-        "record_sha256": "af3147e4815226e96dc7758f6c519d39a689dc6da23fc7a180250412aa1709f8",
-        "rationale": "Ho esaminato le quattro annotazioni del terzo tentativo r640. Nessun passo è partito nei job ARM del vault e dei moduli dei due flussi. Secondo D 5.4, 5.6, 5.7 e 6.1–6.4 distinguo il ritardo operativo dal rischio più grave di accettare prove parziali o di altra origine. La coda comune limita la contesa e il job di origine collega tutti i 28 job della CI produttiva. I tre chiamanti che usano !cancelled() richiedono esplicitamente il successo della verifica iniziale. Il controllo finale continua a richiedere otto esiti positivi. Il flusso dei moduli riserva il posto dal chiamante e non riacquisisce la stessa coda nel figlio. Tra le 48 regressioni mirate che ho eseguito con successo figurano il riavvio, la separazione dei tentativi e il rifiuto della matrice incompleta."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-c.json",
+        "record_sha256": "798adb99a1ea0bc773bd5c524ca671c37dedb08cc8a7038034fa87f8412c0207",
+        "rationale": "Per D 5.4, 5.6, 5.7 e 6.1–6.4 ho seguito il dato dal passo ARM ai due chiamanti. Le annotazioni dei job 162515378892 e 162514082937 segnalano mancata assegnazione. Condividere il runner riduce le richieste ma concentra due prove nello stesso limite di 30 minuti. Il rischio più grave sarebbe accettare una prova mancante. L’esito viene scritto solo dopo la prova con dipendenze bloccate. Se manca o indica altra revisione, esecuzione o tentativo viene mantenuta la prova Mac separata. Il fallimento del vault blocca comunque l’accettazione. Linux e Windows rimangono in entrambe le selezioni. Ho eseguito con successo 51 regressioni mirate, comprese le prove sulla generazione e sul consumo del risultato."
       }
     },
     {
@@ -2576,15 +2593,16 @@
         ".github/workflows/cluster-vault-native.yml",
         ".github/workflows/native-installers-r217.yml",
         ".github/workflows/rc-preflight-r218.yml",
-        ".github/workflows/release-notices-v1.yml"
+        ".github/workflows/release-notices-v1.yml",
+        "docs/QUALIFICATION_R642.md"
       ],
       "review": {
         "date": "2026-12-29",
         "reviewer": "review_c",
-        "source_sha256": "8f2bc083031c488a3f2beaafdf94eb3736d8cec08c6374f7586e4cd0496c4831",
-        "record": "docs/agid-evidence/r641-c.json",
-        "record_sha256": "af3147e4815226e96dc7758f6c519d39a689dc6da23fc7a180250412aa1709f8",
-        "rationale": "Per D 5.8 e 6.5 ho considerato la correlazione tra esecuzioni e la divulgazione di informazioni. Il nuovo confronto Git usa la modalità silenziosa e non stampa differenze, nomi dei file o contenuti. La prova usa un’identità fittizia in una cartella temporanea. Le evidenze riportano riferimenti tecnici ai job, senza trascrivere log grezzi. Le registrazioni dei gruppi firmati mantengono 14 giorni di conservazione, mentre matrice e rapporti Linux ne mantengono 30. Nel codice di monitoraggio esaminato restano separati i contatori e gli identificatori. Il delta non estende le facoltà di lettura, ripristino o cancellazione dei dati dei tenant."
+        "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+        "record": "docs/agid-evidence/r642-c.json",
+        "record_sha256": "798adb99a1ea0bc773bd5c524ca671c37dedb08cc8a7038034fa87f8412c0207",
+        "rationale": "Per D 5.8 e 6.5 ho esaminato la stringa scritta su GITHUB_OUTPUT. Contiene commit, identificativo dell’esecuzione, tentativo e indicatore della prova. Il caso positivo controllato ha prodotto solo questi campi nella ricevuta. I confronti Git silenziosi evitano di riportare le differenze dei file. Il nuovo passo non carica log o file supplementari, non usa dati di un tenant e conserva la separazione fra esito tecnico e permessi di rilascio. Il codice di monitoraggio per contatori e le politiche di conservazione del laboratorio sono invariati. Gli identificativi di esecuzione consentono comunque correlazioni con le attività del repository."
       }
     }
   ]

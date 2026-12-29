@@ -11,6 +11,12 @@ on:
       - 'Dockerfile'
   workflow_dispatch:
   workflow_call:
+    inputs:
+      apple_desktop:
+        description: Same-attempt result from the mandatory vault matrix
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -28,11 +34,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, macos-15, windows-2025]
+        # Run the standalone Apple job unless the upstream test ran in this attempt.
+        runner: >-
+          ${{ fromJSON(inputs.apple_desktop == format('{0}:{1}:{2}:desktop-arm64', github.sha, github.run_id, github.run_attempt)
+          && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04","macos-26","windows-2025"]') }}
     # Limit simultaneous macOS ARM requests across callers. Keep every pending
     # job and leave other operating systems and architectures independent.
     concurrency:
-      group: ${{ matrix.runner == 'macos-15' && 'mb-mac-arm-native' || format('mb-desktop-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.runner) }}
+      group: ${{ matrix.runner == 'macos-26' && 'mb-mac-arm-native' || format('mb-desktop-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.runner) }}
       queue: max
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30

@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-29",
+  "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Identità della piattaforma di prova e isolamento degli ambienti nel passaggio a macOS 26 ARM64.",
+      "rationale": "Ho ricalcolato il digest dai 1.407 file inclusi nell’indice e verificato i riferimenti di C 5.2, 5.5 e 5.6. Il confronto con 81146a2c78b6d764158298b98e6406501c8d3c89 conserva le sei piattaforme del vault. Il nuovo passo sul Mac richiede Darwin, arm64, compilatore Rust nativo e commit previsto. Controlla i file tracciati prima e dopo la prova desktop. Con comandi simulati ho verificato il rifiuto anche con sistema diverso da Darwin, uscita anomala di rustc pur con identificativo corretto e sorgenti alterati dopo Cargo. Tutti e tre i casi impediscono l’emissione dell’esito. Le protezioni del server e del database sono invariate e le tre regressioni di isolamento del database sono passate.",
+      "required": "Verificare sul runner macOS 26 i log di vault, registro, supporti rimovibili e desktop. Le simulazioni locali controllano la logica della shell. Il passaggio di piattaforma non attesta il funzionamento su macOS 15 ARM.",
+      "evidence": [
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/ci.yml",
+        "tests/test_production_restart.py",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_galera_convergence.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R642.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi dei flussi riutilizzabili e confini di rete delle repliche e del lettore isolato.",
+      "rationale": "Ho confrontato le autorizzazioni con C 5.1.3, 5.5 e 5.6. La prova desktop aggiunta al vault usa il checkout senza persistenza delle credenziali e i permessi di lettura esistenti. Il valore passato al flusso notifiche sceglie fra due elenchi fissi di runner, senza interpolazione nella shell o scelta arbitraria della macchina. I due chiamanti qualificanti esigono il successo del vault. Il chiamante indipendente conserva la prova Apple tramite il valore vuoto predefinito. Il delta lascia invariati i selettori del gateway, le sole uscite delle repliche verso catalogo e DNS e il blocco delle uscite del lettore isolato. Entrambi i test delle repliche sono passati.",
+      "required": "Mantenere protette le definizioni dei workflow e verificare separatamente il traffico nel cluster destinatario. Una modifica del chiamante richiede un nuovo riesame del dato passato al flusso notifiche.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        "tests/test_replica_network.py",
+        "tests/test_production_restart.py",
+        "docs/QUALIFICATION_R642.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Continuità del controllo delle firme e del ciclo di installazione, aggiornamento, ritorno e revoca.",
+      "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho confrontato i risultati dei primi tentativi r641 nelle esecuzioni 52527156764 e 52527156704. Coincidono le 180 impronte per modulo e architettura. In ognuna risultano 180 aggiornamenti, 180 ritorni e zero avvii dopo revoca. L’impronta calcolata sui byte della matrice Linux di produzione coincide con quella del rapporto del laboratorio che richiede ancora il controllo separato della build. Nella r642 il risultato desktop non viene usato come firma. La politica cambia soltanto numero di revisione. Restano i vincoli del catalogo, le verifiche di revoca e l’esclusione di 118 ruoli Preview. Ho eseguito sette test della matrice firmata e sei del laboratorio, tutti superati.",
+      "required": "Acquisire le nuove matrici sul commit r642. Verificare anche la provenienza del DMG e del pacchetto agente costruiti sul nuovo runner. Le risultanze r641 restano storiche. Servono entrambi i flussi completi prima dell’accettazione della build.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/lab-production.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/QUALIFICATION_R642.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Disponibilità dei runner e rischio di riutilizzare un esito desktop non applicabile.",
+      "rationale": "Per D 5.4, 5.6, 5.7 e 6.1–6.4 ho seguito il dato dal passo ARM ai due chiamanti. Le annotazioni dei job 162515378892 e 162514082937 segnalano mancata assegnazione. Condividere il runner riduce le richieste ma concentra due prove nello stesso limite di 30 minuti. Il rischio più grave sarebbe accettare una prova mancante. L’esito viene scritto solo dopo la prova con dipendenze bloccate. Se manca o indica altra revisione, esecuzione o tentativo viene mantenuta la prova Mac separata. Il fallimento del vault blocca comunque l’accettazione. Linux e Windows rimangono in entrambe le selezioni. Ho eseguito con successo 51 regressioni mirate, comprese le prove sulla generazione e sul consumo del risultato.",
+      "required": "Verificare nei log GitHub la prova desktop effettiva e il tempo complessivo. Il dato di pianificazione presuppone runner e chiamanti affidabili. Se si sospetta manomissione, sospendere la qualifica, esaminare le sorgenti e ripetere da un ambiente integro. Evitare ogni combinazione di tentativi parziali.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_candidate_cycle.py",
+        "docs/QUALIFICATION_R642.md"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione e correlabilità del risultato desktop, conservazione e gestione degli incidenti.",
+      "rationale": "Per D 5.8 e 6.5 ho esaminato la stringa scritta su GITHUB_OUTPUT. Contiene commit, identificativo dell’esecuzione, tentativo e indicatore della prova. Il caso positivo controllato ha prodotto solo questi campi nella ricevuta. I confronti Git silenziosi evitano di riportare le differenze dei file. Il nuovo passo non carica log o file supplementari, non usa dati di un tenant e conserva la separazione fra esito tecnico e permessi di rilascio. Il codice di monitoraggio per contatori e le politiche di conservazione del laboratorio sono invariati. Gli identificativi di esecuzione consentono comunque correlazioni con le attività del repository.",
+      "required": "Limitare l’accesso agli originali, controllare i log nativi prima di condividerli e applicare i termini di conservazione anche in caso di ripetizione. In caso di incidente conservare le prove necessarie in sede protetta e seguire il piano di isolamento e recupero.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        "rust-server/src/monitoring.rs",
+        "docs/QUALIFICATION_R642.md"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

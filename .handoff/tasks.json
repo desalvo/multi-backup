@@ -97,6 +97,10 @@
     "title": "Validate all new internal decisions and monitor MB-58 on December 30 and before the January 6 UTC expiry.",
     "status": "in_progress",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/81146a2c78b6d764158298b98e6406501c8d3c89",
+      "https://github.com/desalvo/multi-backup/actions/runs/52527156704/job/162515378892",
+      "https://github.com/desalvo/multi-backup/actions/runs/52527156764/job/162514082937",
+      "docs/QUALIFICATION_R642.md",
       "https://github.com/desalvo/multi-backup/commit/707d0b5e38e9bf1b6422a9a9126e824b93a12bc9",
       "https://github.com/desalvo/multi-backup/actions/runs/52416330947/attempts/3",
       "https://github.com/desalvo/multi-backup/actions/runs/52416330728/attempts/3",
@@ -308,8 +312,12 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Repeat the Linux software lab on the new source. r640 passed 568 archive checks. Retain the service limits.",
+    "title": "Repeat the 90-module Linux lab and check 180 binary hashes, 568 archives and denial counts. Retain the service limits.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/81146a2c78b6d764158298b98e6406501c8d3c89",
+      "https://github.com/desalvo/multi-backup/actions/runs/52527156704/job/162515378892",
+      "https://github.com/desalvo/multi-backup/actions/runs/52527156764/job/162514082937",
+      "docs/QUALIFICATION_R642.md",
       "https://github.com/desalvo/multi-backup/commit/707d0b5e38e9bf1b6422a9a9126e824b93a12bc9",
       "https://github.com/desalvo/multi-backup/actions/runs/52416330947/attempts/3",
       "https://github.com/desalvo/multi-backup/actions/runs/52416330728/attempts/3",
@@ -535,8 +543,12 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Check both workflows at the same commit. Restart from each source job if capacity fails and verify the resulting unsigned archive. Keep attempts separate.",
+    "title": "Verify native ARM vault and desktop logs, production and integrated workflows, and independently validate the unsigned trial ZIP and inventories.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/81146a2c78b6d764158298b98e6406501c8d3c89",
+      "https://github.com/desalvo/multi-backup/actions/runs/52527156704/job/162515378892",
+      "https://github.com/desalvo/multi-backup/actions/runs/52527156764/job/162514082937",
+      "docs/QUALIFICATION_R642.md",
       "https://github.com/desalvo/multi-backup/commit/707d0b5e38e9bf1b6422a9a9126e824b93a12bc9",
       "https://github.com/desalvo/multi-backup/actions/runs/52416330947/attempts/3",
       "https://github.com/desalvo/multi-backup/actions/runs/52416330728/attempts/3",

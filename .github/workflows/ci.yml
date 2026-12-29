@@ -89,7 +89,7 @@ jobs:
   release-notification-contract:
     needs: [production-source, clustered-vault-contract]
     if: >-
-      (!cancelled()) && needs.production-source.result == 'success' &&
+      (!cancelled() && needs.clustered-vault-contract.result == 'success') && needs.production-source.result == 'success' &&
       (github.event_name != 'push' ||
        github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
        contains(github.event.head_commit.message, '[full-ci]')) &&
@@ -97,6 +97,8 @@ jobs:
        github.event.action == 'ready_for_review' ||
        github.event.label.name == 'full-ci')
     uses: ./.github/workflows/release-notices-v1.yml
+    with:
+      apple_desktop: ${{ needs.clustered-vault-contract.outputs.apple_desktop }}
 
   san-volume-contract:
     needs: production-source
@@ -534,7 +536,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: macos-15, arch: arm64}
+          - {runner: macos-26, arch: arm64}
           - {runner: macos-15-intel, arch: x86_64}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -666,7 +668,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: macos-15, arch: arm64}
+          - {runner: macos-26, arch: arm64}
           - {runner: macos-15-intel, arch: x86_64}
     timeout-minutes: 75
     steps:

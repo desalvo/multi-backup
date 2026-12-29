@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-29",
+  "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Validazione del riscontro desktop e selezione delle piattaforme nella r642.",
+      "rationale": "Ho verificato l’impronta dell’allegato B, confrontato la sua estrazione testuale e riscontrato tutte le 35 sezioni alle pagine indicate. Per 6.1 e 7.5 il valore ricevuto viene confrontato con una stringa formata nel workflow. Le due matrici passate al lettore JSON sono costanti. Nessun campo ricevuto diventa un comando o il nome di un runner. I casi su valore vuoto, troncato, commit, esecuzione e tentativo differenti mantengono il test Apple autonomo. Ho ripetuto le prove XML. Le interfacce sui percorsi e sul database sono invariate.",
+      "required": "Conservare la scelta tra sole matrici ammesse e verificare quella effettiva nella CI ospitata.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        "tests/test_libvirt_xml_security.py",
+        "tests/test_windows_helpers.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Confine di fiducia tra i due chiamanti del vault e il controllo delle notifiche.",
+      "rationale": "Per 5.7 e 6.2 entrambi i chiamanti richiedono il successo del vault prima di passare il relativo risultato. I job standalone usano il valore vuoto. L’indicazione ricevuta può evitare una seconda esecuzione desktop, senza conferire diritti di sessione o pubblicazione. Ho verificato la conservazione dei permessi nei quattro workflow e i controlli sui rispettivi prerequisiti. L’autorizzazione applicativa del servizio rimane invariata.",
+      "required": "Proteggere i chiamanti e controllare il passo nativo nei log originali. Un chiamante modificato potrebbe simulare il risultato.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_candidate_cycle.py",
+        "rust-server/src/security.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi e riservatezza dei dati scambiati fra job.",
+      "rationale": "Per 5.2.3, 5.7, 5.8 e 6.3.4 i flussi del vault e delle notifiche mantengono la sola lettura dei contenuti ed escludono la persistenza delle credenziali di checkout. La nuova riga di output contiene revisione, esecuzione, tentativo e identificatore della prova. Non trasporta token di accesso, chiavi o valori dei dati salvati. Il confronto con 81146a2c conferma che nessun job acquisisce segreti o poteri aggiuntivi.",
+      "required": "Mantenere separate le credenziali di distribuzione e le chiavi effimere del laboratorio, anche in caso di riavvio.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità della prova desktop e indipendenza dalla verifica delle firme.",
+      "rationale": "Per 5.8.6 e 6.3 la ricevuta di pianificazione lega la prova alla revisione, alla singola esecuzione e al tentativo. Se il valore manca o risulta obsoleto si pianifica una prova nativa distinta. La stringa è prevedibile e non autentica un esecutore. Restano necessari i controlli separati sulle osservazioni firmate, sulla matrice e sul trasporto. Ho rieseguito i test di associazione delle osservazioni al contesto e di configurazione TLS.",
+      "required": "Verificare origine dei log, firme della matrice e impronta degli artefatti rispetto alla nuova esecuzione. Non usare la ricevuta desktop per autorizzare il rilascio.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/lab-production.py",
+        "tests/test_lab_production.py",
+        "tests/test_ha_patrontls_config.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Accesso al file di output e concorrenza durante la prova Apple.",
+      "rationale": "Per 5.6, 6.1 e 6.4 solo la voce ARM di Darwin emette il risultato. Il passo scrive nel percorso quotato fornito dal runner dopo due controlli dei file tracciati. Nel collaudo aggiuntivo con comandi simulati, una modifica rilevata solo dopo Cargo ha impedito l’emissione. Un percorso di output non scrivibile come file ha prodotto un errore e un percorso valido con spazi ha funzionato. Il controllo si limita ai file tracciati. Le regole di creazione esclusiva nel ripristino restano invariate.",
+      "required": "Conservare l’isolamento del runner e verificare il caso di output mancante dopo l’aggregazione della matrice. Ripetere i controlli nativi di ripristino.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        "tests/test_native_recovery_archive.py",
+        "rust/src/archive.rs"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Esiti e tracciabilità delle interruzioni su macOS.",
+      "rationale": "Per 5.4, 6.4 e 6.6 ho riscontrato nelle due annotazioni della r641 la mancata assegnazione del runner. La documentazione separa questi casi dai test eseguiti. Il nuovo controllo Git è silenzioso e la stringa per la pianificazione non include contenuto dei backup o identità degli utenti. La prova desktop deve rimanere visibile nel job del vault o in quello delle notifiche. Ho rieseguito i controlli sugli artefatti riservati.",
+      "required": "Conservare separatamente annotazioni e risultati dei tentativi, consultare i log nativi con accesso limitato ed evitare la diffusione dei dati diagnostici grezzi.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        "docs/SECURITY_DECISIONS.md",
+        "tests/test_confidential_artifacts.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti di risorse, gestione degli errori del compilatore e concorrenza dei runner.",
+      "rationale": "Per 5.3.5, 5.5, 6.4.4 e 6.5 la matrice del vault conserva sei destinazioni e limita a 30 minuti il job che ora include il desktop ARM. I due percorsi mantengono le prove Linux e Windows. Il test aggiuntivo ha respinto un sistema diverso da Darwin e un compilatore che emetteva l’host atteso terminando in errore. Restano invariati i limiti delle chiamate native. Il validatore locale ha segnalato solo il campo di coda già presente nella r641.",
+      "required": "Misurare la durata combinata sul runner reale e verificare la pianificazione. La capacità disponibile e la compatibilità specifica di macOS 15 ARM restano fuori da questa verifica.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        "tests/test_windows_helpers.py",
+        ".github/workflows/ci.yml",
+        "rust/src/dynamic_task.rs"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Accettazione delle prove di integrità e ripristino nel laboratorio tecnico r642.",
+      "rationale": "Per 5.1, 5.2.6, 6.1, 6.3 e 6.4 ho confrontato i passi dei quattro workflow con la r641. Le prove del vault, del registro e del supporto rimovibile precedono la nuova prova desktop. Le verifiche di ripristino e le 27 famiglie richieste restano obbligatorie. Ho rieseguito 101 test mirati con esito positivo. La suite generale registrata riporta 594 casi, quattro dei quali saltati per assenza del nucleo Rust locale. Le prove simulate non qualificano una build nativa.",
+      "required": "Richiedere i due flussi completi sullo stesso sorgente e verificare separatamente archivio, inventari e ricevute del tentativo valido. Restano escluse le operazioni Preview e la pubblicazione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "tests/test_technical_candidate.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

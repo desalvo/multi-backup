@@ -243,8 +243,10 @@ jobs:
 
   release-notices:
     needs: clustered-vault-native
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.clustered-vault-native.result == 'success' }}
     uses: ./.github/workflows/release-notices-v1.yml
+    with:
+      apple_desktop: ${{ needs.clustered-vault-native.outputs.apple_desktop }}
 
   san-volume-contract:
     uses: ./.github/workflows/san-provider-preview.yml

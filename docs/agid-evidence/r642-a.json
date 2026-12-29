@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-29",
+  "source_sha256": "ae21949e13c9dd264a4f7f49ad57dae927ae730c4926d5f73fc450aa5f80c063",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti del collaudo interno r642 e responsabilità di chi verifica le prove native.",
+      "rationale": "Per i punti 6.1, 6.3 e 6.10 ho confrontato i ruoli e le esercitazioni di client, server e moduli con la nuova procedura del responsabile della build. Le sei piattaforme del vault restano obbligatorie. Chi esamina la build deve cercare la prova desktop nel job ARM del vault oppure nel job separato, oltre a controllare i risultati Linux e Windows. Le istruzioni esplicitano la mancata copertura specifica di macOS 15 ARM. Ho riscontrato che i due job r641 indicati sono stati annullati senza eseguire passi. Superati i 19 test della famiglia.",
+      "required": "Verificare i log effettivi r642 e tenere separata la documentazione privata delle competenze. Il titolare mantiene la responsabilità del rischio residuo e della pubblicazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        "AGENTS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Riesame indipendente dell’indice r642 rispetto al commit 81146a2c78b6d764158298b98e6406501c8d3c89.",
+      "rationale": "Ho riscontrato l’impronta del PDF A e le indicazioni su progettazione, verifica e validazione dei punti 6.4, 6.6 e 6.7. Il digest ricavato dai blob e modi dell’indice coincide con il validatore sul checkout. Entrambi i chiamanti richiedono il successo dell’intera matrice del vault. L’esito desktop è vincolato a commit, esecuzione, tentativo e piattaforma. Se il valore manca o risulta obsoleto torna obbligatoria la prova separata. Il dato vale nel perimetro dei chiamanti esaminati. Da solo non autentica un esecutore o un pacchetto. Ho ripetuto i 16 test di tracciabilità e separazione con esito positivo.",
+      "required": "Verificare al commit la corrispondenza del digest, la provenienza dei log e la protezione dei flussi. Ripetere la revisione se cambia la sorgente tracciata.",
+      "evidence": [
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_agid_review_index.py",
+        "tests/test_assurance_cycle.py",
+        "tests/test_review_history.py",
+        "tests/test_ci_cost_policy.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Riesame specialistico IA interno delle interfacce già provate e delle regressioni della r642.",
+      "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e recupero. Restano pertinenti le prove di ripristino senza sovrascrittura, revoca delle autorizzazioni e isolamento del cluster. Il delta riguarda le verifiche di build. Ho ripetuto i 96 test mappati e 36 complementari con esito positivo. In una prova aggiuntiva dello script Bash con strumenti simulati ho verificato che sistema diverso da Darwin, uscita non valida del compilatore e cambiamenti rilevati solo dopo il test impediscono l’emissione dell’esito. Il caso valido lo produce. Queste simulazioni non attestano un’esecuzione macOS o un penetration test esterno.",
+      "required": "Richiedere su Apple Silicon le prove reali del vault, registro, supporti rimovibili e desktop. Controllare i due flussi sul medesimo commit e mantenere le limitazioni dei tre pareri e dei ruoli Preview.",
+      "evidence": [
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        "docs/AGID_AUTOMATION.json",
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md",
+        ".github/workflows/security-scan-reusable.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_candidate_cycle.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_verify_technical_rc.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Gestione degli avvisi, della disponibilità dei runner e del supporto per la candidata di sviluppo.",
+      "rationale": "Per i punti 6.2 e 6.8 ho riscontrato nelle annotazioni r641 dei job 162514082937 e 162515378892 la mancata assegnazione del runner e il successo delle scansioni 162511623026 e 162511653635. La r642 conserva i tempi massimi, le scansioni e i vincoli sui due manifest Python. Per MB-58 il controllo impone ramo, versione, avviso e assenza di correzione, verifica anche i dati upstream e limita la durata della deroga. Tutti i 18 test associati sono riusciti. La valutazione della logica locale non sostituisce il controllo aggiornato degli avvisi.",
+      "required": "Ripetere le scansioni r642 e riesaminare MB-58 entro il 30 dicembre 2026. Revocare la deroga se cambia il rischio o arriva la correzione e comunque entro il 6 gennaio 2027 alle 00 UTC. Definire il termine di supporto prima della stabile.",
+      "evidence": [
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_security_audit_summary.py",
+        "tests/test_pip_audit_summary.py"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "APPROVE",
+      "scope": "Provenienza e inventari della r642 per la prova software interna.",
+      "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato i 555 checksum dei tre lockfile Rust e la compatibilità delle dipendenze dirette con le versioni registrate tra i 16 pacchetti Python. Per la sola r641 ho confrontato le 180 impronte dei moduli fra i due flussi e riprodotto il rapporto del laboratorio Linux dalla matrice del primo tentativo di produzione, con 568 archivi, 1704 rifiuti e 12 chiavi. La r642 mantiene il test desktop con lockfile obbligatorio e non introduce azioni esterne o permessi ulteriori. Superati i 101 test mappati. Le prove sulle copertine con i file dell’indice e i metadati Git del commit di base riportano 0.1.0-r642.",
+      "required": "Ricontrollare copertine, firme dei moduli, ZIP e inventari r642 dopo entrambe le CI complete. Verificare anche la produzione dei DMG e del pacchetto agente su macOS 26 ARM. Prima di distribuire servono controlli su licenze, caricamenti effettivi, firme autorizzate e installazione Windows pulita.",
+      "evidence": [
+        "docs/QUALIFICATION_R642.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_production_restart.py",
+        "docs/DEVELOPMENT_STATUS.md",
+        "docs/HANDOFF.md",
+        "docs/operations/REVIEW.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/document_build_identity.py",
+        "tests/test_document_build_identity.py",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "packaging/trial/archive-pins.json",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "tests/test_lab_production.py",
+        "tests/test_trial_sbom.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_runtime_inventory.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

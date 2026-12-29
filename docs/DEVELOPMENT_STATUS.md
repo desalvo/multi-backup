@@ -1,3 +1,9 @@
+## r642 · [Apple Silicon checks / Prove su Apple Silicon](QUALIFICATION_R642.md)
+
+The macOS 26 ARM vault runner also tests the desktop. Each workflow repeats that check separately if it lacks a matching result. Both r641 vault jobs ended before assignment.
+
+Il runner del vault su macOS 26 ARM verifica anche il desktop. Ogni CI ripete la prova separatamente se manca il riscontro del medesimo tentativo. Entrambi i job del vault r641 sono terminati prima dell’assegnazione.
+
 ## r641 · [Native checks and retries / Controlli nativi e riavvio](QUALIFICATION_R641.md)
 
 Apple Silicon jobs share one queue. Restart each failed scheduling attempt from its source job and require all mandatory evidence on the same commit.
