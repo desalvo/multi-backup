@@ -1,5 +1,11 @@
 # Multi Backup - portable project handoff
 
+## r644 · [Native Mac module checks / Prove native dei moduli Mac](QUALIFICATION_R644.md)
+
+Verify the Mac module tests on the vault hosts and both receipts before the two workflows start service labs. The Linux lab now follows the six native targets.
+
+Verificare le prove dei moduli sui Mac del vault e le due ricevute prima dei laboratori dei servizi. Il laboratorio Linux segue le sei piattaforme native.
+
 ## r643 · [Native installations before service labs / Installazioni prima dei laboratori](QUALIFICATION_R643.md)
 
 The integrated trial installs the ARM DMG on the vault runner. Verify all four installer receipts before service labs. Production DMGs use the same pinned helpers.

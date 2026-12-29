@@ -36,6 +36,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git diff --quiet HEAD --
           git diff --cached --quiet HEAD --
+      - run: python3 -I scripts/ci/check-module-schedule.py
 
   mandatory-security-scan:
     needs: production-source
@@ -52,7 +53,7 @@ jobs:
   clustered-vault-contract:
     needs: [production-source, mandatory-security-scan]
     if: >-
-      (!cancelled()) && needs.production-source.result == 'success' &&
+      (!cancelled() && needs.mandatory-security-scan.result == 'success') && needs.production-source.result == 'success' &&
       (github.event_name != 'push' ||
        github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
        contains(github.event.head_commit.message, '[full-ci]')) &&
@@ -61,23 +62,19 @@ jobs:
        github.event.label.name == 'full-ci')
     uses: ./.github/workflows/cluster-vault-native.yml
   signed-module-contract:
-    # Reserve one slot at the caller. Keep the separately qualified
-    # dynamic module workflow and all its native targets unchanged.
-    concurrency:
-      group: mb-mac-arm-native
-      queue: max
-    needs: [production-source, san-volume-contract]
+    # Both Mac module legs and their receipts are mandatory in the vault workflow.
+    needs: [production-source, san-volume-contract, clustered-vault-contract]
     if: >-
-      (!cancelled()) && needs.production-source.result == 'success' &&
+      (!cancelled() && needs.clustered-vault-contract.result == 'success' && needs.san-volume-contract.result == 'success') && needs.production-source.result == 'success' &&
       (github.event_name != 'push' ||
        github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
        contains(github.event.head_commit.message, '[full-ci]')) &&
       (github.event_name != 'pull_request' ||
        github.event.action == 'ready_for_review' ||
        github.event.label.name == 'full-ci')
-    uses: ./.github/workflows/dynamic-plugins-v1.yml
+    uses: ./.github/workflows/module-services.yml
   signed-candidate-lifecycle:
-    needs: production-source
+    needs: [production-source, clustered-vault-contract]
     if: >-
       (github.event_name != 'push' ||
        github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
@@ -101,7 +98,7 @@ jobs:
       apple_desktop: ${{ needs.clustered-vault-contract.outputs.apple_desktop }}
 
   san-volume-contract:
-    needs: production-source
+    needs: [production-source, clustered-vault-contract]
     if: >-
       (github.event_name != 'push' ||
        github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
@@ -112,7 +109,7 @@ jobs:
     uses: ./.github/workflows/san-provider-preview.yml
 
   operational-documentation:
-    needs: production-source
+    needs: [production-source, clustered-vault-contract]
     if: >-
       (github.event_name != 'push' ||
        github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
@@ -125,7 +122,7 @@ jobs:
       full_suite: true
 
   cloud-ram-fuse-contract:
-    needs: production-source
+    needs: [production-source, clustered-vault-contract]
     if: >-
       (github.event_name != 'push' ||
        github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
@@ -135,8 +132,7 @@ jobs:
        github.event.label.name == 'full-ci')
     uses: ./.github/workflows/cloud-ram-fuse-lab.yml
 
-  # Save the Linux module decision even if an unrelated platform cannot acquire
-  # a hosted runner. No publisher consumes this artifact. Production Gate below
+  # Start the Linux laboratory only after the native contracts. No publisher consumes this artifact. Production Gate below
   # independently verifies the same matrix and still requires all eight inputs.
   production-module-lab:
     name: Production software lab - signed Linux modules only

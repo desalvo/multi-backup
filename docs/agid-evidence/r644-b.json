@@ -1,0 +1,209 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-29",
+  "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Validazione del modello dei moduli e dei dati ricevuti dai Mac.",
+      "rationale": "Ho riscontrato le 35 sezioni dell’allegato B alle pagine mappate, confrontando il testo con il PDF di impronta verificata. Per 6.1 e 7.5 il generatore accetta il modello solo dopo il confronto integrale SHA-256. Usa percorsi fissi e non esegue il testo acquisito. I casi su modello modificato, passo Apple mancante e servizio alterato falliscono. Le prove XML sono passate. Nessun nuovo percorso o comando SQL deriva dai dati ricevuti.",
+      "required": "Ripetere il riesame prima di modificare il modello o la sua impronta. Conservare il controllo in sola lettura in entrambe le CI.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        "tests/test_libvirt_xml_security.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Separazione dei ruoli e dei permessi nella nuova distribuzione dei test.",
+      "rationale": "Per 5.7 e 6.2 il workflow generato ammette la sola chiamata da altri workflow. Ho confrontato gli otto job dei servizi con gli originali, comprese le prove di autorizzazione. I chiamanti di produzione e del collaudo richiedono il successo del vault prima della verifica successiva. Il controllo delle ricevute dipende dalla matrice nativa e non ignora gli errori. Nessun cambiamento nelle autorizzazioni applicative.",
+      "required": "Proteggere sorgenti, chiamanti e log dei runner. La ricevuta del Mac non concede accesso al servizio né autorizza una pubblicazione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_candidate_cycle.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Credenziali, isolamento dei runner e riuso dell’ambiente di compilazione.",
+      "rationale": "Per 5.2.3, 5.7, 5.8 e 6.3.4 ho confrontato i permessi e i segreti dei job con la r643. I nuovi passi dei moduli sui Mac riusano il checkout vincolato a commit senza persistenza delle credenziali. Il workflow generato richiede la sola lettura del contenuto. I job Linux conservano i privilegi preesistenti dei laboratori. La ricevuta caricata contiene solo identificativi tecnici.",
+      "required": "Impiegare macchine effimere fidate. Verificare che il riuso della directory e della cache Rust resti circoscritto alle prove dello stesso job.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità della suddivisione e associazione dei risultati al tentativo.",
+      "rationale": "Per 5.8.6 e 6.3 ho verificato che il modello coincide byte per byte con quello del commit c8cb538b e che la sua impronta è 6bd715db98cb24381e0e9cf9367110557b1d5fd43079ade0dbc673f041ef52d7. Le due ricevute sono confrontate byte per byte con il valore atteso per commit, esecuzione, tentativo e host distinti. I test rifiutano anche un risultato duplicato o scambiato. Restano separati i controlli sulle osservazioni firmate e sul trasporto.",
+      "required": "Verificare comandi e log GitHub effettivi. Le stringhe prevedibili rilevano errori di associazione e non autenticano gli esecutori.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        "tests/test_lab_production.py",
+        "tests/test_ha_patrontls_config.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Separazione dei file di prova e controlli sugli artefatti concorrenti.",
+      "rationale": "Per 5.6, 6.1 e 6.4 i Mac producono i file nelle rispettive directory temporanee e li caricano in artefatti con nomi distinti per tentativo e architettura. Il lettore li acquisisce in directory separate e rifiuta file mancanti o collegamenti simbolici. La CI verifica la generazione senza scrivere. Ho ripetuto i controlli sul rifiuto di un DMG già esistente o collegato e sul ripristino.",
+      "required": "Conservare ambienti di lavoro non condivisi tra runner e pacchetti di tentativi distinti. Non sostituire un artefatto durante la verifica.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        "tests/test_production_restart.py",
+        "tests/test_native_recovery_archive.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Gestione degli errori del produttore delle ricevute e tracciabilità.",
+      "rationale": "Per 5.4, 6.4.2 e 6.6 ho segnalato un difetto nella prima stesura acd3546f. Con git o rustc simulati che stampavano il dato corretto e terminavano in errore, il confronto diretto nascondeva l’errore ed emetteva una ricevuta. Nel sorgente finale le assegnazioni separate rendono visibile il fallimento alla shell. Ripetendo il controllo ho verificato cinque rifiuti senza emissione, inclusi i due errori precedenti, host o revisione difformi e albero modificato. Il caso valido produce esattamente il testo richiesto.",
+      "required": "Conservare le regressioni sul codice di uscita e confrontare le due ricevute con i log originali prima di accettare i risultati.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti e utilizzo delle risorse durante i test condivisi.",
+      "rationale": "Per 5.3.5, 5.5, 6.4.4 e 6.5 la matrice mantiene sei destinazioni. I limiti dei job Mac sono 55 minuti e 115 per ARM con installazione, con limiti distinti di 55 e 20 minuti per compilazione e installazione del DMG. La verifica delle due ricevute ha otto minuti. Il confronto non carica l’intero contenuto in memoria. I comandi Cargo mantengono le dipendenze bloccate e restano invariati i limiti FFI.",
+      "required": "Misurare tempi e spazio disponibile su ciascun Mac. Un timeout o un runner non assegnato lasciano incompleta la verifica.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        ".github/workflows/ci.yml",
+        "tests/test_windows_helpers.py",
+        "rust/src/dynamic_task.rs"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Copertura dei moduli, del vault e delle verifiche di ripristino.",
+      "rationale": "Per 5.1, 5.2.6, 6.1, 6.3 e 6.4 ho confrontato i quattro passi originali dei moduli con quelli dei due Mac, le quattro destinazioni restanti e gli otto job dei servizi. La compilazione richiede 90 pacchetti distinti. Le prove del vault, del registro e del supporto rimovibile restano necessarie dopo i moduli. Sul digest finale ho eseguito 139 test mirati con successo. Il rapporto Linux della r643 riguarda solo il tentativo precedente e non attesta la r644.",
+      "required": "Richiedere i due workflow completi sullo stesso sorgente e verificare indipendentemente archivio, inventari e ricevute. Mantenere le esclusioni Preview e i vincoli di distribuzione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_technical_candidate.py",
+        "tests/test_lab_production.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

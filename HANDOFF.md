@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [7c46bf9c24fcfe45836f32ae6d12654a6c790e0b](https://github.com/desalvo/multi-backup/commit/7c46bf9c24fcfe45836f32ae6d12654a6c790e0b).
+Baseline source commit: [c8cb538b8b95e1b219635b5dc483288ff1ae8195](https://github.com/desalvo/multi-backup/commit/c8cb538b8b95e1b219635b5dc483288ff1ae8195).
 
-r643 runs ARM installation and recovery on the vault host, requires four installer receipts before service labs and stages pinned helpers for production DMGs.
+r644 runs the pinned Mac module tests on the vault hosts and requires both receipts before service labs and production package builds.
 
-The r642 production gate passed. Integrated attempt 2 verified the four installers but the ARM vault received no runner. The production Intel build spent over 30 minutes in Homebrew. Require fresh green workflows on r643 and verify the original unsigned ZIP.
+Three r643 integrated attempts lost a Mac runner before execution. Two production attempts lost the ARM module runner. Linux lab results and standalone installers passed on r643. Check both new workflows on the same commit, inspect Mac logs and verify the original unsigned ZIP.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [Native module scheduling](docs/QUALIFICATION_R644.md)
 
 - [Native installations and service labs](docs/QUALIFICATION_R643.md)
 
@@ -34,7 +36,7 @@ The r642 production gate passed. Integrated attempt 2 verified the four installe
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r643-a.json) · [B](docs/agid-evidence/r643-b.json) · [C and D](docs/agid-evidence/r643-c.json)
+- [A](docs/agid-evidence/r644-a.json) · [B](docs/agid-evidence/r644-b.json) · [C and D](docs/agid-evidence/r644-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)

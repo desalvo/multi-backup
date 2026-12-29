@@ -130,5 +130,6 @@ class WindowsHelpers(unittest.TestCase):
 
         for flow, task in (("ci", "signed-module-contract"), ("rc-preflight-r218", "signed-module-native")):
             job = yaml.safe_load((WORKFLOWS / (flow + ".yml")).read_text())["jobs"][task]
-            self.assertEqual(job["concurrency"], {"group": "mb-mac-arm-native", "queue": "max"})
-            self.assertEqual(job["uses"], "./.github/workflows/dynamic-plugins-v1.yml")
+            self.assertNotIn("concurrency", job)  # Only the vault now requests a Mac for module tests.
+            self.assertIn("clustered-vault-", job["if"])
+            self.assertEqual(job["uses"], "./.github/workflows/module-services.yml")

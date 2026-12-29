@@ -692,3 +692,9 @@ Il runner del vault su macOS 26 ARM verifica anche il desktop. Ogni CI ripete la
 The integrated trial installs the ARM DMG on the vault runner. Verify all four installer receipts before service labs. Production DMGs use the same pinned helpers.
 
 La CI integrata installa il DMG ARM sul runner del vault. Verificare le quattro ricevute prima dei laboratori. I DMG di produzione usano gli stessi strumenti con versione e impronta verificate.
+
+## r644 · [Native Mac module checks / Prove native dei moduli Mac](../QUALIFICATION_R644.md)
+
+Verify the Mac module tests on the vault hosts and both receipts before the two workflows start service labs. The Linux lab now follows the six native targets.
+
+Verificare le prove dei moduli sui Mac del vault e le due ricevute prima dei laboratori dei servizi. Il laboratorio Linux segue le sei piattaforme native.

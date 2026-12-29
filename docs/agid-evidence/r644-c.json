@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-29",
+  "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Condivisione dei runner Mac per moduli e vault, separazione delle piattaforme e dei servizi.",
+      "rationale": "Ho ricostruito il digest dai 1.414 file inclusi nell’indice e confrontato la r644 con c8cb538b8b95e1b219635b5dc483288ff1ae8195. Per C 5.2, 5.5 e 5.6 ho verificato i quattro passi dei moduli prima del vault. Il controllo finale richiede l’identificativo completo del compilatore per la macchina prevista. I sei obiettivi originari dei moduli ricorrono una volta ciascuno tra i due Mac e le quattro combinazioni Linux e Windows. Restano gli otto job dei servizi. Ho eseguito 85 regressioni mirate con successo, comprese quelle delle repliche e dei vincoli della piattaforma.",
+      "required": "Verificare sui runner effettivi Intel e ARM tutti i comandi e il risultato del vault. Le due suite condividono ambiente di lavoro e cache Rust sul singolo Mac. Confermare i tempi e la disponibilità delle risorse dopo l’accorpamento.",
+      "evidence": [
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_replica_network.py",
+        "docs/QUALIFICATION_R644.md",
+        "tests/test_module_schedule.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi dei flussi riutilizzabili e accesso ai laboratori dopo il controllo delle prove native.",
+      "rationale": "Per C 5.1.3, 5.5 e 5.6 ho verificato che il flusso generato espone solo workflow_call e mantiene contents in lettura. I chiamanti non trasferiscono segreti al vault o ai moduli. Entrambi i checkout del vault disabilitano la persistenza delle credenziali. Il controllo delle ricevute dipende dalla matrice nativa e scarica i due file del tentativo corrente in cartelle distinte. La CI produttiva richiede il successo del vault prima della matrice dei pacchetti e dei contratti dei servizi. La verifica integrata mantiene anche il controllo dei quattro installer prima degli altri laboratori. Non cambiano le regole del lettore isolato e della rete delle repliche.",
+      "required": "Controllare i permessi effettivi delle esecuzioni e mantenere protetti i chiamanti. La validazione delle ricevute presuppone che runner e servizio degli artefatti siano affidabili. Ripetere i controlli sul traffico nell’ambiente destinatario.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        "tests/test_production_restart.py",
+        "deploy/replica-network.yaml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "docs/QUALIFICATION_R644.md",
+        "tests/test_module_schedule.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Conservazione dei controlli sui moduli firmati durante la ripartizione delle prove native.",
+      "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho eseguito il confronto con l’impronta dell’intero modello e le regressioni che alterano il modello, i passi Mac o i servizi. Le variazioni sono state respinte. Restano i test di collegamento dinamico e autorizzazione, la build con dipendenze bloccate e gli obblighi separati di verifica dei pacchetti. Ho verificato singolarmente i due tentativi r643 dell’esecuzione 52565478667. Per ciascuno il rapporto Linux corrisponde all’impronta della propria matrice. Si rilevano 180 aggiornamenti, 180 ritorni, zero avvii dopo revoca, 568 archivi e 1.704 rifiuti. Entrambi i rapporti negano il rilascio. Sono dati storici.",
+      "required": "Controllare sul commit r644 la matrice firmata e la provenienza dei pacchetti. Confrontare gli esiti delle prove native con le ricevute e i log prima di accettare la build. Un nuovo modello richiede il riesame delle impronte e dei riferimenti di espansione.",
+      "evidence": [
+        "scripts/ci/check-module-schedule.py",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/lab-production.py",
+        "tests/test_signed_catalog_matrix.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/QUALIFICATION_R644.md",
+        "tests/test_module_schedule.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Disponibilità dei Mac e rischio di accettare prove incomplete o alterate nello spazio di lavoro condiviso.",
+      "rationale": "Per D 5.4, 5.6, 5.7 e 6.1–6.4 ho distinto il rischio di ritardo da quello di una falsa accettazione. La ricevuta viene prodotta dopo i comandi Cargo, prima del vault. La verifica congiunta attende il successo dell’intera matrice. Nell’ultima modifica le assegnazioni separate intercettano gli errori di Git e rustc anche con testo plausibile. Ho ripetuto i cinque test dedicati, compresa questa regressione. Ho inoltre verificato sul lettore delle ricevute il rifiuto su entrambi i lati di troncamento, byte aggiunto, file vuoto e identificativo di esecuzione alterato. Un runner compromesso potrebbe forgiare il testo o alterare la cache condivisa.",
+      "required": "Ispezionare i log Mac, compresi gli esiti successivi al caricamento delle ricevute. Dopo un guasto ripartire dalla sorgente del flusso interessato. Se il runner o il modello sono sospetti, sospendere la qualifica e ricostruire in un ambiente integro. La mancata assegnazione resta possibile.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/ci.yml",
+        "scripts/ci/check-module-schedule.py",
+        "docs/QUALIFICATION_R644.md",
+        "tests/test_module_schedule.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione, accesso e conservazione delle nuove ricevute dei moduli Mac.",
+      "rationale": "Per D 5.8 e 6.5 ho controllato i contenuti prodotti per entrambe le architetture. Il file trasporta solo commit, esecuzione, tentativo e identificativo della piattaforma Rust. Il caricamento seleziona il singolo file temporaneo per 30 giorni. Il controllo usa un confronto esatto senza stampare il testo della ricevuta. La stringa non include nomi di operatori, percorsi locali o dati dei tenant. Gli identificativi possono comunque essere correlati ai log delle esecuzioni. Non cambia la disciplina di conservazione delle copie, protezione delle registrazioni e risposta agli incidenti.",
+      "required": "Limitare l’accesso agli originali, controllare separatamente i log tecnici e la scadenza degli artefatti di ciascun tentativo. In caso di incidente preservare le sole prove necessarie in sede protetta e isolare l’ambiente coinvolto.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/ci.yml",
+        "docs/QUALIFICATION_R644.md",
+        "tests/test_module_schedule.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

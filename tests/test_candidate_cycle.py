@@ -40,7 +40,10 @@ class CandidateCycle(unittest.TestCase):
             jobs = yaml.safe_load((WF / (flow + ".yml")).read_text())["jobs"]
             for job, parent in order.items():
                 if flow == "ci":
-                    self.assertEqual(jobs[job]["needs"], ["production-source", parent])
+                    expected = ["production-source", parent]
+                    if job == "signed-module-contract":
+                        expected.append("clustered-vault-contract")
+                    self.assertEqual(jobs[job]["needs"], expected)
                     self.assertIn("needs.production-source.result == 'success'", jobs[job]["if"])
                 else:
                     expected = [parent, "clustered-vault-native"] if job == "signed-module-native" else parent

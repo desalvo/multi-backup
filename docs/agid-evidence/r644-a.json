@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-29",
+  "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti della r644 per la verifica dei moduli sulle sei piattaforme native.",
+      "rationale": "Per i punti 6.1, 6.3 e 6.10 ho confrontato i ruoli e le competenze documentate per client, server e moduli con la nuova sequenza della CI. Il responsabile della build deve riscontrare i test dei moduli nei due job Mac del vault e controllare entrambe le ricevute. Gli altri quattro ambienti e gli otto job dei servizi mantengono le prove originarie. La procedura precisa che anche il rapporto Linux ora dipende dai runner Mac. I 19 test associati sono riusciti.",
+      "required": "Verificare log e ricevute nel nuovo tentativo e conservare separatamente il riscontro privato delle competenze. Resta al titolare la decisione sulla pubblicazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        "AGENTS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Verifica separata dell’indice r644 rispetto alla base c8cb538b8b95e1b219635b5dc483288ff1ae8195.",
+      "rationale": "Ho riscontrato il PDF A e le indicazioni su progettazione, verifica e validazione dei punti 6.4, 6.6 e 6.7. Il digest ricavato dai blob e modi dell’indice coincide con il validatore. Entrambi i flussi verificano la suddivisione rispetto al file originale identificato da SHA-256 prima dei job nativi. La verifica delle ricevute dipende da tutta la matrice del vault. Il confronto byte per byte richiede commit, esecuzione, tentativo e piattaforma corretti per entrambi i Mac. Queste informazioni consentono il riscontro nel flusso esaminato e non certificano la macchina. Ho ripetuto i 16 test di tracciabilità e separazione con esito positivo.",
+      "required": "Risalire ai log di entrambe le esecuzioni e verificarne l’identità sul commit definitivo. Riesaminare il modello e le prove di espansione prima di cambiare l’impronta prevista.",
+      "evidence": [
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_assurance_cycle.py",
+        "tests/test_review_history.py",
+        "tests/test_ci_cost_policy.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Verifica specialistica IA interna delle interfacce già provate e delle regressioni della r644.",
+      "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e ripristino. Le verifiche di mancata sovrascrittura, revoca e protezione del recupero restano pertinenti. Ho ripetuto i 96 test mappati e 43 complementari. Ho inoltre provato gli script con entrambe le architetture simulate. La coppia corretta è accettata. Su ciascun lato sono respinti file vuoti, privi del carattere finale o con un byte aggiunto. Dopo la separazione delle assegnazioni di Git e Rust ho rieseguito i cinque test della nuova suite. Anche con testo plausibile, un errore di Git, del compilatore o del controllo delle modifiche impedisce l’emissione. Queste prove non equivalgono a un collaudo operativo o a un penetration test esterno.",
+      "required": "Verificare in CI la sequenza reale di compilazione e prova su entrambi i Mac, incluso il ripristino dal DMG ARM nel collaudo integrato. Conservare i limiti delle tre relazioni e dei ruoli Preview.",
+      "evidence": [
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        "docs/AGID_AUTOMATION.json",
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md",
+        "tests/test_production_restart.py",
+        "tests/test_candidate_cycle.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_verify_technical_rc.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Disponibilità dei runner, trattamento delle interruzioni e supporto della candidata di sviluppo.",
+      "rationale": "Per i punti 6.2 e 6.8 ho riscontrato nelle cinque annotazioni r643 la mancata assegnazione del runner. Ho verificato la distinzione tra attesa e limiti di esecuzione. Il limite è di 55 minuti per Mac, 115 per ARM con installazione, 30 per gli altri sistemi del vault e 8 per il confronto delle ricevute. Restano 55 e 20 minuti per build e installazione del DMG. I due manifest Python e le condizioni temporali di MB-58 restano invariati. Sono riusciti i 18 test associati.",
+      "required": "Controllare le scansioni e la durata reale sulla r644. Ripartire dalla sorgente se manca un runner. Riesaminare MB-58 entro il 30 dicembre 2026 e revocare la deroga se cambia il rischio o arriva la correzione, comunque entro il 6 gennaio 2027 alle 00 UTC.",
+      "evidence": [
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_security_audit_summary.py",
+        "tests/test_pip_audit_summary.py"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "APPROVE",
+      "scope": "Provenienza e inventari della r644 nel solo profilo interno di laboratorio.",
+      "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato i 555 checksum dei tre lockfile e la compatibilità delle dipendenze dirette con le versioni registrate tra i 16 pacchetti Python. Il modello ha impronta 6bd715db98cb24381e0e9cf9367110557b1d5fd43079ade0dbc673f041ef52d7. Le quattro operazioni sui Mac conservano il checkout senza credenziali persistenti, il controllo del compilatore, i test dinamici e la compilazione di 90 moduli distinti. Ho riprodotto separatamente i due rapporti Linux della r643. Per ciascuno risultano 568 archivi, 1704 rifiuti e 12 chiavi. Le 180 impronte dei moduli concordano. Superati i 101 test mappati. Le prove delle copertine con i file dell’indice e i metadati Git del commit di base riportano 0.1.0-r644.",
+      "required": "Controllare le firme e le impronte del nuovo tentativo, l’archivio originale e gli inventari dopo le due CI complete. Prima della distribuzione verificare licenze, caricamenti effettivi, Windows pulito e firme autorizzate.",
+      "evidence": [
+        "docs/QUALIFICATION_R644.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/module-services.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/check-module-schedule.py",
+        "tests/test_module_schedule.py",
+        "docs/DEVELOPMENT_STATUS.md",
+        "docs/HANDOFF.md",
+        "docs/operations/REVIEW.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/document_build_identity.py",
+        "tests/test_document_build_identity.py",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-production.py",
+        "packaging/trial/archive-pins.json",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "tests/test_lab_production.py",
+        "tests/test_trial_sbom.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_runtime_inventory.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

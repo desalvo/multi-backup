@@ -97,6 +97,11 @@
     "title": "Validate all new internal decisions and monitor MB-58 on December 30 and before the January 6 UTC expiry.",
     "status": "in_progress",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/c8cb538b8b95e1b219635b5dc483288ff1ae8195",
+      "https://github.com/desalvo/multi-backup/actions/runs/52565479099/attempts/3",
+      "https://github.com/desalvo/multi-backup/actions/runs/52565478667/job/162692024165",
+      "https://github.com/desalvo/multi-backup/actions/runs/52565478462",
+      "docs/QUALIFICATION_R644.md",
       "https://github.com/desalvo/multi-backup/commit/7c46bf9c24fcfe45836f32ae6d12654a6c790e0b",
       "https://github.com/desalvo/multi-backup/actions/runs/52542184666/attempts/2",
       "https://github.com/desalvo/multi-backup/actions/runs/52542184666/job/162605597033",
@@ -320,6 +325,11 @@
     "status": "in_progress",
     "title": "Repeat the 90-module Linux lab and check 180 binary hashes, 568 archives and denial counts. Retain the service limits.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/c8cb538b8b95e1b219635b5dc483288ff1ae8195",
+      "https://github.com/desalvo/multi-backup/actions/runs/52565479099/attempts/3",
+      "https://github.com/desalvo/multi-backup/actions/runs/52565478667/job/162692024165",
+      "https://github.com/desalvo/multi-backup/actions/runs/52565478462",
+      "docs/QUALIFICATION_R644.md",
       "https://github.com/desalvo/multi-backup/commit/7c46bf9c24fcfe45836f32ae6d12654a6c790e0b",
       "https://github.com/desalvo/multi-backup/actions/runs/52542184666/attempts/2",
       "https://github.com/desalvo/multi-backup/actions/runs/52542184666/job/162605597033",
@@ -555,8 +565,13 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Inspect the combined ARM vault, desktop and installer logs. Require matching installer receipts ahead of service labs. Verify both workflows on the same SHA and reconcile the unsigned trial ZIP with the inventories.",
+    "title": "Check the pinned module schedule, both Mac logs and the two receipts in each workflow. Require matching installer receipts ahead of service labs. Verify both workflows on the same SHA and reconcile the unsigned trial ZIP with the inventories.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/c8cb538b8b95e1b219635b5dc483288ff1ae8195",
+      "https://github.com/desalvo/multi-backup/actions/runs/52565479099/attempts/3",
+      "https://github.com/desalvo/multi-backup/actions/runs/52565478667/job/162692024165",
+      "https://github.com/desalvo/multi-backup/actions/runs/52565478462",
+      "docs/QUALIFICATION_R644.md",
       "https://github.com/desalvo/multi-backup/commit/7c46bf9c24fcfe45836f32ae6d12654a6c790e0b",
       "https://github.com/desalvo/multi-backup/actions/runs/52542184666/attempts/2",
       "https://github.com/desalvo/multi-backup/actions/runs/52542184666/job/162605597033",

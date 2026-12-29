@@ -29,7 +29,9 @@ class ProductionRestart(unittest.TestCase):
         self.assertEqual(reached, set(self.jobs))
         for name in ("mandatory-security-scan", "signed-candidate-lifecycle",
                      "san-volume-contract", "operational-documentation", "cloud-ram-fuse-contract"):
-            self.assertEqual(self.jobs[name]["needs"], "production-source")
+            required = ("production-source" if name == "mandatory-security-scan"
+                        else ["production-source", "clustered-vault-contract"])
+            self.assertEqual(self.jobs[name]["needs"], required)
             self.assertEqual(self.jobs[name]["if"], self.source["if"])
         self.assertFalse(self.source["steps"][0]["with"]["persist-credentials"])
         self.assertNotIn("secrets", self.source)

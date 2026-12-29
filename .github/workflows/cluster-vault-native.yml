@@ -37,7 +37,7 @@ jobs:
       group: ${{ matrix.runner == 'macos-26' && 'mb-mac-arm-native' || format('mb-native-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.runner) }}
       queue: max
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ inputs.build_arm_dmg && matrix.host == 'aarch64-apple-darwin' && 90 || 30 }}
+    timeout-minutes: ${{ inputs.build_arm_dmg && matrix.host == 'aarch64-apple-darwin' && 115 || endsWith(matrix.host, '-apple-darwin') && 55 || 30 }}
     outputs:
       apple_desktop: ${{ steps.apple_desktop.outputs.receipt }}
       apple_dmg: ${{ steps.installed_dmg.outputs.receipt }}
@@ -47,12 +47,56 @@ jobs:
         include:
           - {runner: ubuntu-24.04, host: x86_64-unknown-linux-gnu, goarch: amd64}
           - {runner: ubuntu-24.04-arm, host: aarch64-unknown-linux-gnu, goarch: arm64}
-          - {runner: macos-15-intel, host: x86_64-apple-darwin, goarch: amd64}
-          - {runner: macos-26, host: aarch64-apple-darwin, goarch: arm64}
+          - {runner: macos-15-intel, host: x86_64-apple-darwin, arch: x86_64, goarch: amd64}
+          - {runner: macos-26, host: aarch64-apple-darwin, arch: aarch64, goarch: arm64}
           - {runner: windows-2025, host: x86_64-pc-windows-msvc, goarch: amd64}
           - {runner: windows-11-arm, host: aarch64-pc-windows-msvc, goarch: arm64}
     steps:
+      # BEGIN pinned Mac module steps
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: endsWith(matrix.host, '-apple-darwin')
+        with:
+          persist-credentials: false
+      - name: Verify native Rust target matches required CPU
+        if: endsWith(matrix.host, '-apple-darwin')
+        shell: bash
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          rustc -vV
+          host="$(rustc -vV | sed -n 's/^host: //p')"
+          test "${host%%-*}" = "$EXPECTED_ARCH"
+      - name: Verify actual dynamically linked module and negative authorization cases
+        if: endsWith(matrix.host, '-apple-darwin')
+        run: cargo test --locked --manifest-path rust/Cargo.toml --test dynamic_plugins
+      - name: Compile independent native packages on exact OS and CPU
+        if: endsWith(matrix.host, '-apple-darwin')
+        run: cargo build --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-swift -p multi-backup-plugin-http -p multi-backup-plugin-ftp-ftps -p multi-backup-plugin-rsync -p multi-backup-plugin-rados -p multi-backup-plugin-azure-blob -p multi-backup-plugin-gcs -p multi-backup-plugin-removable -p multi-backup-plugin-zfs -p multi-backup-plugin-btrfs -p multi-backup-plugin-sqlite -p multi-backup-plugin-redis -p multi-backup-plugin-mongodb -p multi-backup-plugin-clickhouse -p multi-backup-plugin-gitea -p multi-backup-plugin-gitlab -p multi-backup-plugin-b2-native -p multi-backup-plugin-azure-files -p multi-backup-plugin-oci-object -p multi-backup-plugin-mega -p multi-backup-plugin-proton-drive -p multi-backup-plugin-storj-native -p multi-backup-plugin-sia -p multi-backup-plugin-mssql -p multi-backup-plugin-ad -p multi-backup-plugin-m365 -p multi-backup-plugin-gworkspace -p multi-backup-plugin-cmis -p multi-backup-plugin-opensearch -p multi-backup-plugin-cassandra -p multi-backup-plugin-influxdb -p multi-backup-plugin-openstack -p multi-backup-plugin-hyperv -p multi-backup-plugin-xen -p multi-backup-plugin-container -p multi-backup-plugin-registry -p multi-backup-plugin-bitbucket -p multi-backup-plugin-imap -p multi-backup-plugin-etcd -p multi-backup-plugin-ldap -p multi-backup-plugin-mail-server -p multi-backup-plugin-libvirt -p multi-backup-plugin-raw-disk -p multi-backup-plugin-tape-library -p multi-backup-plugin-optical-rdx -p multi-backup-plugin-restic-borg-import -p multi-backup-plugin-postgresql -p multi-backup-plugin-mysql -p multi-backup-plugin-oracle -p multi-backup-plugin-posix -p multi-backup-plugin-nfs -p multi-backup-plugin-smb -p multi-backup-plugin-cephfs -p multi-backup-plugin-glusterfs -p multi-backup-plugin-lustre -p multi-backup-plugin-sshfs -p multi-backup-plugin-beegfs -p multi-backup-plugin-daos -p multi-backup-plugin-xrootd -p multi-backup-plugin-dcache -p multi-backup-plugin-orangefs -p multi-backup-plugin-gpfs -p multi-backup-plugin-ssh -p multi-backup-plugin-s3 -p multi-backup-plugin-webdav -p multi-backup-plugin-owncloud -p multi-backup-plugin-nextcloud -p multi-backup-plugin-kdrive -p multi-backup-plugin-iscsi -p multi-backup-plugin-fc -p multi-backup-plugin-lvm -p multi-backup-plugin-nvmeof -p multi-backup-plugin-rbd -p multi-backup-plugin-proxmox -p multi-backup-plugin-pbs -p multi-backup-plugin-vmware -p multi-backup-plugin-ovirt -p multi-backup-plugin-alfresco -p multi-backup-plugin-google-drive -p multi-backup-plugin-onedrive -p multi-backup-plugin-dropbox -p multi-backup-plugin-box -p multi-backup-plugin-seafile -p multi-backup-plugin-pcloud -p multi-backup-plugin-icloud -p multi-backup-plugin-github -p multi-backup-plugin-kubernetes -p multi-backup-plugin-anti-ransomware-vault -p multi-backup-plugin-icloud -p multi-backup-plugin-hdfs -p multi-backup-plugin-afs
+      # END pinned Mac module steps
+      - name: Record actual native module tests after both locked Cargo commands
+        if: endsWith(matrix.host, '-apple-darwin')
+        shell: bash
+        env:
+          NATIVE_HOST: ${{ matrix.host }}
+        run: |
+          set -euo pipefail
+          head_sha="$(git rev-parse HEAD)"
+          host="$(rustc -vV | sed -n 's/^host: //p')"
+          test "$head_sha" = "$GITHUB_SHA"
+          test "$host" = "$NATIVE_HOST"
+          git diff --quiet HEAD --
+          printf '%s:%s:%s:%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$NATIVE_HOST" > "$RUNNER_TEMP/mac-module.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: endsWith(matrix.host, '-apple-darwin')
+        with:
+          name: try-${{ github.run_attempt }}-mac-module-${{ matrix.arch }}
+          path: ${{ runner.temp }}/mac-module.txt
+          retention-days: 30
+          if-no-files-found: error
+      # The Mac legs already checked out the exact revision above.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: ${{ !endsWith(matrix.host, '-apple-darwin') }}
         with:
           persist-credentials: false
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
@@ -156,3 +200,27 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git diff --quiet HEAD --
           printf 'receipt=%s:%s:%s:installed-dmg-arm64\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+  mac-module-receipts:
+    name: Require both current Mac module tests
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: try-${{ github.run_attempt }}-mac-module-x86_64
+          path: intel
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: try-${{ github.run_attempt }}-mac-module-aarch64
+          path: arm
+      - name: Reject stale or switched Mac results
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pair in intel:x86_64 arm:aarch64; do
+            file="${pair%:*}/mac-module.txt"
+            test -f "$file" && test ! -L "$file" || exit 1
+            printf '%s:%s:%s:%s-apple-darwin\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${pair#*:}" | cmp - "$file"
+          done

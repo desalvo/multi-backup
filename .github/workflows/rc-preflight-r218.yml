@@ -203,6 +203,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -I scripts/ci/check-module-schedule.py
           python3 -m unittest discover -s tests -p test_rc_preflight_r217.py -v
           python3 -m unittest discover -s tests -p test_rc_security_r214.py -v
           python3 -m unittest discover -s tests -p test_platform_artifacts_r217.py -v
@@ -257,11 +258,7 @@ jobs:
       build_arm_dmg: ${{ inputs.technical_trial == true }}
 
   signed-module-native:
-    # Reserve one slot at the caller. Keep the separately qualified
-    # dynamic module workflow and all its native targets unchanged.
-    concurrency:
-      group: mb-mac-arm-native
-      queue: max
+    # Both Mac module legs and their receipts are mandatory in the vault workflow.
     needs: [mandatory-security-scan, clustered-vault-native]
     # No second upload to an already used name if a completed matrix loses an output.
     if: >-
@@ -269,7 +266,7 @@ jobs:
       needs.clustered-vault-native.result == 'success' &&
       (inputs.technical_trial != true ||
        needs.clustered-vault-native.outputs.apple_dmg == format('{0}:{1}:{2}:installed-dmg-arm64', github.sha, github.run_id, github.run_attempt))
-    uses: ./.github/workflows/dynamic-plugins-v1.yml
+    uses: ./.github/workflows/module-services.yml
 
   release-notices:
     needs: clustered-vault-native
