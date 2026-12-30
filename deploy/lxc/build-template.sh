@@ -8,7 +8,7 @@ case "$suite" in bookworm) version=12;; trixie) version=13;; *) exit 1;; esac
 [[ "$sha" =~ ^[0-9a-f]{40}$ && "$(dpkg --print-architecture)" == amd64 ]] || exit 1
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 [[ -f "$bins/multi-backup-server" && -f "$bins/multi-backup-native" ]] || exit 1
-name="multi-backup-server_0.1.0-r224-debian${version}_amd64.tar.zst"
+name="multi-backup-server_0.1.0-rc2-r648-debian${version}_amd64.tar.zst"
 [[ -d "$out" && ! -e "$out/$name" ]] || exit 1
 tmp="$(mktemp -d)"
 root="$tmp/root"
@@ -79,6 +79,7 @@ install -m0644 "$repo/packaging/linux/multi-backup-server.service" "$root/etc/sy
 install -m0600 "$repo/deploy/lxc/server.env.example" "$root/etc/multi-backup/server.env.example"
 install -d "$root/usr/share/doc/multi-backup"
 install -m0644 "$repo/docs/LXC_TEMPLATES_R221.md" "$root/usr/share/doc/multi-backup/README.md"
+python3 "$repo/scripts/early/pillow_rc.py" "debian$version-amd64" "$root/usr/share/multi-backup-server/offline"
 install -m0644 "$repo/LICENSE" "$root/usr/share/doc/multi-backup/LICENSE"
 printf '%s\n' "$sha" > "$root/usr/share/doc/multi-backup/SOURCE_SHA"
 chroot "$root" /usr/bin/multi-backup-server --version

@@ -1,9 +1,10 @@
 Name:           multi-backup-server
 Version:        0.1.0
-Release:        64.preview%{?dist}
+Release:        648.rc2%{?dist}
 Summary:        Native Rust cluster-aware backup server
 License:        EUPL-1.2
 URL:            https://github.com/desalvo/multi-backup
+Source90:       Pillow-13.0.0.zip
 Source0:        multi-backup-server
 Source1:        multi-backup-server.service
 Source2:        server.env.example
@@ -23,6 +24,7 @@ Preview only; no stable/production certification.
 %prep
 %build
 %install
+install -Dpm0644 %{SOURCE90} %{buildroot}%{_datadir}/%{name}/offline/Pillow-13.0.0.zip
 install -Dpm0755 %{SOURCE0} %{buildroot}%{_bindir}/multi-backup-server
 install -Dpm0644 %{SOURCE1} %{buildroot}/usr/lib/systemd/system/multi-backup-server.service
 install -Dpm0644 %{SOURCE3} %{buildroot}/usr/lib/systemd/system/multi-backup-snmp.service
@@ -47,6 +49,7 @@ fi
 %postun
 systemctl daemon-reload >/dev/null 2>&1 || :
 %files
+%{_datadir}/%{name}/offline/Pillow-13.0.0.zip
 %{_bindir}/multi-backup-server
 %{_bindir}/multi-backup-configure-snmp
 /usr/lib/systemd/system/multi-backup-server.service

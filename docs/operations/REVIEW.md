@@ -1,5 +1,11 @@
 # r256 documentation review
 
+## r648 · Early RC2
+
+[RC2 Early installation and rollback](../EARLY_RC2.md) · Verify signed assets before testing. The 118 lab-only roles still require synthetic data.
+
+[Installazione e ripristino RC2 Early](../EARLY_RC2.md) · Verificare le firme prima delle prove. Per i 118 ruoli di laboratorio usare solo dati sintetici.
+
 The core-only dependency migration replaces chrono with time 0.3.55.
 No user-facing command, archive layout, retention policy, date syntax, identity,
 plugin version or compatibility claim changes. Wire formats are explicitly

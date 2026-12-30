@@ -507,6 +507,7 @@ jobs:
           cp LICENSE README.md README.IT.md dist-rust-linux/
           dist-rust-linux/MultiBackupRust --self-test
           dist-rust-linux/bin/multi-backup-native --version
+          python3 scripts/early/pillow_rc.py linux-amd64 dist-rust-linux/share/multi-backup/offline
           tar czf multi-backup-rust-preview-ubuntu24-x64.tar.gz -C dist-rust-linux .
           sha256sum multi-backup-rust-preview-ubuntu24-x64.tar.gz > checksums-rust-ubuntu24.txt
       - name: Start packaged Rust native window under Xvfb and verify clean close
@@ -631,7 +632,7 @@ jobs:
         run: |
           set -euo pipefail
           apt-get update -qq
-          apt-get install -y --no-install-recommends ca-certificates curl git git-lfs gh age \
+          apt-get install -y --no-install-recommends ca-certificates curl python3 git git-lfs gh age \
             build-essential pkg-config dpkg-dev file libx11-dev libxi-dev libxcursor-dev \
             libxrandr-dev libxinerama-dev libxkbcommon-dev libwayland-dev \
             libegl1-mesa-dev libgl1-mesa-dev libasound2-dev libgtk-3-dev libssl-dev libfuse3-dev fuse3
@@ -731,7 +732,7 @@ jobs:
         run: |
           set -euo pipefail
           apt-get update -qq
-          apt-get install -y --no-install-recommends ca-certificates curl git age build-essential pkg-config dpkg-dev libssl-dev
+          apt-get install -y --no-install-recommends ca-certificates curl python3 git age build-essential pkg-config dpkg-dev libssl-dev cmake clang perl
           curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
           source "$HOME/.cargo/env"
           bash scripts/package-rust-agent-unix.sh
@@ -743,6 +744,22 @@ jobs:
           path: packages/multi-backup-agent*.deb
           retention-days: 14
           if-no-files-found: error
+      - name: Build native RC2 server and inspect the service package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc2]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/.cargo/env"
+          SERVER_PACKAGE_FORMAT=deb bash scripts/package-rust-server-unix.sh
+          apt-get install -y ./packages/multi-backup-server*.deb
+          test -x /usr/bin/multi-backup-server
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc2]')
+        with:
+          name: rc2-server-debian-${{ matrix.version }}-${{ matrix.arch }}
+          path: packages/multi-backup-server*.deb
+          if-no-files-found: error
+          retention-days: 14
 
   rust-agent-rpm:
     name: Rust Agent ${{ matrix.distro }} EL${{ matrix.el }} RPM
@@ -773,7 +790,7 @@ jobs:
           set -euo pipefail
           dnf install -y dnf-plugins-core
           dnf config-manager --set-enabled crb || dnf config-manager --set-enabled powertools || true
-          dnf install -y rpm-build gcc gcc-c++ make findutils tar gzip git pkgconf-pkg-config systemd-rpm-macros openssl-devel
+          dnf install -y python3 rpm-build gcc gcc-c++ make findutils tar gzip git pkgconf-pkg-config systemd-rpm-macros openssl-devel cmake clang perl
           command -v curl >/dev/null || dnf install -y curl-minimal
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           source "$HOME/.cargo/env"
@@ -785,6 +802,21 @@ jobs:
           path: packages/*.rpm
           retention-days: 14
           if-no-files-found: error
+      - name: Build native RC2 server and inspect the service package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc2]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/.cargo/env"
+          SERVER_PACKAGE_FORMAT=rpm bash scripts/package-rust-server-unix.sh
+          rpm -qpl packages/multi-backup-server*.rpm | grep -Fx /usr/bin/multi-backup-server
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc2]')
+        with:
+          name: rc2-server-${{ matrix.distro }}-el${{ matrix.el }}
+          path: packages/multi-backup-server*.rpm
+          if-no-files-found: error
+          retention-days: 14
 
   publications-smoke:
     name: Native GUI screenshots and EN/IT PDF publication smoke

@@ -100,7 +100,7 @@ class PayloadInventory(unittest.TestCase):
         self.stage({"unins000.dat": b"metadata", "unins000.exe": b"uninstaller"})
         report = m.windows(self.folder, portable(self.files))
         self.assertTrue(report["portable_match"])
-        self.assertEqual(len(report["files"]), 15)
+        self.assertEqual(len(report["files"]), 16)
         self.assertEqual(report["files"]["opengl32.dll"]["imports"], ["kernel32.dll"])
         for name, source in m.WIN_NOTICES.items():
             row = report["files"][name]
@@ -155,7 +155,7 @@ class PayloadInventory(unittest.TestCase):
         self.stage(files)
         with patch.object(m, "static_xz", return_value={"source": "fixture"}):
             result = m.macos(self.folder, "arm64")
-            self.assertEqual(len(result["files"]), 15)
+            self.assertEqual(len(result["files"]), 16)
             for program in m.MAC_PROGRAMS:
                 self.assertEqual(result["files"][program]["minimum_os"], "13.0.0")
             with self.assertRaises(ValueError):
@@ -266,6 +266,9 @@ class NativeReports(unittest.TestCase):
                 raw = (ROOT / source).read_bytes().replace(b"\r\n", b"\n")
                 rows[entry] = dict(sha256=m.digest(raw), bytes=len(raw), notice_source=source)
             for entry, row in rows.items():
+                if entry.endswith("/Pillow-13.0.0.zip"):
+                    key = "linux-amd64" if platform == "ubuntu-amd64" else platform
+                    row["sha256"] = m.json.loads((ROOT / "scripts/early/pillow.json").read_bytes())[key]["zip"]
                 if entry in m.MAC_PROGRAMS:
                     row.update(imports=["/usr/lib/libSystem.B.dylib"], minimum_os="13.0.0")
                 elif entry.endswith((".dll", ".exe")):
@@ -282,7 +285,7 @@ class NativeReports(unittest.TestCase):
         raw = (ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
         notice.update(sha256=m.digest(raw), bytes=len(raw))
         self.assertEqual(m.validate_reports(self.reports, self.manifest),
-                         dict(platforms=4, assets=5, files=52, native_files=24, notices=18))
+                         dict(platforms=4, assets=5, files=56, native_files=24, notices=18))
 
     def test_refuse_substituted_windows_program_or_archive(self):
         for name in m.WIN_HELPERS["PROGRAMS"]:

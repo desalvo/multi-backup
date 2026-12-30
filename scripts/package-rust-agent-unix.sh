@@ -20,12 +20,13 @@ case "$AGENT_FORMAT" in
     trap 'rm -rf "$stage"' EXIT
     mkdir -p "$stage/usr/local/bin" "$stage/usr/local/share/multi-backup-agent"
     install -m0755 "$binary" "$stage/usr/local/bin/multi-backup-agent"
+    python3 scripts/early/pillow_rc.py "macos-$arch" "$stage/usr/local/share/multi-backup-agent/offline"
     install -m0644 LICENSE "$stage/usr/local/share/multi-backup-agent/LICENSE"
     install -m0644 docs/AGENTS_AFS_R039_IT.md "$stage/usr/local/share/multi-backup-agent/AGENT-README-IT.md"
     install -m0644 docs/AGENTS_AFS_R039_EN.md "$stage/usr/local/share/multi-backup-agent/AGENT-README-EN.md"
     install -m0644 packaging/macos/multi-backup-agent.plist.example "$stage/usr/local/share/multi-backup-agent/launchagent.plist.example"
     out="packages/multi-backup-agent-preview-macos-$arch.pkg"
-    pkgbuild --root "$stage" --identifier eu.adsnet.multi-backup-agent.preview --version 0.1.0.39 --install-location / "$out"
+    pkgbuild --root "$stage" --identifier eu.adsnet.multi-backup-agent.preview --version 0.1.0.648 --install-location / "$out"
     test -s "$out"
     ;;
   deb)
@@ -37,11 +38,12 @@ case "$AGENT_FORMAT" in
     install -Dpm0755 "$binary" "$stage/usr/bin/multi-backup-agent"
     install -Dpm0644 packaging/linux/multi-backup-agent.service "$stage/usr/lib/systemd/system/multi-backup-agent.service"
     install -Dpm0644 docs/AGENTS_AFS_R039_IT.md "$stage/usr/share/doc/multi-backup-agent/README.IT.md"
+    python3 scripts/early/pillow_rc.py "debian$DEBIAN_VERSION-$DEBIAN_ARCH" "$stage/usr/share/multi-backup-agent/offline"
     install -Dpm0644 LICENSE "$stage/usr/share/doc/multi-backup-agent/copyright"
     install -dm0755 "$stage/DEBIAN"
     cat > "$stage/DEBIAN/control" <<EOF
 Package: multi-backup-agent
-Version: 0.1.0~preview39+deb$DEBIAN_VERSION
+Version: 0.1.0~rc2.r648+deb$DEBIAN_VERSION
 Section: admin
 Priority: optional
 Architecture: $DEBIAN_ARCH
@@ -51,7 +53,7 @@ Homepage: https://github.com/desalvo/multi-backup
 Description: Multi Backup native Rust agent development preview
  Agent disabled by default until TLS enrollment and admin approval.
 EOF
-    out="packages/multi-backup-agent_0.1.0~preview39+deb$DEBIAN_VERSION"_"$DEBIAN_ARCH.deb"
+    out="packages/multi-backup-agent_0.1.0~rc2.r648+deb$DEBIAN_VERSION"_"$DEBIAN_ARCH.deb"
     dpkg-deb --build --root-owner-group "$stage" "$out"
     test "$(dpkg-deb --field "$out" Package)" = multi-backup-agent
     ! dpkg-deb --contents "$out" | grep -Ei 'python|pyinstaller|tkinter'
@@ -66,7 +68,8 @@ EOF
     install -m0755 "$binary" "$top/SOURCES/multi-backup-agent"
     install -m0644 packaging/linux/multi-backup-agent.service "$top/SOURCES/"
     install -m0644 LICENSE "$top/SOURCES/"
-    rpmbuild -bb packaging/linux/multi-backup-agent.spec --define "_topdir $top"
+    python3 scripts/early/pillow_rc.py linux-amd64 "$top/SOURCES"
+    rpmbuild --define "dist .el$AGENT_EL" -bb packaging/linux/multi-backup-agent.spec --define "_topdir $top"
     while IFS= read -r rpm; do
       out="packages/multi-backup-agent-$AGENT_DISTRO-el$AGENT_EL-$(basename "$rpm")"
       cp "$rpm" "$out"

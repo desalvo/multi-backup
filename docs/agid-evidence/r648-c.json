@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-30",
+  "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione degli host di laboratorio e isolamento del server e del catalogo per la RC2 Early.",
+      "rationale": "Ho esaminato la modifica rispetto a 7af6389e1633d69007da933152d836de4a2293ba. Le impronte e le sezioni degli allegati C e D coincidono con quelle dei PDF che ho consultato nella revisione r647. Per C 5.2 e 5.2.2 il nuovo stadio Docker prepara la wheel separatamente. Nel contenitore finale restano l’utente 10001 senza shell e il volume dati dedicato. Per C 5.5, 5.6.1 e 5.6.2 il modello di rete limita la porta 8080 al gateway e PostgreSQL ai pod server su TCP 5432, senza uscite dal catalogo. Il controllo di replica continua a richiedere TLS e applicazione del WAL. Sono riusciti i cinque test Python sulle due politiche di rete.",
+      "required": "Verificare le immagini sulle due CPU nella CI, l’applicazione delle regole di rete, l’ingresso HTTPS e la prova di replica prima di usare dati reali. Il test del filesystem del template non certifica l’avvio su Proxmox.",
+      "evidence": [
+        "Dockerfile",
+        "scripts/early/pillow_rc.py",
+        "deploy/replica-network.yaml",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_replica_network.py",
+        "rust-server/src/cluster_durability.rs",
+        "docs/EARLY_RC2.md",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc2.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimo privilegio nella CI Early, nelle prove dell’interfaccia amministrativa e nella configurazione locale.",
+      "rationale": "Per C 5.1.3, 5.5.1 e 5.5.2 il flusso richiede il repository, il ramo, l’attore, il predecessore e i due marcatori autorizzati. Il checkout non conserva le credenziali. Il job di firma riceve le chiavi solo nel passo dedicato, mentre solo il job di pubblicazione riceve il diritto di scrittura sul repository e il token Docker. Il laboratorio usa il servizio locale con credenziali effimere. Per i 118 ruoli vincolati controlla il rifiuto senza autorizzazione di recupero, con conferma errata e con richiesta vuota. Nessuna di queste prove conferisce permessi di servizio. Per C 5.6 rimangono separati il canale di amministrazione protetto e l’accesso al catalogo.",
+      "required": "Confermare sul commit i 118 rifiuti previsti, i tre recuperi offline e la separazione fra le autorizzazioni locali e il catalogo firmato. Proteggere ramo, credenziali e runner. Conservare il vincolo ai dati sintetici per i ruoli senza riscontro di servizio.",
+      "evidence": [
+        "rust-server/src/security.rs",
+        "deploy/replica-network.yaml",
+        "tests/test_replica_network.py",
+        "scripts/early/admin-lab.sh",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "scripts/early/mb-early.py",
+        "docs/EARLY_RC2.md",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc2.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Identità di firma, provenienza e aggiornamento dei repository locali DNF e APT per la sola candidata r648.",
+      "rationale": "Per C 5.1.4 e 5.2 ho verificato i vincoli sulle impronte GPG ed Ed25519 e sui 180 binari riferiti alle matrici dei due flussi. Il test con una chiave effimera verifica la firma e il rifiuto di architettura, contenuto o ruoli alterati. Per C 5.4 e 5.4.9 il selettore verifica firma, canale, scadenza, progressivo e impronta prima di attivare lo snapshot. Il ripristino esplicito seleziona un repository precedente valido senza modificare i binari installati. In nove casi locali con GPG simulato ho verificato la logica dell’indice, inclusi rifiuti per ripetizione, canale estraneo, scadenza e archivio divergente. La wheel offline richiede due impronte e rimane inattiva.",
+      "required": "Verificare in CI firme e metadati reali e su sistemi isolati il recupero dei pacchetti per piattaforma. Alla scadenza o revoca di MB-58 disabilitare anche le sorgenti già configurate. Il controllo temporale avviene alla selezione dello snapshot. Nessuna chiave reale è stata usata per questa revisione.",
+      "evidence": [
+        "rust/src/plugin_catalog.rs",
+        "scripts/ci/verify-lab-pair.py",
+        "scripts/early/catalog.py",
+        "scripts/early/repos.sh",
+        "scripts/early/mb-early.py",
+        "scripts/early/pillow.json",
+        "scripts/early/pillow_rc.py",
+        "scripts/early/PILLOW-NOTICE.txt",
+        "deploy/lxc/build-template.sh",
+        "docs/EARLY_RC2.md",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc2.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Analisi delle minacce fra workflow, host di firma, registri di distribuzione e sistemi di laboratorio.",
+      "rationale": "Per D 5.4, 5.6 e 6.1.3 ho distinto le origini degli ZIP, i runner di build, firma e distribuzione e l’host di installazione. Per D 5.7, 6.3 e 6.4 ho attribuito priorità alta alla sostituzione di un archivio prima della firma, perché potrebbe propagarsi a tutti gli utenti della candidata. Il codice controlla origine, SHA, tentativo completo e impronte prima di trasferire i pacchetti. Ho riprodotto il blocco causato dalla matrice duplicata saltata e verificato la correzione. Solo quel preciso workflow concluso come skipped è escluso dall’attesa. Restano obbligatori i sette flussi e le due matrici originali. I 155 test Python eseguiti in 18 suite sono riusciti. Il rischio residuo di interruzione fra Docker Hub e GitHub richiede riscontro su entrambi.",
+      "required": "Confrontare le due identità OCI e i digest degli asset con l’indice firmato dopo la CI. In caso di pubblicazione parziale sospendere l’uso e riconciliare i due canali. Ripetere gli audit prima della firma e revocare MB-58 se cambiano le condizioni. Escludere la stabile.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "scripts/ci/verify-lab-pair.py",
+        "scripts/early/publish.sh",
+        "scripts/early/repos.sh",
+        "scripts/early/mb-early.py",
+        "scripts/early/catalog.py",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "docs/EARLY_RC2.md",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc2.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione dei dati nella prova amministrativa e separazione delle ricevute pubblicabili dai dati di lavoro.",
+      "rationale": "Per D 5.8, 5.8.4 e 5.8.5 ho seguito richieste, chiavi e risultati dalla directory temporanea al materiale destinato alla distribuzione. Lo script imposta umask 077 e conserva nel riepilogo dei rifiuti solo modulo, ruolo, impronta e codice HTTP. I tre recuperi usano byte casuali. File di autenticazione, chiavi effimere e giornali locali rimangono fuori dall’elenco degli asset. La firma usa una directory GPG separata con rimozione in uscita. Per D 6.5 restano correlabili identificativi delle esecuzioni e impronte. I cinque giorni di conservazione per il materiale esaminato e i sette per immagini e archivio firmato riguardano le copie in Actions, non gli asset della prerelease.",
+      "required": "Controllare l’elenco finale e i log prima della diffusione. Limitare la lettura delle copie di lavoro, predisporre la rimozione dopo interruzioni forzate e trattare separatamente le eventuali evidenze di incidente. Nessun dato di utenti o fornitori è necessario per i 118 ruoli.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "scripts/early/admin-lab.sh",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "scripts/ci/verify-lab-pair.py",
+        "rust-server/src/monitoring.rs",
+        "docs/EARLY_RC2.md",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc2.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

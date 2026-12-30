@@ -1,0 +1,221 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-30",
+  "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Ingressi della RC2 rispetto alla r647, nomi dei file e parametri dei servizi.",
+      "rationale": "La mappa delle sezioni e l’impronta dell’allegato B già esaminato alla r647 sono invariate. Per 6.1, 6.1.6 e 7.5 ho verificato i filtri su nomi ZIP, percorsi TAR e ruoli ammessi. Le prove rifiutano i percorsi esterni e i collegamenti. Per 6.1.7 ho rieseguito i test Proxmox che ammettono solo le due istruzioni previste e trasmettono il valore separatamente su stdin. Per 6.1.3 e 7.5.9 sono riuscite anche le quattro prove XML di libvirt.",
+      "required": "Mantenere gli elenchi chiusi di piattaforme e tipi di file. Richiedere in CI anche i test Rust sui nomi e sulle richieste dei provider.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        "scripts/early/assemble.py",
+        "scripts/early/mb-early.py",
+        "scripts/early/catalog.py",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorizzazione dei ruoli sintetici e selezione delle esecuzioni Early.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 ho seguito la richiesta fino ai controlli sul server di sessione, identità, origine, CSRF, autorizzazione al recupero e conferma della revisione. Il laboratorio esige il rifiuto delle quattro uscite locali AFS e iCloud. Per 6.2 e 6.2.1.3 ho ricontrollato la regressione sulla revoca di un amministratore di sito. La prova Python della selezione accetta la sola esecuzione autonoma duplicata e saltata dei pacchetti firmati. Restano obbligatorie le due matrici originali sullo stesso commit.",
+      "required": "Confermare in CI le 118 prove di rifiuto sui 35 provider, la revoca fra repliche e il divieto di scrittura con autorità di sola lettura. Una prova negativa non dimostra l’operazione sul servizio reale.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        "scripts/early/admin-lab.sh",
+        "scripts/early/assemble.py",
+        "scripts/ci/verify-lab-pair.py",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs",
+        ".github/workflows/early-rc2.yml",
+        ".github/workflows/signed-candidate-packages.yml"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Custodia delle chiavi Early e privilegi dei job.",
+      "rationale": "Per 5.2.3 e 5.7 il checkout Early non conserva credenziali e soltanto il job di pubblicazione riceve la scrittura sui contenuti. La firma segue le verifiche di origine e non dispone di tale permesso. Per 5.8, 5.8.1 e 6.3.4 ho controllato la directory temporanea con umask 077, la rimozione delle variabili delle chiavi prima della firma, la chiusura dell’agente GPG e il perimetro dei file caricati. Ho riletto la prova Rust che limita il token del profilo pubblico GitHub al comando gh. I test Python GitHub e PBS sono riusciti.",
+      "required": "Usare runner effimeri fidati e distruggere il volume dopo ogni esecuzione. La cancellazione ordinaria non garantisce l’azzeramento dei blocchi. Revocare le chiavi in caso di esposizione e conservare la separazione fra firma e rilascio.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "scripts/early/admin-lab.sh",
+        "rust/plugins/github/src/github_native.rs",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Firme, autenticità delle fonti e protezione dal riuso dell’indice.",
+      "rationale": "Per 5.8 e 5.8.6 ho verificato con OpenSSL e una chiave Ed25519 temporanea la firma del manifesto e il rifiuto di modifiche a libreria, architettura e ruoli. Ho ricostruito localmente le nove buste Pillow e confrontato sia le wheel sia gli ZIP con le impronte registrate. Per 6.3 e 6.3.1 ho controllato il vincolo HTTPS e rieseguito i test TLS. Simulando i soli comandi GPG e l’orologio ho verificato la logica dell’indice con una sequenza valida e sette rifiuti, inclusi riuso, scadenza, canale e impronta diversi.",
+      "required": "Verificare in CI firme e metadati reali con le due impronte concordate, inclusi i controlli nativi di sequenza e identità age. La simulazione locale non verifica la chiave GPG. Rispettare la scadenza MB-58 anche sui repository già sincronizzati.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        "scripts/early/catalog.py",
+        "scripts/early/repos.sh",
+        "scripts/early/mb-early.py",
+        "scripts/early/pillow_rc.py",
+        "scripts/early/pillow.json",
+        "scripts/ci/native-payload-inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_ha_patrontls_config.py",
+        "rust/src/agent_protocol.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Preparazione in directory riservate e sostituzione del singolo collegamento allo snapshot locale.",
+      "rationale": "Per 5.6 e 6.1 ho provato due membri omonimi sia nello ZIP sia nel TAR. Il primo file è rimasto invariato dopo il rifiuto del secondo. Per 6.4, 6.4.5 e 6.4.6 il gestore locale controlla proprietario e permessi della radice e acquisisce il blocco esclusivo. Simulando un’interruzione di os.replace ho osservato che current conserva il vecchio valore e current.new resta da riconciliare. L’atomicità riguarda il singolo cambio di puntatore. Il progressivo e la configurazione sono scritture distinte.",
+      "required": "In caso di interruzione verificare indice, progressivo, directory e collegamenti prima di riprendere. Non abbassare il progressivo per forzare un nuovo tentativo. Prima di automatizzare gli aggiornamenti provare la ripresa nelle diverse fasi. Confermare in CI anche le prove NTFS.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        "scripts/early/mb-early.py",
+        "scripts/early/assemble.py",
+        "scripts/ci/verify-lab-pair.py",
+        "tests/test_verify_lab_pair.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_windows_unix.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Contenuto dei rapporti pubblicabili, diagnostica e protezione delle richieste.",
+      "rationale": "Per 5.4, 5.4.4 e 6.4.2 ho distinto il riepilogo dei rifiuti, che registra modulo, ruolo, digest ed esito HTTP, dalle richieste e dalle intestazioni private del laboratorio. Per 6.6, 6.6.1 e 6.6.2 ho verificato quali identificativi tecnici e impronte confluiscono nel rapporto RC2 firmato. Le ricevute integrali e i file del profilo amministrativo rimangono fuori dalla selezione. Ho rieseguito le due prove sugli allegati riservati e ricontrollato la regressione delle metriche del server.",
+      "required": "Limitare conservazione e visibilità dei log grezzi. Verificare che gli identificativi della chiave pubblica siano destinati alla diffusione. Controllare i file effettivi della CI prima di considerare conclusa la pubblicazione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        "scripts/early/admin-lab.sh",
+        "scripts/early/assemble.py",
+        "scripts/early/repos.sh",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "tests/test_confidential_artifacts.py",
+        "rust-server/src/monitoring.rs"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti degli archivi, dei pacchetti firmati e delle operazioni dei moduli.",
+      "rationale": "Per 5.3.5, 6.5 e 6.5.5 ho controllato i limiti di 80 membri ZIP e 200 membri TAR, il tetto di 1 GiB sui dati dichiarati e i 16 MiB del pacchetto JSON già codificato. Per 5.5 ho ricontrollato le lunghezze ABI e il rifiuto di ricevute oltre il limite. Per 6.4.4 ho esaminato le scadenze dei job e la terminazione dei processi bloccati. Superate le sette prove Python della matrice firmata e le dodici del laboratorio di produzione. La verifica del digest della wheel avviene dopo il download.",
+      "required": "Limitare memoria e disco dei runner, mantenere i controlli di compilazione e ripetere i test nativi di timeout. Aggiungere un limite di byte anche alla lettura della wheel in fase di build. Il tempo massimo della richiesta non limita da solo la memoria.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        "scripts/early/assemble.py",
+        "scripts/early/mb-early.py",
+        "scripts/early/catalog.py",
+        "scripts/early/pillow_rc.py",
+        "rust/src/dynamic_task.rs",
+        "rust/src/operation_timeout.rs",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Recupero di supporti offline, controllo delle copie e perimetro delle prove.",
+      "rationale": "Per 5.1, 5.2.6 e 5.8.6 il confronto ricostruisce le osservazioni dei due flussi e richiede 180 impronte ELF coincidenti. Per 6.1, 6.3, 6.4 e 6.4.5 ho seguito il nuovo caso oVirt, PBS e Proxmox dal backup completo al confronto dei byte dopo il recupero su destinazione nuova e dopo il secondo tentativo rifiutato. Il percorso amministrativo richiede il rifiuto del digest revocato e del riuso della stessa invocazione. Ho rieseguito 113 test Python mappati a B e 76 complementari. I percorsi nativi e i ripristini su server restano da eseguire in CI.",
+      "required": "Esigere sulla r648 gli otto ZIP originali, le 70 coppie completo e incrementale e i sei recuperi offline per flusso. Confermare i tre recuperi amministrativi in CI. Conservare il limite dei 118 ruoli ai dati sintetici. Restano esclusi l’avvio delle VM e la qualifica produttiva.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        "scripts/early/admin-lab.sh",
+        "scripts/early/assemble.py",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "scripts/ci/verify-lab-pair.py",
+        "scripts/ci/lab-generations.py",
+        "tests/test_verify_lab_pair.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_qualification_ledger.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

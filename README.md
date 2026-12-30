@@ -1,5 +1,7 @@
 # Multi Backup
 
+[RC2 Early installation and rollback](docs/EARLY_RC2.md) · Verify signed assets before testing. The 118 lab-only roles still require synthetic data.
+
 ## 0.1.0 development · RC status
 
 The working branch has 90 independent provider candidates covering 284 roles. Production qualification is still open. Previous release notes below describe their original builds. The current [handoff](HANDOFF.md) tracks tested commits and outstanding work.

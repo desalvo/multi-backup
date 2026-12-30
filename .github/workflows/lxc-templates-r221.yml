@@ -58,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           for version in 12 13; do
-            sudo bash deploy/lxc/test-template.sh "$PWD/lxc-assets/multi-backup-server_0.1.0-r224-debian${version}_amd64.tar.zst" "$version" "$GITHUB_SHA"
+            sudo bash deploy/lxc/test-template.sh "$PWD/lxc-assets/multi-backup-server_0.1.0-rc2-r648-debian${version}_amd64.tar.zst" "$version" "$GITHUB_SHA"
           done
           printf '%s\n' "$GITHUB_SHA" > lxc-assets/SOURCE_SHA
           (cd lxc-assets && sha256sum *.tar.zst SOURCE_SHA > SHA256SUMS && sha256sum -c SHA256SUMS)

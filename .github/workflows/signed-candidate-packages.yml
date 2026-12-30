@@ -61,6 +61,14 @@ jobs:
           path: candidate-evidence/package-*.json
           if-no-files-found: error
           retention-days: 14
+      - name: Retain the tested RC2 ELF inputs for independent digest reconciliation
+        if: github.workflow == 'Multi Backup - Production CI' && github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc2]')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: try-${{ github.run_attempt }}-rc2-elf-${{ matrix.arch }}-${{ matrix.shard }}
+          path: rust/target/release/libmulti_backup_plugin_*.so
+          if-no-files-found: error
+          retention-days: 7
   evidence:
     needs: [package]
     outputs:

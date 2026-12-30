@@ -132,6 +132,8 @@ try {
 }
 $zip = 'multi-backup-rust-preview-windows-x64.zip'
 if (Test-Path $zip) { Remove-Item $zip -Force }
+python -I scripts/early/pillow_rc.py windows-x64 (Join-Path $bundle 'bin')
+if ($LASTEXITCODE -ne 0) { throw 'Offline wheel failed verification' }
 Compress-Archive -Path (Join-Path $bundle '*') -DestinationPath $zip
 $inno = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 if (!(Test-Path $inno)) { throw 'Inno Setup 6 is required for the preview installer' }

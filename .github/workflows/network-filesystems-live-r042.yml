@@ -56,6 +56,11 @@ jobs:
       - name: Compile signed GPFS CES client bridge
         if: startsWith(matrix.protocol, 'gpfs-')
         run: cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-gpfs
+      - name: Build local admin service for GPFS CES protocol checks
+        if: startsWith(matrix.protocol, 'gpfs-')
+        run: |
+          sudo apt-get install -y python3-argon2
+          cargo build --locked --manifest-path rust-server/Cargo.toml
       - name: Verify real server and mount; encrypted FULL incremental and isolated restore
         env:
           RUNNER_ENVIRONMENT: github-hosted

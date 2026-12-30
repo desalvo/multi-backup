@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [ad80e6a9445e8798578536c8ac58c3f88c3d116a](https://github.com/desalvo/multi-backup/commit/ad80e6a9445e8798578536c8ac58c3f88c3d116a).
+Baseline source commit: [7af6389e1633d69007da933152d836de4a2293ba](https://github.com/desalvo/multi-backup/commit/7af6389e1633d69007da933152d836de4a2293ba).
 
-r647 cross-checks both signed matrices and the unsigned ZIP against independent Actions digests. Verify 284 Linux lab roles, including 118 restricted to synthetic data. Retain the 166 bounded service roles.
+r648 stages 0.1.0 RC2 Early with paired evidence, Linux plugin catalogs, local DNF and APT snapshots, native installers, two OCI architectures and Proxmox templates. Keep 118 roles synthetic-only.
 
-The r646 Linux lab passed. Its first runs stopped during native packaging. Check the r647 jobs and all eight original artifacts together before accepting the new build. No merge or publication.
+r647 passed both workflows and paired verification. Check the exact r648 runs and signed manifest before claiming publication. Authorized only for Early on the feature branch. No merge or stable release.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [RC2 Early installation and rollback](docs/EARLY_RC2.md) · Verify signed assets before testing. The 118 lab-only roles still require synthetic data.
 
 - [Paired laboratory verification](docs/QUALIFICATION_R647.md)
 

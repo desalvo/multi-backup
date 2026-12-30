@@ -13,7 +13,7 @@ dnf install -y dnf-plugins-core
 dnf config-manager --set-enabled crb || dnf config-manager --set-enabled powertools || true
 # Minimal EL9 images include curl-minimal; installing the full curl
 # package conflicts with it and fails the otherwise valid RPM job.
-dnf install -y rpm-build cpio gcc gcc-c++ make findutils tar gzip git pkgconf-pkg-config             libX11-devel libXi-devel libXcursor-devel libXrandr-devel libXinerama-devel             libxkbcommon-devel wayland-devel mesa-libGL-devel fuse3-devel fuse3
+dnf install -y python3 rpm-build cpio gcc gcc-c++ make findutils tar gzip git pkgconf-pkg-config             libX11-devel libXi-devel libXcursor-devel libXrandr-devel libXinerama-devel             libxkbcommon-devel wayland-devel mesa-libGL-devel fuse3-devel fuse3
 command -v curl >/dev/null || dnf install -y curl-minimal
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
 source "$HOME/.cargo/env"
@@ -32,7 +32,8 @@ cp "$cloud_stage"/usr/share/multi-backup/cloud-view/SHA256SUMS "$HOME/rpmbuild/S
 rm -rf "$cloud_stage"
 cp LICENSE packaging/linux/multi-backup-rust.desktop "$HOME/rpmbuild/SOURCES/"
 cp assets/icon-256.png "$HOME/rpmbuild/SOURCES/multi-backup.png"
-rpmbuild -bb packaging/linux/multi-backup-rust.spec --define "_topdir $HOME/rpmbuild"
+python3 scripts/early/pillow_rc.py linux-amd64 "$HOME/rpmbuild/SOURCES"
+rpmbuild --define "dist .el$RPM_EL" -bb packaging/linux/multi-backup-rust.spec --define "_topdir $HOME/rpmbuild"
 while IFS= read -r rpm; do
   filename="multi-backup-rust-$RPM_DISTRO-el$RPM_EL-$(basename "$rpm")"
   cp "$rpm" "packages/$filename"

@@ -1,0 +1,197 @@
+name: Multi Backup RC2 Early
+on:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mb-early-rc2
+  cancel-in-progress: false
+jobs:
+  source:
+    if: >-
+      github.repository == 'desalvo/multi-backup' && github.actor == 'desalvo' &&
+      github.event.before == '7af6389e1633d69007da933152d836de4a2293ba' &&
+      contains(github.event.head_commit.message, '[full-ci]') &&
+      contains(github.event.head_commit.message, '[early-rc2]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(date -u +%s)" -lt 1799193600
+          python3 .handoff/validate.py
+          python3 scripts/ci/check-agid-security.py --require-complete
+          python3 -m unittest discover -s tests -p test_early_rc2.py -v
+
+  image:
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test the actual server on each native CPU before export
+        env:
+          CPU: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          image="multi-backup:rc2-$CPU"
+          docker build --build-arg GITHUB_SHA="$GITHUB_SHA" --build-arg GITHUB_REF="$GITHUB_REF" -t "$image" .
+          bash scripts/test-server-gateway-container.sh "$image"
+          docker inspect --format '{{.Id}}' "$image" > "image-$CPU.id"
+          docker save -o "$CPU.tar" "$image"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc2-image-${{ matrix.arch }}
+          path: |
+            image-*.id
+            *.tar
+          if-no-files-found: error
+          retention-days: 7
+
+  reconcile:
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 320
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age jq python3-argon2
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --manifest-path rust-server/Cargo.toml
+      - name: Reconcile all workflows, original archives and 180 exact ELF payloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -m 700 "$RUNNER_TEMP/rc2"
+          python3 -u -I scripts/early/assemble.py "$RUNNER_TEMP/rc2"
+      - name: Exercise all 118 restricted roles through the admin boundary, no live credentials
+        run: |
+          stage="$RUNNER_TEMP/rc2/stage"
+          bash scripts/early/admin-lab.sh "$stage/assets/TECHNICAL-SCOPE.json" "$stage/modules/x86_64" "$stage/assets/admin-denials.txt"
+      - name: Recheck both strict audits before signing the offline Pillow wheel
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/rc2-audit"
+          source "$RUNNER_TEMP/rc2-audit/bin/activate"
+          python -m pip install 'pip-audit==2.10.1'
+          bash scripts/ci/audit-python.sh | tee "$RUNNER_TEMP/rc2-audit.log"
+          grep -F 'MB-58 temporary RC acceptance: 1.' "$RUNNER_TEMP/rc2-audit.log"
+      - id: pack
+        run: |
+          tar -C "$RUNNER_TEMP/rc2/stage" -cf "$RUNNER_TEMP/early.tar" .
+          echo "digest=$(sha256sum "$RUNNER_TEMP/early.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc2-reviewed
+          path: ${{ runner.temp }}/early.tar
+          retention-days: 5
+          if-no-files-found: error
+
+  sign:
+    needs: [reconcile, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      digest: ${{ steps.seal.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rc2-reviewed
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: rc2-image-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/images
+      - name: Check identity and original GPG inputs
+        env:
+          EXPECTED: ${{ needs.reconcile.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(date -u +%s)" -lt 1799193600
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends rpm createrepo-c apt-utils
+          cd "$RUNNER_TEMP"
+          echo "$EXPECTED  early.tar" | sha256sum --strict -c -
+          mkdir stage
+          tar -xf early.tar -C stage
+          cp images/image-{arm64,amd64}.id stage/assets/
+      - name: Sign RC2 assets only with the approved Early identities
+        env:
+          MB_EARLY_PLUGIN_KEY: ${{ secrets.MB_EARLY_PLUGIN_KEY }}
+          MB_EARLY_GPG_KEY: ${{ secrets.MB_EARLY_GPG_KEY }}
+          MB_EARLY_GPG_PASSPHRASE: ${{ secrets.MB_EARLY_GPG_PASSPHRASE }}
+        run: bash scripts/early/repos.sh "$RUNNER_TEMP/stage"
+      - id: seal
+        run: |
+          tar -C "$RUNNER_TEMP/stage/assets" -cf "$RUNNER_TEMP/signed.tar" .
+          echo "digest=$(sha256sum "$RUNNER_TEMP/signed.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc2-signed
+          path: ${{ runner.temp }}/signed.tar
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    needs: sign
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rc2-signed
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: rc2-image-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/images
+      - env:
+          EXPECTED: ${{ needs.sign.outputs.digest }}
+        run: |
+          cd "$RUNNER_TEMP"
+          echo "$EXPECTED  signed.tar" | sha256sum --strict -c -
+          mkdir release
+          tar -xf signed.tar -C release
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          username: desalvo
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Advance only the rolling Early prerelease and tested OCI index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/early/publish.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/images"

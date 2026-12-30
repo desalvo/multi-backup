@@ -48,3 +48,27 @@ write r-out "$R/rw.json" restored-test.bin "$KEY" "$BYTES" "$SHA" "$CONF"|jq -e 
 cmp "$SOURCE" "$RW/restored-test.bin"
 if write r-out "$R/rw.json" restored-test.bin "$KEY" "$BYTES" "$SHA" "$CONF" >/dev/null 2>&1;then echo 'FAIL duplicate restore';exit 1;fi
 echo "PASS signed $ID four bounded exact-file roles; pinned mount, byte-identical readback and negative checks"
+
+# Repeat all four operations through the server on the same approved client,
+# using fresh objects. A generic NFS/SMB service cannot attest IBM's backend.
+if [[ "$ID" == gpfs ]]; then
+ source scripts/ci/signed-admin-media-fixture.sh
+ trap mb_server_stop EXIT
+ mb_server_start
+ mb_media_task b-in "$(jq -n --arg p "$R/ro.json" --arg f "$name" --arg d "$R/server.age" --argjson b "$BYTES" --arg s "$SHA" --arg r "$RECIPIENT" '{profile:$p,filename:$f,destination:$d,bytes:$b,sha256:$s,recipient:$r}')" |
+   jq -e '.encrypted and .read_only'
+ age -d -i "$KEY" "$R/server.age" | cmp "$SOURCE" -
+ server_write(){
+   mb_media_task "$1" "$(jq -n --arg p "$R/rw.json" --arg f "$2" --arg a "$3" --arg i "$KEY" --argjson b "$4" --arg s "$5" --arg c "NEW-MOUNT:gpfs:$MID:$2" '{profile:$p,filename:$f,archive:$a,identity:$i,bytes:$b,sha256:$s,confirm:$c}')"
+ }
+ bytes=$(stat -c %s "$R/server.age")
+ hash=$(sha256sum "$R/server.age" | cut -d' ' -f1)
+ server_write b-out server-test.age "$R/server.age" "$bytes" "$hash" | jq -e '.encrypted and .create_only and .readback_verified'
+ cmp "$R/server.age" "$RW/server-test.age"
+ mb_media_task r-in "$(jq -n --arg p "$R/ro.json" --arg d "$R/server-read.age" --arg i "$KEY" --argjson b "$bytes" --arg s "$hash" '{profile:$p,filename:"server-test.age",destination:$d,identity:$i,bytes:$b,sha256:$s}')" |
+   jq -e '.age_authenticated and .read_only'
+ cmp "$R/server.age" "$R/server-read.age"
+ server_write r-out server-restored.bin "$R/server-read.age" "$BYTES" "$SHA" | jq -e '.create_only and .readback_verified and (.encrypted|not)'
+ cmp "$SOURCE" "$RW/server-restored.bin"
+ echo "PASS hardened GPFS CES protocol compatibility only (no IBM or native GPFS claim)"
+fi

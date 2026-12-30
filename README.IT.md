@@ -1,5 +1,7 @@
 # Multi Backup
 
+[Installazione e ripristino RC2 Early](docs/EARLY_RC2.md) · Verificare le firme prima delle prove. Per i 118 ruoli di laboratorio usare solo dati sintetici.
+
 ## Sviluppo 0.1.0 · Stato della RC
 
 Il ramo di sviluppo comprende 90 provider indipendenti candidati, per 284 ruoli. La qualifica di produzione è ancora aperta. Le note storiche qui sotto descrivono le rispettive versioni. Il [passaggio di consegne](HANDOFF.md) riporta i commit collaudati e il lavoro residuo.

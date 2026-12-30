@@ -73,13 +73,14 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleExecutable</key><string>Multi Backup</string>
   <key>CFBundleIconFile</key><string>MultiBackup</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>217</string>
+  <key>CFBundleVersion</key><string>648</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
 PLIST
 # Ad-hoc signing only; notarization is mandatory for stable.
+python3 scripts/early/pillow_rc.py "macos-$ARCH" "$APP/Contents/Resources"
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 python3 -I scripts/ci/stage-macos-helpers.py --arch "$ARCH" --bundle "$APP"

@@ -1,5 +1,11 @@
 # Multi Backup - portable project handoff
 
+## r648 · Early RC2
+
+[RC2 Early installation and rollback](EARLY_RC2.md) · Verify signed assets before testing. The 118 lab-only roles still require synthetic data.
+
+[Installazione e ripristino RC2 Early](EARLY_RC2.md) · Verificare le firme prima delle prove. Per i 118 ruoli di laboratorio usare solo dati sintetici.
+
 ## r647 · [Paired verification / Verifica congiunta](QUALIFICATION_R647.md)
 
 Use the original eight ZIPs from the two successful workflows on one commit. Check the 180 module hashes and the exact 118 lab-only roles before accepting the technical trial.

@@ -1,10 +1,11 @@
 Name:           multi-backup-rust
 Version:        0.1.0
-Release:        534.preview%{?dist}
+Release:        648.rc2%{?dist}
 Summary:        Native Rust encrypted multi-provider backup desktop (preview)
 License:        EUPL-1.2
 URL:            https://github.com/desalvo/multi-backup
 BuildArch:      x86_64
+Source90:       Pillow-13.0.0.zip
 Source0:        MultiBackupRust
 Source1:        multi-backup-native
 Source2:        LICENSE
@@ -31,6 +32,7 @@ packages. This package is an early preview, not a signed stable build.
 %prep
 %build
 %install
+install -Dpm0644 %{SOURCE90} %{buildroot}%{_datadir}/%{name}/offline/Pillow-13.0.0.zip
 install -Dpm 0755 %{SOURCE0} %{buildroot}%{_bindir}/multi-backup-rust
 install -Dpm 0755 %{SOURCE1} %{buildroot}%{_bindir}/multi-backup-native
 install -Dpm 0755 %{SOURCE5} %{buildroot}%{_bindir}/multi-backup-cloud-cache-view
@@ -49,6 +51,7 @@ install -Dpm 0644 %{SOURCE4} %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/
 [ "$(%{buildroot}%{_bindir}/multi-backup-cloud-lazy-fuse --protocol-version)" = MBR2 ]
 
 %files
+%{_datadir}/%{name}/offline/Pillow-13.0.0.zip
 %{_bindir}/multi-backup-rust
 %{_bindir}/multi-backup-native
 %{_bindir}/multi-backup-cloud-cache-view

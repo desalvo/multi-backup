@@ -46,9 +46,9 @@ XZ_INPUTS = {
     },
 }
 PLATFORMS = {
-    "ubuntu-amd64": "multi-backup-rust-rc-0.1.0~rc0.r217+ubuntu24.04-amd64.deb",
-    "macos-arm64": "multi-backup-r217-rc-preview-macos-arm64.dmg",
-    "macos-x86_64": "multi-backup-r217-rc-preview-macos-x86_64.dmg",
+    "ubuntu-amd64": "multi-backup-rust-rc-0.1.0~rc2.r648+ubuntu24.04-amd64.deb",
+    "macos-arm64": "multi-backup-0.1.0-rc2-r648-macos-arm64.dmg",
+    "macos-x86_64": "multi-backup-0.1.0-rc2-r648-macos-x86_64.dmg",
     "windows-x64": "multi-backup-rust-preview-windows-x64.exe",
 }
 NOTICES = {
@@ -60,7 +60,8 @@ NOTICES = {
 }
 WIN_NOTICES = {("bin/" if name != "LICENSE" else "") + name: path for name, path in NOTICES.items()}
 WIN_NOTICES["Mesa-LLVMpipe-NOTICE.txt"] = "packaging/windows/mesa-llvmpipe-notice.txt"
-WIN_FILES = set(WIN_NOTICES) | {
+
+WIN_FILES = {"bin/Pillow-13.0.0.zip"} | set(WIN_NOTICES) | {
     "MultiBackupRust.exe", "opengl32.dll", "README.md", "README.IT.md",
     "bin/age.exe", "bin/age-keygen.exe", "bin/gh.exe", "bin/git-lfs.exe",
     "bin/multi-backup-native.exe",
@@ -70,12 +71,14 @@ MAC_BIN = "Contents/Resources/bin/"
 MAC_PROGRAMS = {"Contents/MacOS/Multi Backup"} | {
     MAC_BIN + f for f in ("multi-backup-native", "multi-backup-biometric", "age", "age-keygen", "gh", "git-lfs")
 }
-MAC_FILES = set(MAC_NOTICES) | MAC_PROGRAMS | {
+
+MAC_FILES = {"Contents/Resources/Pillow-13.0.0.zip"} | set(MAC_NOTICES) | MAC_PROGRAMS | {
     "Contents/Info.plist", "Contents/_CodeSignature/CodeResources", "Contents/Resources/MultiBackup.icns",
 }
 DEB_NOTICES = {"usr/share/doc/multi-backup-rust-rc/copyright": "LICENSE",
                "usr/share/doc/multi-backup-rust-rc/THIRD-PARTY-NOTICES.txt": OBS["NOTICE"]}
-DEB_FILES = set(DEB_NOTICES) | {
+
+DEB_FILES = {"usr/share/multi-backup-rust-rc/offline/Pillow-13.0.0.zip"} | set(DEB_NOTICES) | {
     "usr/bin/multi-backup-agent", "usr/bin/multi-backup-native", "usr/bin/multi-backup-rust",
     "usr/share/applications/multi-backup-rust.desktop", "usr/share/icons/hicolor/256x256/apps/multi-backup-rust.png",
 }
@@ -357,6 +360,10 @@ def validate_files(files, platform):
         keys = {"sha256", "bytes"}
         require(type(row) is dict and type(row.get("bytes")) is int and 0 < row["bytes"] <= LIMIT
                 and re.fullmatch("[0-9a-f]{64}", row["sha256"]), "Invalid file metadata")
+        if name.endswith("/Pillow-13.0.0.zip"):
+            pins = json.loads((ROOT / "scripts/early/pillow.json").read_bytes())
+            key = "linux-amd64" if platform == "ubuntu-amd64" else platform
+            require(row["sha256"] == pins[key]["zip"], "Incorrect offline Pillow wheel")
         if name in notices:
             keys.add("notice_source")
             # Windows checkout may use CRLF. Compare exact byte counts and

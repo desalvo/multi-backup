@@ -743,8 +743,11 @@
   {
     "id": "MB-08",
     "title": "Verify the new commit with verify-lab-pair.py after both workflows succeed. Require 180 matching module digests, 70 full and incremental pairs, 286 denials and six media restores per workflow.",
-    "status": "in_progress",
+    "status": "done",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/7af6389e1633d69007da933152d836de4a2293ba",
+      "https://github.com/desalvo/multi-backup/actions/runs/52714028463",
+      "https://github.com/desalvo/multi-backup/actions/runs/52714028635",
       "https://github.com/desalvo/multi-backup/commit/ad80e6a9445e8798578536c8ac58c3f88c3d116a",
       "https://github.com/desalvo/multi-backup/actions/runs/52665566317/job/162999386708",
       "https://github.com/desalvo/multi-backup/actions/runs/52665566317/job/163000014629",
@@ -757,6 +760,19 @@
       "scripts/ci/lab-generations.py",
       "tests/test_lab_production.py",
       "docs/QUALIFICATION_R646.md"
+    ]
+  },
+  {
+    "id": "MB-09",
+    "status": "in_progress",
+    "title": "Verify RC2 Early on the exact source. Require all CI, paired receipts, 118 admin denials, 180 ELF identities, signed package metadata and readback of both registries. Keep live provider scope separate.",
+    "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/7af6389e1633d69007da933152d836de4a2293ba",
+      "https://github.com/desalvo/multi-backup/actions/runs/52714028463",
+      "https://github.com/desalvo/multi-backup/actions/runs/52714028635",
+      "docs/EARLY_RC2.md",
+      ".github/workflows/early-rc2.yml",
+      "tests/test_early_rc2.py"
     ]
   }
 ]

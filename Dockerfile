@@ -19,7 +19,14 @@ COPY deploy/lxc/allowlist.rs /build/lxc-allowlist.rs
 RUN rustc --edition=2021 --test /build/lxc-allowlist.rs -o /tmp/lxc-allowlist-tests && /tmp/lxc-allowlist-tests \
     && rustc --edition=2021 -O /build/lxc-allowlist.rs -o /build/rust-server/target/release/multi-backup-net-allowlist
 
+FROM builder AS offline-wheel
+RUN apt-get update && apt-get install -y --no-install-recommends python3 curl
+ARG TARGETARCH
+COPY scripts/early/pillow_rc.py scripts/early/pillow.json scripts/early/PILLOW-NOTICE.txt /build/offline/
+RUN python3 /build/offline/pillow_rc.py "debian12-$TARGETARCH" /build/wheel
+
 FROM debian:bookworm-slim
+COPY --from=offline-wheel /build/wheel/ /usr/share/multi-backup-server/offline/
 ARG GITHUB_SHA=local
 LABEL org.opencontainers.image.revision="${GITHUB_SHA}"
 RUN apt-get update && apt-get install -y --no-install-recommends age ca-certificates tini \

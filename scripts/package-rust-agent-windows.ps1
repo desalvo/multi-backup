@@ -18,6 +18,8 @@ $chocoDir=if ($env:ChocolateyInstall) { $env:ChocolateyInstall } else { 'C:\Prog
 $ageHome=Join-Path $chocoDir 'lib/age.portable/tools'
 $stage=Join-Path (Get-Location) 'dist-agent-windows'
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
+python -I scripts/early/pillow_rc.py windows-x64 $stage
+if ($LASTEXITCODE -ne 0) { throw 'Offline wheel failed verification' }
 Copy-Item $agent (Join-Path $stage 'multi-backup-agent.exe')
 foreach ($name in @('age.exe','age-keygen.exe')) {
   $candidate=Get-ChildItem $ageHome -File -Filter $name -Recurse | Select-Object -First 1

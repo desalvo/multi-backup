@@ -63,10 +63,10 @@ jobs:
           if [ "${{ matrix.format }}" = deb ];then
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-              ca-certificates curl build-essential git pkg-config libssl-dev \
+              ca-certificates curl python3 build-essential git pkg-config libssl-dev \
               cmake clang perl dpkg-dev file age postgresql-client
           else
-            dnf install -y ca-certificates curl-minimal gcc gcc-c++ make tar git \
+            dnf install -y ca-certificates curl-minimal python3 gcc gcc-c++ make tar git \
               pkgconf-pkg-config openssl-devel cmake clang perl rpm-build \
               findutils shadow-utils
           fi
