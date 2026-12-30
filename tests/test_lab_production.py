@@ -4,6 +4,8 @@ import copy
 import os
 import runpy
 import shutil
+import subprocess
+from unittest import mock
 import sys
 import tempfile
 import unittest
@@ -48,6 +50,19 @@ def fixture():
 
 
 class Laboratory(unittest.TestCase):
+    def test_timeout_never_counts_as_denial_or_echoes_arguments(self):
+        import traceback
+        args = ["command", "private-argument"]
+        for reject in (True, False):
+            with mock.patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired(args, 60)):
+                try:
+                    LAB["run"](args, reject=reject)
+                except ValueError as exc:
+                    self.assertIn("timed out", str(exc))
+                    self.assertNotIn(args[1], traceback.format_exc())
+                else:
+                    self.fail("Timeout was accepted")
+
     def test_exact_context_and_replay(self):
         _, ctx, observed = fixture()
         used = set()
@@ -148,6 +163,7 @@ class Laboratory(unittest.TestCase):
                 "module_sha256",
                 "signer_sha256",
                 "role_archives",
+                "versioned_lab",
             ):
                 with self.subTest(key=field), self.assertRaises(ValueError):
                     LAB["verify"](META, {**row, field: "other"})
@@ -198,3 +214,95 @@ class Laboratory(unittest.TestCase):
             ]
             self.assertIn("refs/heads/main", condition)
             self.assertNotIn(GATE["BRANCH"], condition)
+
+
+GEN = GATE["RC"]["script"]("lab-generations")
+
+
+def generations(name):
+    """Synthetic unit test records, without a package signature."""
+    full, delta = [LAB["digest"](b) for b in GEN["exports"](META, name)]
+    proof = dict(
+        roles=list(GEN["ROLES"][name]),
+        generations=[
+            dict(kind="full", id="1"*64, parent=None, chunks=["2"*64, "3"*64],
+                 manifest_sha256="4"*64, restored_sha256=full),
+            dict(kind="incremental", id="5"*64, parent="1"*64, chunks=["2"*64, "6"*64],
+                 manifest_sha256="7"*64, restored_sha256=delta),
+        ],
+        denied=list(GEN["DENIED"]),
+    )
+    if name in GEN["MEDIA"]:
+        proof["offline_r_out_sha256"] = full
+        proof["denied"].append("media_overwrite")
+    return proof
+
+
+class VersionedRecovery(unittest.TestCase):
+    def test_exact_membership_and_partial_grants(self):
+        inventory = GATE["PKG"]["inventory"]()
+        rows = {}
+        for name, roles in inventory.items():
+            extra = GEN["ROLES"].get(name, [])
+            self.assertLessEqual(set(extra), set(roles))
+            rows[name] = dict(family="test", recovery_fixture=None, scope=None,
+                              eligible=sorted(set(roles) - set(extra)), excluded_preview=extra)
+        result = GEN["scope"](rows)
+        self.assertEqual((result["eligible_roles"], result["service_eligible_roles"],
+                          result["lab_only_roles"], result["excluded_preview_roles"]),
+                         (284, 166, 118, 0))
+        for name in ("pbs", "github"):
+            self.assertEqual(result["providers"][name]["lab_only"], ["r-out"])
+        rows["github"].update(eligible=["r-out"], excluded_preview=["b-in"])
+        with self.assertRaises(ValueError):
+            GEN["scope"](rows)
+
+    def test_two_generations_reject_replay_and_substitution(self):
+        observed = generations("afs")
+        used = set()
+        GEN["validate"](META, "afs", observed, used)
+        with self.assertRaises(ValueError):
+            GEN["validate"](META, "afs", observed, used)
+        for label in META:
+            with self.subTest(key=label), self.assertRaises(ValueError):
+                GEN["validate"]({**META, label: "different"}, "afs", observed, set())
+        with self.assertRaises(ValueError):
+            GEN["validate"](META, "icloud", observed, set())
+        for field in ("id", "kind", "parent", "chunks", "manifest_sha256", "restored_sha256"):
+            changed = copy.deepcopy(observed)
+            full, delta = changed["generations"]
+            delta[field] = full[field]
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                GEN["validate"](META, "afs", changed, set())
+        for change in (dict(denied=observed["denied"][:-1]), dict(roles=["b-in"]),
+                       dict(service_approved=True)):
+            with self.assertRaises(ValueError):
+                GEN["validate"](META, "afs", {**observed, **change}, set())
+
+    def test_signed_matrix_requires_both_architectures(self):
+        with self.assertRaises(ValueError):
+            GEN["check"](META, [])
+
+    def test_offline_media_and_no_overwrite_required(self):
+        for name in ("ovirt", "pbs", "proxmox"):
+            with self.subTest(name=name):
+                observed = generations(name)
+                GEN["validate"](META, name, observed, set())
+                for field in ("offline_r_out_sha256", "denied"):
+                    changed = copy.deepcopy(observed)
+                    del changed[field]
+                    with self.assertRaises(ValueError):
+                        GEN["validate"](META, name, changed, set())
+
+    def test_unsafe_recovery_rejected(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw).resolve()
+            data = root / "data.bin"
+            data.write_bytes(b"exact")
+            with self.assertRaises(ValueError):
+                GEN["compare_file"](root, data.name, b"wrong")
+            self.assertEqual(GEN["compare_file"](root, data.name, b"exact"),
+                             LAB["digest"](b"exact"))
+            os.link(data, root / "alias")
+            with self.assertRaises(ValueError):
+                GEN["compare_file"](root, data.name, b"exact")

@@ -115,7 +115,9 @@ def check_policy(rows, gate):
               for key in ("legacy", "expansion")}
     same(policy, dict(channel="technical-rc-unsigned", branch=BRANCH, mandatory_software_families=len(gate["jobs"]),
                       linux_package_targets=["aarch64", "x86_64"], scoped_roles=counts,
-                      excluded_preview_roles=sum(len(x["excluded_preview"]) for x in rows.values()),
+                      lab_profile=script("lab-generations")["PROFILE"],
+                      lab_only_roles=sum(len(x["excluded_preview"]) for x in rows.values()),
+                      excluded_preview_roles=0,
                       production_qualified=False, release_authorized=False, formal_agid_approvals_issued=0),
          "technical scope policy")
 
@@ -138,6 +140,9 @@ def verify(receipts, evidence):
     inventory = packages["inventory"]()
     proof = receipt("signed-candidate-package-matrix", "candidate-package-matrix.json")
     matrix(proof, packages, inventory, meta)
+    generations = script("lab-generations")
+    generations["check"](meta, proof["providers"])
+    script("trial-sbom")["cohort"](proof["providers"], inventory)
     windows(receipt("windows-unix-pg16-proof", "windows-unix.json"), identity)
     recovered = receipt("scoped-provider-recovery", "provider-recovery.json")
     routes = recovery(recovered, identity)
@@ -159,10 +164,8 @@ def verify(receipts, evidence):
     catalog = {p["id"]: p["ready_scope"] for p in read(evidence / "catalog.json")}
     rows = partition(read(evidence / "PROVIDER-STATUS-ALL.json"), inventory, catalog, routes)
     check_policy(rows, gate)
-    return dict(identity, schema=1, channel="technical-rc-unsigned", production_qualified=False,
-                release_authorized=False, approvals_issued=0, providers=rows,
-                eligible_roles=sum(len(x["eligible"]) for x in rows.values()),
-                excluded_preview_roles=sum(len(x["excluded_preview"]) for x in rows.values()),
+    return dict(identity, **generations["scope"](rows), channel="technical-rc-unsigned", production_qualified=False,
+                release_authorized=False, approvals_issued=0,
                 receipt_sha256=files, linux_ci_wheels=len(wheels["wheels"]),
                 agid_regressions=tests["individual_tests"],
                 pending_formal_reviews=index["pending"], package_tests=proof["native_tests"],
@@ -180,8 +183,8 @@ def main():
     with (args.evidence / "TECHNICAL-SCOPE.json").open("x", encoding="utf-8") as dest:
         json.dump(report, dest, sort_keys=True, indent=2)
         dest.write("\n")
-    print("PASS technical trial only", report["eligible_roles"], "bounded roles,",
-          report["excluded_preview_roles"], "Preview roles excluded")
+    print("PASS technical trial only", report["eligible_roles"], "laboratory roles,",
+          report["lab_only_roles"], "limited to synthetic data")
 
 
 if __name__ == "__main__":

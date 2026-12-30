@@ -56,13 +56,15 @@ def module_index(rows, matrix):
     result = []
     for p in targets:
         row = by_id[p["id"]]
-        scope = {k: "trial" for k in row["eligible"]}
-        require(not set(scope).intersection(row["preview"]), "Conflicting role scope")
-        scope.update({k: "preview" for k in row["preview"]})
+        scope = {k: "bounded" for k in row["service_eligible"]}
+        require(not set(scope).intersection(row["lab_only"]), "Conflicting role scope")
+        scope.update({k: "preview" for k in row["lab_only"]})
+        same(sorted(scope), row["lab_qualified"], "laboratory roles")
         same(sorted(scope), sorted(p["roles"]), "module roles")
         same(row["trial_module_sha256"][p["arch"]], p["module_sha256"], "architecture digest")
         for role, status in sorted(scope.items()):
-            result.append(dict(provider=p["id"], target=p["arch"], role=role, status=status,
+            result.append(dict(provider=p["id"], target=p["arch"], role=role, status="lab_qualified",
+                               service=status, versioned_recovery=role in row["lab_only"],
                                module_sha256=p["module_sha256"], package_sha256=p["package_sha256"],
                                signer_sha256=p["signer_sha256"], native_suite=p["native_suite"],
                                missing_production=sorted(row["missing_production_evidence"])))

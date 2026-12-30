@@ -77,7 +77,10 @@ def assemble(platforms, lxc, evidence, sha, out):
                 or proof["run_id"] != report["run_id"] or proof["run_attempt"] != report["run_attempt"]
                 or report["lifecycle"] != "success" or report["ram_fuse"] != "success"
                 or len(proof["providers"]) != 90 or proof["package_recoveries"] != 180
-                or proof["eligible_roles"] + proof["excluded_preview_roles"] != 284):
+                or proof.get("schema") != 2 or proof["eligible_roles"] != 284
+                or proof["lab_only_roles"] != 118 or proof["service_eligible_roles"] != 166
+                or proof["lab_profile"] != "native-versioned-recovery-v1"
+                or type(proof["excluded_preview_roles"]) is not int or proof["excluded_preview_roles"] != 0):
             raise ValueError("Unverified trial")
     records = platform.verify(platforms, sha)
     if (lxc / "SOURCE_SHA").read_text().strip() != sha:
@@ -124,6 +127,8 @@ def assemble(platforms, lxc, evidence, sha, out):
         "version": "0.1.0", "channel": "technical-rc-unsigned" if trial else "rc", "source_sha": sha,
         "run_attempt": report.get("run_attempt"), "production_qualified": False,
         "release_authorized": False, "technical_scope_sha256": hashlib.sha256(scope_bytes).hexdigest() if trial else None,
+        **({k: proof[k] for k in ("lab_profile", "lab_only_roles", "service_eligible_roles",
+                                 "eligible_roles")} if trial else {}),
         "run_id": report["run_id"], "rc_software_qualified": True,
         "stable_release_certified": False, "physical_hardware_required": False,
         "assets": assets, "field_evidence": {k: v for k, v in report.items()
@@ -135,8 +140,8 @@ def assemble(platforms, lxc, evidence, sha, out):
         shutil.copyfile(HERE.parents[1] / "docs/TECHNICAL_RC.md", out / "TECHNICAL_RC.md")
         shutil.copyfile(HERE.parents[1] / "docs/SERVER_TRIAL_R614.md", out / "SERVER_TRIAL_R614.md")
     (out / "README.txt").write_text(
-        ("UNSIGNED TECHNICAL TRIAL ONLY. Preview excluded. Read TECHNICAL_RC.md and TECHNICAL-SCOPE.json.\n"
-         "RC TECNICA NON FIRMATA. Preview escluse. Uso di laboratorio, nessun rilascio o uso in produzione.\n"
+        ("UNSIGNED TECHNICAL TRIAL. 284 lab roles. 118 restricted to synthetic data. Read TECHNICAL_RC.md and TECHNICAL-SCOPE.json.\n"
+         "RC TECNICA NON FIRMATA. 284 ruoli di laboratorio, 118 solo su dati sintetici. Uso di laboratorio, nessun rilascio o uso in produzione.\n"
          if trial else "") +
         "Multi Backup 0.1.0 software-qualified RC candidate\n"
         "Native installers and LXC archives built and tested at the recorded SHA.\n"

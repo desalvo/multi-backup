@@ -1,3 +1,9 @@
+## r646 · [Versioned recovery / Recupero di due versioni](QUALIFICATION_R646.md)
+
+Require the two-generation lab on the 118 additional roles and the signed receipts on both native architectures. Check the schema 2 scope before using any role. Service limits remain unchanged.
+
+Richiedere la prova di due versioni per i 118 ruoli aggiuntivi e le ricevute firmate su entrambe le architetture native. Consultare lo schema 2 prima di usare un ruolo. Restano i limiti dei servizi.
+
 ## r645 · [Mac installer retries / Riavvio degli installer Mac](QUALIFICATION_R645.md)
 
 Retry only isolated Go DNS timeouts. Require the exact vault desktop proof on production RC pushes. Keep packaging retries separate from laboratory receipts.

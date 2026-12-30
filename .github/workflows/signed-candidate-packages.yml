@@ -18,6 +18,7 @@ on:
       - "rust/Cargo.lock"
       - "scripts/ci/signed-candidate-packages.py"
       - "scripts/ci/lab-role-data.py"
+      - "scripts/ci/lab-generations.py"
       - "scripts/ci/lab-production.py"
       - "tests/test_lab_production.py"
       - ".github/workflows/signed-candidate-packages.yml"

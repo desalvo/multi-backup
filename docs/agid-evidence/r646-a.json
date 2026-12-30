@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-30",
+  "source_sha256": "57ba59400a2186f83cf6859acc3993e9f2320c3d80c35056a9794ac38d2059ea",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Responsabilità e requisiti di recupero per la prova tecnica r646 su dati sintetici.",
+      "rationale": "Per i punti 6.1, 6.3 e 6.10 ho confrontato i casi di abuso con i compiti assegnati. Il responsabile del client deve proteggere il percorso e conservare entrambe le copie. Al server spettano le autorizzazioni per sito e la revoca fra repliche. Il responsabile dei moduli verifica la provenienza del pacchetto recuperato e il diniego prima di avviare il processo. Chi prepara la build deve distinguere i 118 ruoli ammessi solo su dati sintetici dai 166 con operazioni circoscritte. Lo schema 2 conserva la distinzione anche per GitHub e PBS, ai quali si aggiunge solo R-Out. Superati i 19 test associati.",
+      "required": "Registrare le prove pratiche dei responsabili nel registro privato del titolare. Mantenere separati i controlli sull’accesso ai servizi, sulle firme di distribuzione e sulla pubblicazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R646.md",
+        "docs/TECHNICAL_RC.md",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/technical-candidate.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_lab_production.py",
+        "tests/test_verify_technical_rc.py",
+        "AGENTS.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Revisione del contenuto indicizzato rispetto a 37c928fc90f5b9eadc258b9edfeed768e0e119ec, in sessione distinta dallo sviluppo.",
+      "rationale": "Per i punti 6.4, 6.6 e 6.7 ho controllato il PDF A e confrontato la sua estrazione con il testo consultato. Ho ricalcolato l’impronta dai 1.418 file inclusi nell’indice Git, con i rispettivi modi e la matrice normalizzata. Coincide con il validatore. Ogni firma comprende esecuzione, tentativo, sorgente e osservazioni del modulo. Ho verificato le firme storiche dei due flussi r645. Il nuovo controllo respinge la matrice precedente perché mancano le prove sulle due versioni. Il verificatore rifiuta anche dichiarazioni aggiuntive nel manifesto o nel perimetro tecnico. Superati i 16 test mappati.",
+      "required": "Controllare le esecuzioni originali e la provenienza delle ricevute sulla r646. Un firmatario temporaneo dipende dall’integrità del runner. Prima della distribuzione verificare separatamente provenienza dei pareri e protezione del ramo.",
+      "evidence": [
+        "docs/QUALIFICATION_R646.md",
+        "docs/TECHNICAL_RC.md",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/technical-candidate.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_lab_production.py",
+        "tests/test_verify_technical_rc.py",
+        "docs/AGID_AUTOMATION.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/trial-sbom.py",
+        ".github/workflows/signed-candidate-packages.yml",
+        "tests/test_agid_review_index.py",
+        "tests/test_review_history.py",
+        "tests/test_assurance_cycle.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Regressioni delle interfacce già esaminate e controllo locale del nuovo esercizio di recupero r646.",
+      "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre rapporti r632, inclusi il rifiuto del secondo nome su NTFS, la revoca di sessione su due repliche e il blocco del processo dopo la revoca del firmatario. Ho verificato le variazioni della prova e dei controlli sulle ricevute. Superati 96 test mappati e 79 complementari. In una prova preliminare con la CLI Linux x86-64 della r645, verificata contro l’inventario, ho esercitato il motore locale su 32 serie sintetiche. Ho controllato il recupero dell’incrementale e del completo e 128 rifiuti per base estranea, identità errata, manifesto sostituito o sovrascrittura. Il timeout simulato interrompe il test senza riportare gli argomenti. La prova locale riguarda il motore condiviso. Restano esclusi l’accesso ai fornitori e il penetration test esterno.",
+      "required": "Ripetere la CI sul commit finale. In ciascun flusso verificare sulle due architetture Linux le 70 coppie, i sei recuperi offline tramite Proxmox, PBS e oVirt e i 286 rifiuti. Mantenere i limiti relativi alle API e all’avvio dei guest.",
+      "evidence": [
+        "docs/QUALIFICATION_R646.md",
+        "docs/TECHNICAL_RC.md",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/technical-candidate.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_lab_production.py",
+        "tests/test_verify_technical_rc.py",
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R633.md",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/assemble-rc-r236.py",
+        "tests/test_assemble_rc_r236.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_expansion_requalification.py",
+        "tests/test_candidate_cycle.py",
+        "tests/test_module_schedule.py",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_rc_security_r214.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_agid_security.py",
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Rischio residuo MB-58 e gestione degli errori del laboratorio sul ramo autorizzato.",
+      "rationale": "Per i punti 6.2 e 6.8 ho verificato i due manifest e la risoluzione di Pillow 13.0.0 registrata nella prova precedente. La scansione lessicale non ha trovato riferimenti diretti a ImageMath e lascia aperto il rischio di chiamate indirette. Il riesame a monte del 30 dicembre è documentato nella r645. Ho verificato localmente la logica di accettazione con risposte simulate. I 18 test associati sono riusciti, compresi i casi di correzione disponibile, avviso aggiuntivo, versione diversa e scadenza. La r646 non cambia le dipendenze né estende la deroga.",
+      "required": "Ripetere in CI i due audit e il controllo della versione stabile. Revocare la deroga a ogni cambiamento del rischio e comunque entro il 6 gennaio 2027 alle 00 UTC. Conservare il blocco della distribuzione.",
+      "evidence": [
+        "docs/QUALIFICATION_R646.md",
+        "docs/TECHNICAL_RC.md",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/technical-candidate.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_lab_production.py",
+        "tests/test_verify_technical_rc.py",
+        "docs/QUALIFICATION_R645.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "scripts/ci/lab-role-data.py",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_security_audit_summary.py"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "APPROVE",
+      "scope": "Tracciabilità delle dipendenze e separazione dei ruoli nell’inventario della candidata tecnica.",
+      "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato che il registro e la distinta r646 distinguano i ruoli di laboratorio, i limiti dei servizi e le prove mancanti per la produzione. Ho confrontato i tre lockfile e gli inventari r645 con le impronte di 555 archivi Rust e 16 pacchetti Python. Ho ricalcolato l’impronta dello ZIP e dei sette pacchetti e riprodotto le 1.831 voci CycloneDX dagli inventari nativi, OCI, LXC e dei moduli. Le 180 impronte dei moduli coincidono fra i due flussi r645, ciascuno con dodici chiavi temporanee. Superati i 107 test mappati. Le misure della build r645 rimangono storiche.",
+      "required": "Verificare il nuovo ZIP, le quattro famiglie di ricevute, gli inventari e la distinta nel medesimo tentativo della CI integrata. Confrontare i binari fra i due flussi sul commit finale. Restano separati i controlli sulle licenze, sul caricamento effettivo e sulle firme di distribuzione.",
+      "evidence": [
+        "docs/QUALIFICATION_R646.md",
+        "docs/TECHNICAL_RC.md",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/technical-candidate.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_lab_production.py",
+        "tests/test_verify_technical_rc.py",
+        "docs/QUALIFICATION_R636.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/trial-sbom.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/locked-component-inventory.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/runtime-inventory.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_platform_artifacts_r217.py",
+        "tests/test_lxc_private_age.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_component_notices.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_trial_sbom.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

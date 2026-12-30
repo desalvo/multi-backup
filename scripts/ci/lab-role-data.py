@@ -48,7 +48,11 @@ def payload(context, seed):
 
 
 def run(argv, reject=False):
-    result = subprocess.run(argv, capture_output=True, timeout=60, check=False)
+    try:
+        result = subprocess.run(argv, capture_output=True, timeout=60, check=False)
+    except subprocess.TimeoutExpired:
+        # Keep runner paths, key locations and public recipients out of the traceback.
+        raise ValueError("Native laboratory operation timed out") from None
     require(
         result.returncode == (2 if reject else 0), "Unexpected native archive result"
     )

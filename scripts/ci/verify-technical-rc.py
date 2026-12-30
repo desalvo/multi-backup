@@ -123,9 +123,8 @@ def check_roles(readiness, proof, gate):
     inventory = script("signed-candidate-packages")["inventory"]()
     rows = TRIAL["partition"](data, inventory, {p["id"]: p["ready_scope"] for p in catalog}, routes)
     TRIAL["check_policy"](rows, gate)
-    same(proof["providers"], rows, "per-provider role boundaries and recovery routes")
-    for key, field in (("eligible_roles", "eligible"), ("excluded_preview_roles", "excluded_preview")):
-        same(proof[key], sum(len(row[field]) for row in rows.values()), key)
+    for key, value in script("lab-generations")["scope"](rows).items():
+        same(proof.get(key), value, "lab and service scope " + key)
 
 
 def check_controls(controls, index, proof):
@@ -208,7 +207,10 @@ def check_receipts(proof, root):
     meta = dict(source_sha=identity["source_commit"], run_id=identity["run_id"],
                 run_attempt=identity["run_attempt"], scope=proof["package_test_signer"])
     packages = script("signed-candidate-packages")
-    TRIAL["matrix"](matrix, packages, packages["inventory"](), meta)
+    inventory = packages["inventory"]()
+    TRIAL["matrix"](matrix, packages, inventory, meta)
+    script("trial-sbom")["cohort"](matrix["providers"], inventory)
+    script("lab-generations")["check"](meta, matrix["providers"])
     same(proof["package_tests"], matrix["native_tests"], "native test count")
     details = check_recovery(lab, identity, matrix)
     details["package_tests_ignored"] = matrix["native_ignored"]
@@ -254,12 +256,24 @@ def check_evidence(docs, hashes, sizes, sha, run, attempt, receipts=None):
         same(proof["pending_formal_reviews"], sorted(reviews["validate"](matrix, ROOT)), "reviews")
     same(proof["package_recoveries"], 180, "package recoveries")
     same(proof["windows_cases"], 34, "Windows cases")
-    same(proof["schema"], 1, "scope schema")
-    # r618 records these counts only in the external receipts.
-    if "package_tests_ignored" in proof or "recovery_modules_matched" in proof:
-        same(proof.get("recovery_modules_matched"), 21, "recovery module count")
-        require(type(proof.get("package_tests_ignored")) is int
-                and proof["package_tests_ignored"] >= 0, "Invalid ignored test count")
+    same(proof["schema"], 2, "scope schema")
+    # Reject extra claims even when all role counts and file hashes still match.
+    common = {"channel", "eligible_roles", "lab_only_roles", "lab_profile", "service_eligible_roles",
+              "production_qualified", "release_authorized", "run_attempt", "run_id"}
+    require(proof.keys() == common | {
+        "agid_regressions", "approvals_issued", "excluded_preview_roles", "linux_ci_wheels",
+        "migration", "package_recoveries", "package_test_signer", "package_tests",
+        "package_tests_ignored", "pending_formal_reviews", "providers", "receipt_sha256",
+        "recovery_modules_matched", "schema", "source_commit", "windows_cases",
+    } and manifest.keys() == common | {
+        "assets", "field_evidence", "physical_hardware_required", "rc_software_qualified",
+        "source_sha", "stable_release_certified", "technical_scope_sha256", "version",
+    } and manifest["physical_hardware_required"] is False, "Unexpected trial fields")
+    for key in ("lab_profile", "lab_only_roles", "service_eligible_roles", "eligible_roles"):
+        same(manifest.get(key), proof[key], "manifest " + key)
+    same(proof["recovery_modules_matched"], 21, "recovery module count")
+    require(type(proof["package_tests_ignored"]) is int
+            and proof["package_tests_ignored"] >= 0, "Invalid ignored test count")
     require(proof["package_test_signer"] == "disposable_ci_signer"
             and type(proof["package_tests"]) is int and proof["package_tests"] >= 180
             and type(proof["agid_regressions"]) is int and proof["agid_regressions"] > 0,
@@ -269,6 +283,7 @@ def check_evidence(docs, hashes, sizes, sha, run, attempt, receipts=None):
          static_removed_roles=284, fully_migrated=0, migration_role_counts={"dynamic_candidate": 284}),
          "dynamic inventory")
     result = {k: proof[k] for k in ("source_commit", "run_id", "run_attempt", "eligible_roles",
+                                    "lab_profile", "lab_only_roles", "service_eligible_roles",
                                     "excluded_preview_roles", "agid_regressions", "package_tests")}
     result.update(check_receipts(proof, receipts))
     result["external_receipts_checked"] = receipts is not None

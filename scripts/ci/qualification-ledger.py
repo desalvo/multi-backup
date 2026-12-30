@@ -107,9 +107,10 @@ def module_rows(scope, matrix, recovery, qualification):
     results = []
     for name, status in sorted(q.items()):
         role_status = scope["providers"][name]
-        same(status["covered"], role_status["eligible"], "eligible roles")
-        same(status["preview"], role_status["excluded_preview"], "excluded roles")
+        same(status["covered"], role_status["service_eligible"], "bounded service roles")
+        same(status["preview"], role_status["lab_only"], "lab-only roles")
         roles = sorted(status["covered"] + status["preview"])
+        same(roles, role_status["lab_qualified"], "qualified lab roles")
         modules = {}
         for arch in ARCHES:
             target = positions[name, arch]
@@ -119,7 +120,8 @@ def module_rows(scope, matrix, recovery, qualification):
         route = routes.get(name)
         if route:
             same(route["module_sha256"], modules["x86_64"], "targeted recovery module")
-        results.append({"id": name, "eligible": status["covered"], "preview": status["preview"],
+        results.append({"id": name, "service_eligible": status["covered"], "lab_only": status["preview"],
+                        "lab_qualified": roles,
                         "restored_package_roles": roles, "trial_module_sha256": modules,
                         "targeted_recovery_x86_64": route,
                         "missing_production_evidence": {k: list(migration["RECEIPTS"][k])

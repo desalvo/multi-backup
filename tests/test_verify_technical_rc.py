@@ -65,9 +65,10 @@ def sample():
                 lifecycle="success", ram_fuse="success", technical_trial=True, rc_software_qualified=True,
                 unsigned_candidate_software_gate=True, stable_release_certified=False, **fields,
                 jobs=dict.fromkeys(script("assemble-rc-r236")["REQUIRED_FAMILIES"], "success"))
-    proof = dict(**identity, **limits, source_commit=SHA, schema=1, eligible_roles=166, excluded_preview_roles=118,
+    proof = dict(**identity, **limits, source_commit=SHA, **script("lab-generations")["scope"](rows),
                  approvals_issued=0, package_recoveries=180, package_tests=180, windows_cases=34,
-                 package_test_signer="disposable_ci_signer", providers=rows, agid_regressions=132,
+                 recovery_modules_matched=21, package_tests_ignored=0, linux_ci_wheels=1,
+                 package_test_signer="disposable_ci_signer", agid_regressions=132,
                  pending_formal_reviews=script("check-agid-security")["REQUIRED"],
                  migration=dict(providers=90, roles=284, static_removed_providers=90, static_removed_roles=284,
                                 fully_migrated=0, migration_role_counts={"dynamic_candidate": 284}),
@@ -76,7 +77,9 @@ def sample():
     docs = {name: b"synthetic fixture\n" for name in v["METADATA"]}
     docs.update({name: bytes([i]) * 16384 for i, name in enumerate(sorted(v["ASSETS"]), 1)})
     manifest = dict(**limits, **identity, source_sha=SHA, version="0.1.0", rc_software_qualified=True,
-                    stable_release_certified=False, field_evidence=fields,
+                    lab_profile="native-versioned-recovery-v1", lab_only_roles=118,
+                    eligible_roles=284, service_eligible_roles=166,
+                    stable_release_certified=False, physical_hardware_required=False, field_evidence=fields,
                     assets=[dict(name=n, bytes=len(docs[n]), sha256=digest(docs[n])) for n in sorted(v["ASSETS"])],
                     technical_scope_sha256=digest(encoded(proof)))
     docs.update({"RC-MANIFEST.json": encoded(manifest), "GATE-EVIDENCE.json": encoded(gate),
@@ -113,8 +116,10 @@ class VerifyBundle(unittest.TestCase):
 
     def test_complete_zip_no_extraction_or_assumed_receipts(self):
         result = v["verify"](self.path, self.write(self.docs), SHA, RUN, ATTEMPT)
-        self.assertEqual(result["eligible_roles"], 166)
-        self.assertEqual(result["excluded_preview_roles"], 118)
+        self.assertEqual(result["eligible_roles"], 284)
+        self.assertEqual(result["service_eligible_roles"], 166)
+        self.assertEqual(result["lab_only_roles"], 118)
+        self.assertEqual(result["excluded_preview_roles"], 0)
         self.assertFalse(result["external_receipts_checked"])
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
 
@@ -152,13 +157,16 @@ class VerifyBundle(unittest.TestCase):
             ("TECHNICAL-SCOPE", "package_tests_ignored", -1),
             ("RC-MANIFEST", "stable_release_certified", True), ("TECHNICAL-SCOPE", "approvals_issued", False),
             ("TECHNICAL-SCOPE", "receipt_sha256", {}), ("TECHNICAL-SCOPE", "windows_cases", 32),
+            ("TECHNICAL-SCOPE", "lab_only_roles", 0), ("RC-MANIFEST", "service_eligible_roles", 284),
+            ("TECHNICAL-SCOPE", "lab_profile", "live"), ("TECHNICAL-SCOPE", "schema", 1),
+            ("TECHNICAL-SCOPE", "service_approved", True), ("RC-MANIFEST", "service_approved", True),
             ("TECHNICAL-SCOPE", "providers", "swap"), ("TECHNICAL-SCOPE", "migration", {}),
         ):
             docs = dict(self.docs)
             obj = json.loads(docs[name + ".json"])
             if wrong == "swap":
                 row = obj[key]["github"]
-                row["eligible"], row["excluded_preview"] = row["excluded_preview"], row["eligible"]
+                row["service_eligible"], row["lab_only"] = row["lab_only"], row["service_eligible"]
             else:
                 obj[key] = wrong
             docs[name + ".json"] = encoded(obj)

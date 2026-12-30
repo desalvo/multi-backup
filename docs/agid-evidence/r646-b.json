@@ -1,0 +1,221 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-30",
+  "source_sha256": "57ba59400a2186f83cf6859acc3993e9f2320c3d80c35056a9794ac38d2059ea",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Ingressi del laboratorio e convalida dei risultati di recupero r646.",
+      "rationale": "Ho verificato le 35 sezioni B nel PDF con impronta conforme, confrontando il testo estratto. Per 6.1 e 6.1.6 il programma seleziona nomi e percorsi da un elenco fisso, esige 64 cifre esadecimali minuscole prima di comporre il nome di un manifesto e passa gli argomenti senza shell. I dati attraversano JSON e non alimentano query o parser XML. Per 6.1.3, 6.1.7 e 7.5.9 ho ripetuto i controlli su entità esterne e parametri Proxmox. Sul primo sorgente 39fe06c5 ho riscontrato che service_approved aggiunto al documento di perimetro veniva ignorato. Dopo la correzione, la medesima prova con impronte ricalcolate viene rifiutata. Anche il manifesto richiede l’insieme esatto dei campi.",
+      "required": "Conservare la selezione interna dei percorsi e l’elenco chiuso dei ruoli. Ogni estensione deve essere confrontata con il catalogo dei servizi.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R646.md",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_lab_production.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Separazione fra i permessi di servizio e i ruoli ammessi ai dati sintetici.",
+      "rationale": "Per 5.7.1 e 5.7.5 ho seguito la partizione dal catalogo fino al registro e all’indice dei moduli. Su 284 ruoli, 166 conservano il perimetro di servizio. Gli altri 118 restano limitati al laboratorio, incluso il solo R-Out di GitHub e PBS. Lo scambio di R-Out con B-In fallisce. Il percorso dopo la reinstallazione verifica separatamente la revoca del ruolo, del firmatario e del modulo. Per 6.2.1.3 ho ricontrollato l’isolamento dei siti dopo revoca e il divieto di ripristino per il lettore.",
+      "required": "Non attribuire diritti API in base alla qualifica di laboratorio. Mantenere il controllo sul server, i limiti locali di AFS e iCloud e la verifica indipendente della provenienza.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R646.md",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/technical-candidate.py",
+        "scripts/ci/trial-sbom.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_verify_technical_rc.py",
+        "rust/src/cluster_access.rs",
+        "rust-server/src/security.rs",
+        "docs/RELEASE_QUALIFICATION_POLICY.json"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Identità age temporanee e credenziali di firma del laboratorio Linux.",
+      "rationale": "Per 5.2.3 il workflow usa la sola lettura dei contenuti, disabilita la persistenza delle credenziali nel checkout e riserva sudo all’installazione di age. Per 5.8.1 e 6.3.4 ho verificato i permessi privati delle directory e delle identità durante le prove. Le chiavi monouso risiedono fuori dal deposito cifrato. L’operazione R-Out indica il percorso dell’identità in una richiesta privata. Ho riesaminato il test che esclude il token dai processi Git pubblici.",
+      "required": "Usare host effimeri privi di credenziali reali. Smaltire il disco del runner dopo un arresto forzato. La rimozione dei temporanei non prova la cancellazione fisica delle chiavi.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R646.md",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "rust/plugins/github/src/github_native.rs",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità delle generazioni e vincolo delle osservazioni firmate al tentativo.",
+      "rationale": "Per 5.8.6 la firma Ed25519 comprende il risultato versionato, il ruolo, il modulo, la piattaforma e i dati dell’esecuzione. Il controllo separa dodici firmatari temporanei e verifica l’unicità di identificativi e impronte tra i due sistemi. Le prove hanno respinto il riuso e la sostituzione del manifesto cifrato. Ho presentato al nuovo controllo la matrice firmata r645 con la sua identità originale. È stata rifiutata per assenza di versioned_lab. Per 6.3.1 ho ripetuto le prove della configurazione TLS e riesaminato la protezione dal riuso della sequenza.",
+      "required": "Riconciliare i 180 digest dei moduli fra i due workflow. Il controllo della firma del laboratorio presuppone che il runner che genera la chiave sia integro. Escludere queste chiavi da ogni firma stabile.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R646.md",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/technical-candidate.py",
+        "scripts/ci/trial-sbom.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        "tests/test_ha_patrontls_config.py",
+        "rust/src/agent_protocol.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Confinamento dei file sintetici, ripristino in una directory nuova e gestione degli errori.",
+      "rationale": "Per 5.6 e 6.4.5 le prove usano aree temporanee distinte e file di ingresso creati in esclusiva. Ho verificato il rifiuto di un collegamento simbolico in una directory antenata e del secondo nome fisico di un file. Il ripristino locale Linux usa la pubblicazione senza sostituzione. La prova di sovrascrittura tenta di ripristinare il completo sul contenuto incrementale e ne ricontrolla i byte. Un’interruzione simulata durante l’incrementale ha lasciato vuota l’area temporanea.",
+      "required": "Tenere i processi concorrenti estranei fuori dalle directory di prova. Il confronto Python usa più accessi al percorso. Per la concorrenza reale e NTFS richiedere le prove native della CI.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R646.md",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_windows_unix.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Contenuto dei rapporti, registrazione dei dinieghi e diagnostica degli errori.",
+      "rationale": "Per 5.4.4, 6.4.2 e 6.6 ho verificato che le nuove misure contengano identificativi tecnici, impronte, legami tra versioni e categorie di rifiuto. Ho controllato l’assenza del percorso temporaneo nelle osservazioni locali e ripetuto le prove sugli allegati riservati. Nel primo sorgente 39fe06c5 un timeout simulato includeva il percorso sintetico nel testo dell’errore. Ho ripetuto l’interruzione sul sorgente finale. Il messaggio generico esclude gli argomenti dalla traccia e il timeout non conta come rifiuto atteso.",
+      "required": "Conservare soltanto i riepiloghi previsti. Proteggere i log originali e non esportare richieste, chiavi o dati delle prove.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R646.md",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_lab_production.py",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Dimensioni dei dati, timeout e confine ABI dei moduli.",
+      "rationale": "Per 5.3.5 e 6.5.5 la dimensione massima per versione è 1 MiB più quattro segmenti di 16 KiB. La verifica richiede esattamente due blocchi e controlla dimensioni e impronte. I dati del supporto restano su disco. Le richieste e risposte ABI conservano il limite di 64 KiB. Per 6.4.4 ho verificato i limiti di 30 secondi per il modulo e 60 per il sottoprocesso di prova, con 4 MiB al massimo per la matrice ricevuta. Nessuna modifica al codice unsafe o alle opzioni di compilazione.",
+      "required": "Verificare le protezioni dei binari Linux sulle due architetture e conservare i limiti del job. La cattura Python dell’output dei comandi locali richiede strumenti affidabili e non impone da sola un massimo di byte.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R646.md",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "rust/src/dynamic_task.rs",
+        "rust/src/operation_timeout.rs",
+        "rust/src/chunk_store.rs",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Recupero di due generazioni sintetiche e protezione dalla sostituzione delle destinazioni.",
+      "rationale": "Per 5.1, 5.2.6 e 6.4.5 ho rieseguito i 32 casi senza modulo offline sul binario Linux x86-64 estratto dallo ZIP r645 di impronta verificata, con il programma Python r646. Ho riscontrato 64 ripristini dopo la rimozione della sorgente, 224 identificativi e impronte distinti e 128 rifiuti per base estranea, identità errata, manifesto sostituito e sovrascrittura. Ho esaminato la pubblicazione esclusiva e la selezione del supporto completo per Proxmox, PBS e oVirt. Le 32 prove hanno preceduto la correzione della diagnostica. Ho ripetuto il caso GitHub sul sorgente finale e superato 135 test Python mirati. Ho esaminato il codice Rust senza eseguire le suite Cargo né i tre moduli offline.",
+      "required": "Sul nuovo commit esigere per ogni workflow 70 coppie, sei ripristini offline dei moduli e 286 rifiuti. Verificare lo ZIP originale e i quattro gruppi di ricevute. La prova comune del motore locale lascia fuori le API esterne, l’avvio degli ospiti e il rilascio.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R646.md",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/qualification-ledger.py",
+        "rust/plugins/virtual-storage-common/adapter.rs",
+        "tests/test_lab_production.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_qualification_ledger.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

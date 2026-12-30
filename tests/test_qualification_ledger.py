@@ -94,7 +94,7 @@ class Ledger(unittest.TestCase):
     def setUp(self):
         self.q = dict(providers=[dict(id="p", covered=["b-in"], preview=["r-out"],
                                       missing=list(gate["RECEIPTS"]))])
-        self.scope = dict(providers={"p": dict(eligible=["b-in"], excluded_preview=["r-out"])})
+        self.scope = dict(providers={"p": dict(service_eligible=["b-in"], lab_only=["r-out"], lab_qualified=["b-in", "r-out"])})
         self.matrix = dict(providers=[dict(id="p", arch=k, module_sha256=d * 64,
                             restored_routing=dict(tested_roles=["b-in", "r-out"]))
                             for k, d in zip(ledger["ARCHES"], "ab")])
@@ -103,10 +103,11 @@ class Ledger(unittest.TestCase):
     def rows(self):
         return ledger["module_rows"](self.scope, self.matrix, self.recovery, self.q)
 
-    def test_preview_remains_excluded(self):
+    def test_lab_entry_preserves_service_boundary(self):
         row, = self.rows()
-        self.assertEqual(row["eligible"], ["b-in"])
-        self.assertEqual(row["preview"], ["r-out"])
+        self.assertEqual(row["service_eligible"], ["b-in"])
+        self.assertEqual(row["lab_only"], ["r-out"])
+        self.assertEqual(row["lab_qualified"], ["b-in", "r-out"])
         self.assertEqual(len(row["missing_production_evidence"]), 3)
 
     def test_duplicate_roles_and_different_recovery_build(self):

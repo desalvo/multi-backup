@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [21779b412bdd5e0f7318dfe3e40a61009d4e3237](https://github.com/desalvo/multi-backup/commit/21779b412bdd5e0f7318dfe3e40a61009d4e3237).
+Baseline source commit: [37c928fc90f5b9eadc258b9edfeed768e0e119ec](https://github.com/desalvo/multi-backup/commit/37c928fc90f5b9eadc258b9edfeed768e0e119ec).
 
-r645 retries isolated DNS timeouts during Sigsum installation and checks the mandatory Apple desktop receipt in production release policy before packaging.
+r646 requires versioned native recovery for the 118 additional technical roles across 35 modules. All 284 lab roles must pass on both Linux architectures. Only 166 have bounded service scope.
 
-The r644 integrated ZIP and Linux lab passed. Production attempt 10 failed on the Intel DMG DNS lookup. Require both complete workflows on the new commit and check the new ZIP independently.
+Both r645 workflows passed on attempt 1. Check both new workflows and all four receipt groups on the same commit before accepting r646. No service promotion, merge or publication.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [Two-generation recovery](docs/QUALIFICATION_R646.md)
 
 - [Mac installer retries](docs/QUALIFICATION_R645.md)
 
@@ -38,7 +40,7 @@ The r644 integrated ZIP and Linux lab passed. Production attempt 10 failed on th
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r645-a.json) · [B](docs/agid-evidence/r645-b.json) · [C and D](docs/agid-evidence/r645-c.json)
+- [A](docs/agid-evidence/r646-a.json) · [B](docs/agid-evidence/r646-b.json) · [C and D](docs/agid-evidence/r646-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)
@@ -75,10 +77,11 @@ The r644 integrated ZIP and Linux lab passed. Production attempt 10 failed on th
 - **MB-01** (done) Windows native NTFS and Linux PG16 passed 34 cases with 21 comparisons. Repeat on each integrated source.
 - **MB-02** (in_progress) Recheck MB-58 before the January 6 UTC expiry. The December 30 review found no patched version.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
-- **MB-04** (in_progress) Repeat the Linux software lab on the new source. r640 passed 568 archive checks. Retain the service limits.
+- **MB-04** (in_progress) Repeat the 90-module Linux lab and check 180 binary hashes, 568 archives and denial counts. Retain the service limits.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
-- **MB-07** (in_progress) Follow the r645 restart rules. Verify the original unsigned ZIP, both full workflows and separate attempt records.
+- **MB-07** (done) Verified both full workflows and the original r645 ZIP with all four receipt groups at 37c928f.
+- **MB-08** (in_progress) Verify the 118 lab-only roles on the new commit. Require 70 full and incremental pairs, 286 denials, six module media restores in each workflow and the schema 2 trial ZIP. Follow the r645 retry rules.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

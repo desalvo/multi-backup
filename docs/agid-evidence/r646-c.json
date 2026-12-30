@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-30",
+  "source_sha256": "57ba59400a2186f83cf6859acc3993e9f2320c3d80c35056a9794ac38d2059ea",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Protezione degli host Linux del laboratorio e separazione delle repliche dal catalogo PostgreSQL.",
+      "rationale": "Ho verificato l’impronta della r646 su 1.418 file rispetto alla base 37c928fc90f5b9eadc258b9edfeed768e0e119ec. Per C 5.2 e 5.2.2 ho controllato la selezione del runner temporaneo, l’architettura nativa, la maschera 0077, i controlli ELF e il rifiuto di file recuperati con più collegamenti. Per C 5.5, 5.6.1 e 5.6.2 ho esaminato la separazione dei pod e la conferma della replica. Il controllo PostgreSQL confronta la soglia configurata con i flussi attivi, richiede identità distinte e TLS e attende il replay WAL prima di confermare. Sono passati i tre test Python sull’isolamento del database e i due sulla rete delle repliche.",
+      "required": "Verificare il traffico effettivo con le regole del sito e ripetere la prova con replica in ritardo. Ho esaminato il codice Rust senza eseguire un cluster. Il laboratorio locale di recupero non misura la disponibilità del servizio.",
+      "evidence": [
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/lab-generations.py",
+        "tests/test_lab_production.py",
+        "deploy/replica-network.yaml",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_replica_network.py",
+        "rust-server/src/cluster_durability.rs",
+        "docs/QUALIFICATION_R646.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimo privilegio per i 118 ruoli aggiunti al laboratorio, isolamento dei servizi e accesso alle prove.",
+      "rationale": "Per C 5.1.3 ho verificato il confronto dell’elenco per modulo e direzione con i cataloghi. Lo schema 2 distingue i 166 ruoli con servizio circoscritto dai 118 riservati ai dati sintetici. Per GitHub e PBS si aggiunge solo R-Out. I test rifiutano uno scambio di ruoli a parità di conteggio, chiamanti estranei e campi di promozione aggiunti al manifesto o al perimetro della prova. Le scritture AFS e iCloud restano locali. Il job dei pacchetti legge il repository senza conservare le credenziali del checkout. Per C 5.5.1, 5.5.2 e 5.6 la regola di ingresso applicativa richiede insieme il namespace mb-ci-edge e l’etichetta del gateway sulla TCP 8080. Solo i pod applicativi dello stesso namespace del catalogo possono contattarlo sulla TCP 5432.",
+      "required": "Riservare agli operatori le etichette dei pod e la gestione delle regole aggiuntive. Applicare il singolo perimetro service_eligible prima di una prova di servizio. Il totale dei ruoli di laboratorio non conferisce accesso né autorizza operazioni esterne.",
+      "evidence": [
+        "deploy/replica-network.yaml",
+        "tests/test_replica_network.py",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/technical-candidate.py",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_lab_production.py",
+        "tests/test_verify_technical_rc.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/TECHNICAL_RC.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Integrità delle osservazioni firmate e ciclo dei moduli recuperati sulle due architetture Linux.",
+      "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho seguito firma, installazione, aggiornamento, ritorno alla versione autorizzata, seconda installazione e revoca. Il programma ricontrolla l’impronta del modulo dopo la prova e richiede zero avvii dopo la revoca. La firma Ed25519 comprende il resoconto delle due versioni e l’identità della build. Ho esercitato i validatori in memoria con 180 righe fittizie e 12 chiavi di prova. Dopo una nuova firma valida sono stati respinti il riuso della stessa prova tra architetture, una lista di blocchi incompleta e un’autorizzazione di rilascio aggiunta alla prova. Ho verificato la separazione tra le chiavi temporanee e la fiducia di distribuzione.",
+      "required": "Verificare in entrambe le esecuzioni native della r646 le 180 impronte, il ritorno alle versioni autorizzate e la revoca. Controllare le quattro raccolte di ricevute dello stesso tentativo insieme allo ZIP originale. La verifica con dati fittizi riguarda i validatori. Rimangono esclusi firma di distribuzione e rilascio.",
+      "evidence": [
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/trial-sbom.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_lab_production.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/QUALIFICATION_R646.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di scambio delle versioni, conferma incompleta e attribuzione di un risultato sintetico a un servizio reale.",
+      "rationale": "Per D 5.4, 5.6, 5.7, 6.1.3, 6.3 e 6.4 ho seguito i dati dal deposito locale al modulo recuperato e poi ai verificatori. Assegno priorità alta alla sostituzione del manifesto, alla sovrascrittura e alla falsa promozione. Il programma richiede una base nello stesso spazio dei nomi, un blocco riutilizzato e uno nuovo, il recupero di entrambe le versioni dopo la rimozione della sorgente e la conservazione dei byte dopo un duplicato. Ho confrontato le tre richieste offline con gli adattatori. Ho esaminato anche la soglia nelle partizioni a tre, cinque e sette votanti e il blocco in caso di revoca o di replica arretrata. Sono passati 132 test Python in 16 suite sul codice finale. La mia simulazione dei soli validatori copre la struttura attesa di 70 coppie, 286 rifiuti e sei recuperi offline.",
+      "required": "Un runner compromesso può firmare risultati falsi. In caso di discordanza sospendere la qualifica, isolare il runner e rigenerare le prove. Esigere i risultati nativi del commit. Il recupero dei byte di prova lascia aperti avvio degli ospiti, operazioni reali dei fornitori e prove di partizione sul campo.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R646.md",
+        "rust/src/cluster_control.rs",
+        "rust/src/lease_checkpoint.rs",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_lab_production.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_github_recovery_field.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione, durata delle prove e tracciabilità delle operazioni su dati sintetici.",
+      "rationale": "Per D 5.8.4, 5.8.5 e 6.5 ho controllato la generazione dei dati senza account esterni, le richieste in file privati e la pulizia ordinaria delle directory temporanee. La nuova prova esporta ruoli, identificativi, impronte ed esiti. Le parti della matrice scadono dopo 14 giorni e la matrice aggregata dopo 30. Durante la revisione ho simulato un timeout che esponeva nel log il percorso temporaneo e il destinatario pubblico age monouso. Ho verificato la correzione con la prova di regressione finale. L’errore interrompe anche i casi negativi e il messaggio omette gli argomenti. Gli identificativi di esecuzione restano correlabili. Ho inoltre esaminato i controlli di rettifica senza riattivazione delle deleghe, blocco WORM e cancellazione selettiva con registro.",
+      "required": "Usare esclusivamente identità monouso e dati sintetici. Limitare accesso e conservazione dei log e verificare lo smaltimento dopo arresti forzati. Per incidenti conservare separatamente il minimo necessario sotto controllo del responsabile.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R646.md",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/lab-generations.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/lab-production.py",
+        "tests/test_lab_production.py",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

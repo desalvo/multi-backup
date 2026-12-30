@@ -55,7 +55,8 @@ def summarize(matrix, service, meta, pin):
     RC["TRIAL"]["matrix"](matrix, PKG, inventory, meta)
     providers = matrix["providers"]
     keys = RC["script"]("trial-sbom")["cohort"](providers, inventory)
-    LAB["check_all"](meta, providers)
+    generations = RC["script"]("lab-generations")
+    generations["check"](meta, providers)
     indexed = {(p["id"], p["arch"]): p for p in providers}
     catalog = {p["id"]: p for p in service["providers"]}
     require(
@@ -63,6 +64,8 @@ def summarize(matrix, service, meta, pin):
         and catalog.keys() == inventory.keys(),
         "Module inventory mismatch",
     )
+    require({n: p["preview"] for n, p in catalog.items() if p["preview"]} == generations["ROLES"],
+            "Service and laboratory scopes disagree")
     records, roles = [], []
     for name, declared in sorted(inventory.items()):
         group = {arch: indexed[name, arch] for arch in ARCHES}
@@ -79,6 +82,8 @@ def summarize(matrix, service, meta, pin):
                     "route": "local"
                     if role in PKG["local_roles"](name, declared)
                     else "scheduler",
+                    "status": "lab_qualified",
+                    "versioned_recovery": role in item["preview"],
                     "service": "preview" if role in item["preview"] else "bounded",
                     "targets": {
                         a: {
@@ -128,6 +133,8 @@ def summarize(matrix, service, meta, pin):
                             module_sha256=p["module_sha256"],
                             signed_row_sha256=LAB["digest"](LAB["canonical"](p)),
                             **{key: p[key] for key in fields},
+                            **({"versioned_lab": p["versioned_lab"]}
+                               if kind == "recovery" and name in generations["ROLES"] else {}),
                         )
                         for a, p in group.items()
                     },
@@ -145,6 +152,9 @@ def summarize(matrix, service, meta, pin):
         "matrix_sha256": pin,
         "qualified_modules": len(catalog),
         "qualified_roles": len(roles),
+        "lab_profile": generations["PROFILE"],
+        "lab_only_roles": sum(r["versioned_recovery"] for r in roles),
+        "service_eligible_roles": sum(r["service"] == "bounded" for r in roles),
         "measurements": len(records),
         "signing_keys": keys,
         "archives": sum(len(r["targets"]) for r in roles),

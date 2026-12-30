@@ -74,14 +74,16 @@ class CandidateBundle(unittest.TestCase):
         self.report.update(technical_trial=True, run_attempt="1", lifecycle="success", ram_fuse="success")
         self.save()
         proof = dict(source_commit=SHA, channel="technical-rc-unsigned", run_id="test", run_attempt="1",
-                     production_qualified=False, release_authorized=False, eligible_roles=158,
-                     excluded_preview_roles=126, providers={str(i): {} for i in range(90)},
+                     production_qualified=False, release_authorized=False, schema=2, eligible_roles=284,
+                     lab_only_roles=118, service_eligible_roles=166, lab_profile="native-versioned-recovery-v1",
+                     excluded_preview_roles=0, providers={str(i): {} for i in range(90)},
                      package_recoveries=180)
         path = self.evidence / "TECHNICAL-SCOPE.json"
         with self.assertRaises(ValueError):
             self.build()
         for key, bad in (("run_attempt", "2"), ("production_qualified", True), ("release_authorized", True),
-                         ("providers", {}), ("package_recoveries", 179), ("excluded_preview_roles", 0)):
+                         ("providers", {}), ("package_recoveries", 179), ("excluded_preview_roles", 1),
+                         ("schema", 1), ("service_eligible_roles", 284), ("lab_only_roles", 0)):
             path.write_text(json.dumps({**proof, key: bad}))
             with self.subTest(key=key), self.assertRaises(ValueError):
                 self.build()

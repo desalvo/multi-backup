@@ -330,6 +330,11 @@
     "status": "in_progress",
     "title": "Repeat the 90-module Linux lab and check 180 binary hashes, 568 archives and denial counts. Retain the service limits.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/37c928fc90f5b9eadc258b9edfeed768e0e119ec",
+      "https://github.com/desalvo/multi-backup/actions/runs/52648381106",
+      "https://github.com/desalvo/multi-backup/actions/runs/52648381059",
+      "https://github.com/desalvo/multi-backup/actions/runs/52648381106/artifacts/18204235493",
+      "docs/QUALIFICATION_R646.md",
       "https://github.com/desalvo/multi-backup/commit/21779b412bdd5e0f7318dfe3e40a61009d4e3237",
       "https://github.com/desalvo/multi-backup/actions/runs/52585989237/attempts/2",
       "https://github.com/desalvo/multi-backup/actions/runs/52585989085/job/162912986252",
@@ -574,9 +579,14 @@
   },
   {
     "id": "MB-07",
-    "status": "in_progress",
-    "title": "Verify Mac receipts and both full workflows on one commit. Confirm the original ZIP and all four evidence groups. Record any independent packaging retries separately.",
+    "status": "done",
+    "title": "Verified both full workflows and the original r645 ZIP with all four receipt groups at 37c928f.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/37c928fc90f5b9eadc258b9edfeed768e0e119ec",
+      "https://github.com/desalvo/multi-backup/actions/runs/52648381106",
+      "https://github.com/desalvo/multi-backup/actions/runs/52648381059",
+      "https://github.com/desalvo/multi-backup/actions/runs/52648381106/artifacts/18204235493",
+      "docs/QUALIFICATION_R646.md",
       "https://github.com/desalvo/multi-backup/commit/21779b412bdd5e0f7318dfe3e40a61009d4e3237",
       "https://github.com/desalvo/multi-backup/actions/runs/52585989237/attempts/2",
       "https://github.com/desalvo/multi-backup/actions/runs/52585989085/job/162912986252",
@@ -716,6 +726,16 @@
       "https://github.com/desalvo/multi-backup/actions/runs/51469157475",
       "https://github.com/desalvo/multi-backup/actions/runs/51467729949",
       "https://github.com/desalvo/multi-backup/actions/runs/51468023051"
+    ]
+  },
+  {
+    "id": "MB-08",
+    "title": "Verify the 118 lab-only roles on the new commit. Require 70 full and incremental pairs, 286 denials, six module media restores in each workflow and the schema 2 trial ZIP. Follow the r645 retry rules.",
+    "status": "in_progress",
+    "evidence": [
+      "scripts/ci/lab-generations.py",
+      "tests/test_lab_production.py",
+      "docs/QUALIFICATION_R646.md"
     ]
   }
 ]

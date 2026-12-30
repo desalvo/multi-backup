@@ -590,7 +590,7 @@ def validate_recovery(reports):
                 "Missing native provider tests")
 
 
-def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
+def candidate(name, roles, arch, base, cli, host, scheduler, key, pub, meta, generations):
     work = base / name
     work.mkdir(mode=0o700)
     incoming = work / "incoming"
@@ -680,6 +680,12 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     route = routing(name, roles, sha, work, installed, pol, host, scheduler, policy)
     local = local_routing(name, roles, sha, work, installed, pol, host, cli, policy)
     replay = restored_routing(name, roles, sha, work, pol, cli, policy)
+    versioned = {}
+    if name in generations["ROLES"]:
+        print(f"Testing native full and incremental lab recovery {arch} {name}", flush=True)
+        versioned["versioned_lab"] = generations["exercise"](meta, name, cli, host, work)
+        require(digest(work / "second-install" / name / "plugin.so") == sha,
+                "Recovered module changed during lab exercise")
     require(digest(pol) == policy_sha, "Scheduler modified authorization policy")
     write_json(pol, {**policy, "revoked_digests": [sha]})
     revoked_sha = digest(pol)
@@ -690,7 +696,7 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     require(receipt == {"id": name, "operation": "remove", "old_digest": sha,
                         "new_digest": None, "requires_rescan": True}, "Unexpected removal receipt")
     require(not (installed / name).exists(), "Revoked package still installed")
-    result = {**reviewed, "restored_routing": replay, "recovery": recovery, "id": name, "roles": roles, "arch": arch, "os": "linux", "abi": 1,
+    result = {**reviewed, **versioned, "restored_routing": replay, "recovery": recovery, "id": name, "roles": roles, "arch": arch, "os": "linux", "abi": 1,
               "module_sha256": sha, "manifest_sha256": digest(mf), "signer_sha256": signer,
               "checks": CHECKS, "negative_routing": route, "negative_local_routing": local,
               "revoked_worker_launches": revoked["actual_worker_launches"]}
@@ -717,6 +723,7 @@ def build_shard(args, rows, meta):
     subprocess.run(["cargo", "test", "--locked", "--manifest-path", "rust/Cargo.toml",
                     "--lib", "--no-run", *packages], cwd=ROOT, check=True, timeout=900)
     lab = runpy.run_path(str(ROOT / "scripts/ci/lab-role-data.py"))
+    generations = runpy.run_path(str(ROOT / "scripts/ci/lab-generations.py"))
     suites = {name: native_suite(name) for name in names}
     with tempfile.TemporaryDirectory(prefix="mb-package-ci-") as tmp:
         base = Path(tmp).resolve()
@@ -729,7 +736,7 @@ def build_shard(args, rows, meta):
         pub = der[-32:]
         results = []
         for name in names:
-            results.append(candidate(name, rows[name], args.arch, base, cli, host, scheduler, key, pub))
+            results.append(candidate(name, rows[name], args.arch, base, cli, host, scheduler, key, pub, meta, generations))
             row = results[-1]
             row["native_suite"] = suites[name]
             row["role_archives"] = {role: lab["exercise"](cli, lab["binding"](meta, row, role))
@@ -848,8 +855,9 @@ def aggregate(args, rows, meta):
     args.output.mkdir(parents=True, exist_ok=True)
     verifier = runpy.run_path(str(ROOT / "scripts/ci/trial-sbom.py"))
     keys = verifier["cohort"](reports, rows, SHARDS)
-    lab = runpy.run_path(str(ROOT / "scripts/ci/lab-role-data.py"))
-    lab["check_all"](meta, reports)
+    generations = runpy.run_path(str(ROOT / "scripts/ci/lab-generations.py"))
+    generations["check"](meta, reports)
+    print("PASS 118 lab-only roles, 70 full/incremental pairs and six offline virtual media recoveries")
     print("PASS signed per-role archive challenges on both native architectures")
     write_json(args.output / "candidate-package-matrix.json", package_matrix(reports, rows, meta))
     print("PASS isolated signing cohorts", keys, "across both architectures")
