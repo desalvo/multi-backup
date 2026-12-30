@@ -764,24 +764,24 @@
   },
   {
     "id": "MB-09",
-    "status": "in_progress",
-    "title": "Verify RC2 Early on the exact source. Require all CI, paired receipts, 118 admin denials, 180 ELF identities, signed package metadata and readback of both registries. Keep live provider scope separate.",
+    "status": "done",
+    "title": "RC2 published to Early after full workflows and verification of package and image identities.",
     "evidence": [
-      "https://github.com/desalvo/multi-backup/commit/61e89871aed71a7f579ee00cc39b66397ca0fca6",
-      "https://github.com/desalvo/multi-backup/actions/runs/52823455178/job/163514789321",
-      "https://github.com/desalvo/multi-backup/actions/runs/52823455285",
-      "https://github.com/desalvo/multi-backup/actions/runs/52823455116",
-      "docs/DEVELOPMENT_STATUS.md",
-      "tests/test_document_build_identity.py",
-      "https://github.com/desalvo/multi-backup/commit/7af6389e1633d69007da933152d836de4a2293ba",
-      "https://github.com/desalvo/multi-backup/actions/runs/52714028463",
-      "https://github.com/desalvo/multi-backup/actions/runs/52714028635",
-      "docs/EARLY_RC2.md",
-      ".github/workflows/early-rc2.yml",
-      "tests/test_early_rc2.py",
-      "https://github.com/desalvo/multi-backup/actions/runs/52823455089/job/163514790062",
-      "scripts/ci/mounted-family-roundtrip.sh",
-      "scripts/early/admin-lab.sh"
+      "https://github.com/desalvo/multi-backup/commit/a583e6943c5e4f84c0fbf9acbd0c12a3fc124f8d",
+      "https://github.com/desalvo/multi-backup/actions/runs/52834849267",
+      "https://github.com/desalvo/multi-backup/actions/runs/52834849463",
+      "https://github.com/desalvo/multi-backup/actions/runs/52834848937",
+      "docs/EARLY_RC2.md"
+    ]
+  },
+  {
+    "id": "MB-10",
+    "status": "in_progress",
+    "title": "Verify RC3 Early, including module recovery, Windows laboratory signatures and two PVE CT restores. Retain the 118 lab restrictions without a provider-specific positive trial and authorization boundary.",
+    "evidence": [
+      "docs/EARLY_RC3.md",
+      ".github/workflows/early-rc3.yml",
+      "tests/test_early_rc3.py"
     ]
   }
 ]

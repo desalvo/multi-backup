@@ -93,3 +93,9 @@ The owner extended MB-58 to the signed Early RC2 release and expressly requested
 Il proprietario ha esteso MB-58 alla RC2 Early firmata, chiedendo di includere Pillow nei pacchetti applicativi. Allegare la wheel verificata e l’avviso senza attivazione automatica. Ripetere i due audit prima della firma. Bloccare al primo cambiamento del rischio, alla disponibilità della correzione o alle 00 UTC del 6 gennaio 2027. La stabile resta bloccata.
 
 Protect the release boundary against artifact substitution, stale runs, privilege escalation and replay. Reconcile the branch and both independent lab workflows before moving bytes into the signing job. Use separate GPG and Ed25519 pins. Keep publishing credentials out of build and signing, and signing keys out of deployment. Verify exact asset and OCI identities. Publication across registries is sequential and partial failure needs reconciliation. Details in [Early RC2](EARLY_RC2.md).
+
+#### 2026-12-31 · Early RC3
+
+The owner renewed the same MB-58 exception solely for [RC3 Early](EARLY_RC3.md). Retain the exact 13.0.0 offline wheel, advisory, hash checks and dual audit. Stop on a patch, changed exposure, new finding or 2027-01-06 00 UTC, whichever comes first. The disposable Authenticode certificate is approved solely for the laboratory. Verify the signed fingerprint and the negative tamper test. Do not install a trust root on clients.
+
+Il titolare ha esteso MB-58 alla sola RC3 Early alle stesse condizioni della RC2. Conservare la wheel 13.0.0 inattiva, il doppio audit e il blocco della stabile. Interrompere alla prima correzione, variazione del rischio, nuovo avviso o alle 00 UTC del 6 gennaio 2027. La firma Windows autorizzata vale per il laboratorio. Verificare l’impronta e il rifiuto della copia manomessa senza estendere la fiducia sui dispositivi degli utenti.

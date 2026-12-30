@@ -22,7 +22,7 @@ REQUIRED = {"ci", "rc-qualification", "ci-policy-fast-r052", "expansion-requalif
             "agid-evidence-contract", "operational-documentation", "native-adopted-installer-qualification"}
 DISTROS = [f"{d}-el{v}" for d in ("rocky", "alma") for v in (8, 9, 10)]
 DEBS = [f"debian-{v}-{a}" for v in (12, 13) for a in ("amd64", "arm64")]
-BUILDS = {**RUST["GUI"], **RUST["AGENT"], **{"rc2-server-" + k: ".deb" if k in DEBS else ".rpm"
+BUILDS = {**RUST["GUI"], **RUST["AGENT"], **{"rc3-server-" + k: ".deb" if k in DEBS else ".rpm"
           for k in DISTROS + DEBS}}
 
 
@@ -156,9 +156,9 @@ def stage(work, sha):
     trial = work / "integrated" / PAIR["BUNDLE"]
     with zipfile.ZipFile(trial) as z:
         for name in PAIR["RC"]["ASSETS"] | {"TECHNICAL-SCOPE.json", "TECHNICAL_RC.md", "SERVER_TRIAL_R614.md"}:
-            public = name.replace("rust-preview-windows", "0.1.0-rc2-r649-windows")
+            public = name.replace("rust-preview-windows", "0.1.0-rc3-r650-windows")
             if public.endswith(".deb"):
-                public = "multi-backup-rust-rc-0.1.0-rc2-r649-ubuntu24.04-amd64.deb"
+                public = "multi-backup-rust-rc-0.1.0-rc3-r650-ubuntu24.04-amd64.deb"
             with z.open(name) as part, (out / public).open("xb") as dest:
                 shutil.copyfileobj(part, dest)
     scope = json.loads((out / "TECHNICAL-SCOPE.json").read_bytes())
@@ -177,7 +177,7 @@ def stage(work, sha):
             if ext in (".deb", ".rpm"):
                 check(f.name.endswith(ext) and f.stat().st_size > 0, "Invalid native package")
             elif key.startswith("rust-agent-") or ext == ".tar.gz":
-                f.rename(out / f.name.replace("-preview-", "-0.1.0-rc2-r649-"))
+                f.rename(out / f.name.replace("-preview-", "-0.1.0-rc3-r650-"))
             else:
                 # The integrated installer with a verified per-file inventory wins.
                 f.unlink()
@@ -189,7 +189,7 @@ def stage(work, sha):
     for arch in inventory:
         folder = work / arch
         for shard in range(6):
-            key = f"try-{attempt}-rc2-elf-{arch}-{shard}"
+            key = f"try-{attempt}-rc3-elf-{arch}-{shard}"
             path = work / (key + ".zip")
             sources[key] = fetch(prod, key, path)
             unpack(path, folder, r"libmulti_backup_plugin_[a-z0-9_]+[.]so", ".so")
@@ -208,9 +208,13 @@ def stage(work, sha):
             inventory[arch][provider] = dict(roles=row["roles"], sha256=row["module_sha256"])
         check(len(inventory[arch]) == 90 and not list(folder.iterdir()), "Module set mismatch")
     (stage / "inventory.json").write_text(json.dumps(inventory, sort_keys=True))
-    report.update(source=sha, channel="early-release", version="0.1.0-rc.2", revision=649,
+    windows = work / "windows-input"
+    windows.mkdir()
+    sources["rc3-agent-files"] = fetch(prod, "rc3-agent-files", windows / "agent.zip")
+    runpy.run_path(str(ROOT / "scripts/early/windows.py"))["prepare"](windows, stage)
+    report.update(source=sha, channel="early-release", version="0.1.0-rc.3", revision=650,
                   production_qualified=False, artifacts=sources)
-    (out / "RC2-evidence.json").write_text(json.dumps(report, indent=2, sort_keys=True))
+    (out / "RC3-evidence.json").write_text(json.dumps(report, indent=2, sort_keys=True))
     head(sha)
 
 

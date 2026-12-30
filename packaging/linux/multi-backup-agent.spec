@@ -1,6 +1,6 @@
 Name:           multi-backup-agent
 Version:        0.1.0
-Release:        649.rc2%{?dist}
+Release:        650.rc3%{?dist}
 Summary:        Native Rust authenticated backup agent (development preview)
 License:        EUPL-1.2
 URL:            https://github.com/desalvo/multi-backup

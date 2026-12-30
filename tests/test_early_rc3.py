@@ -156,11 +156,11 @@ class Early(unittest.TestCase):
         self.assertIn("$local_only == 4", admin)
 
     def test_publication_boundaries(self):
-        flow = (ROOT/".github/workflows/early-rc2.yml").read_text()
+        flow = (ROOT/".github/workflows/early-rc3.yml").read_text()
         self.assertEqual(flow.count("contents: write"), 1)
         self.assertIn("github.event.before ==", flow)
         self.assertIn("github.actor == 'desalvo'", flow)
-        self.assertIn("needs: [reconcile, image]", flow)
+        self.assertIn("needs: [reconcile, image, proxmox, authenticode]", flow)
         self.assertNotIn("secrets.", flow.split("  sign:\n")[0])
         release = (EARLY/"publish.sh").read_text()
         self.assertIn("force=false",release)
@@ -168,3 +168,102 @@ class Early(unittest.TestCase):
         self.assertNotIn("--clobber",release)
         self.assertNotIn(":latest",release)
         self.assertNotIn(":stable",release)
+
+    def test_only_local_rollback_can_select_rc2(self):
+        target="debian-13-amd64"
+        (self.root / "MB-Early.json").touch()
+        self.assertEqual(U["selection"](self.root,target,True)[2],650)
+        (self.root / "repo").mkdir()
+        self.assertEqual(U["selection"](self.root,target)[2],650)
+        legacy=U["selection"](self.root,target,True)
+        self.assertEqual(legacy[2:],(649,"0.1.0-rc.2"))
+        self.assertEqual(legacy[1].name,"MB-RC2-r649-debian-13-amd64.tar.gz")
+        (self.root / "MB-Early-RC3.json").touch()
+        self.assertEqual(U["selection"](self.root,target,True)[2],650)
+        release=(EARLY/"publish.sh").read_text()
+        self.assertLess(release.index("pending=()"),release.index("docker push"))
+        self.assertIn("MB-Early-RC3.json",release)
+
+    def test_role_observations(self):
+        lab=runpy.run_path(str(EARLY/"role-proofs.py"))
+        roles=lab["LAB"]["ROLES"]
+        scope={k:dict(lab_only=v) for k,v in roles.items()}
+        inventory={arch:{k:dict(roles=v,sha256="b"*64) for k,v in roles.items()} for arch in lab["LAB"]["TARGETS"]}
+        lines=[f"{k} {r} {'b'*64} {403 if k in ('afs','icloud') and r.endswith('-out') else 422}"
+               for k,v in roles.items() for r in v]
+        def observe(rows):
+            return list(lab["matrix"](scope,inventory,rows))
+        self.assertEqual(len(observe(lines)),118)
+        self.assertEqual(sum(row[-1]==403 for row in observe(lines)),4)
+        for bad in [lines[:-1], lines+[lines[0]], [lines[0][:-3]+"200"]+lines[1:],
+                    [lines[0].replace("b"*64,"a"*64)]+lines[1:]]:
+            with self.assertRaises(ValueError):
+                observe(bad)
+        inventory["aarch64"]["proxmox"]["roles"]=[]
+        with self.assertRaises(ValueError):
+            observe(lines)
+        policy=dict(approved=dict(afs=dict(roles=["b-out","b-out-isolated"],signer="x",sha256="y")))
+        denials=list(lab["restrictions"](policy,"afs","b-out"))
+        self.assertEqual([k for k,_,_ in denials],["role","digest","signer","isolated"])
+        self.assertEqual(denials[-1][1]["approved"]["afs"]["roles"],["b-out"])
+        self.assertEqual(len(policy["approved"]["afs"]["roles"]),2)
+
+    def test_observation_database_must_match(self):
+        import sqlite3
+        from contextlib import closing
+        module=runpy.run_path(str(EARLY/"role-proofs.py"))
+        path=self.root/"data"
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("CREATE TABLE evidence(role)")
+            db.execute("INSERT INTO evidence VALUES ('r-out')")
+            db.commit()
+        module["inspect"](path,[("r-out",)])
+        with self.assertRaises(ValueError):
+            module["inspect"](path,[("b-in",)])
+        link=self.root/"link"
+        link.symlink_to(path)
+        with self.assertRaises(ValueError):
+            module["inspect"](link,[("r-out",)])
+
+    def test_windows_signature_binding(self):
+        import struct
+        win=runpy.run_path(str(EARLY/"windows.py"))
+        raw=bytearray(1024)
+        raw[:2]=b"MZ"
+        struct.pack_into("<I",raw,60,128)
+        raw[128:132]=b"PE\0\0"
+        raw[152:154]=b"\x0b\x02"
+        before=win["normalized"](bytes(raw),False)
+        struct.pack_into("<II",raw,152+144,len(raw),24)
+        raw[152+64]=5
+        raw+=bytes(24)
+        self.assertEqual(win["normalized"](bytes(raw),True),before)
+        raw[64]^=1
+        self.assertNotEqual(win["normalized"](bytes(raw),True),before)
+        for value,signed in ((raw,False),(raw[:-1],True),(raw+b"x",True)):
+            with self.assertRaises(ValueError):
+                win["normalized"](bytes(value),signed)
+        for name in ("../age.exe","age.exe","AGE.exe"):
+            path=self.root/"input.zip"
+            with zipfile.ZipFile(path,"w") as archive:
+                archive.writestr(name,b"data")
+                if name=="AGE.exe":
+                    archive.writestr("age.exe",b"data")
+            with self.assertRaises(ValueError):
+                win["members"](path,win["AGENT"])
+
+    def test_isolated_lab_boundaries(self):
+        flow=(ROOT/".github/workflows/early-rc3.yml").read_text()
+        self.assertLess(flow.index("cmp expected-pve"),flow.index("secrets.MB_EARLY"))
+        self.assertLess(flow.index("scripts/early/windows.py"),flow.index("secrets.MB_EARLY"))
+        lab=(EARLY/"pve-lab.sh").read_text()
+        guest=(EARLY/"pve-guest.sh").read_text()
+        self.assertIn("-nic none",lab)
+        self.assertIn("cmp expected proof",lab)
+        self.assertIn("systemd-detect-virt --vm",guest)
+        self.assertEqual(guest.count("--unprivileged 1"),2)
+        self.assertIn('pct restore "$clone"',guest)
+        windows=(EARLY/"windows.ps1").read_text()
+        for item in ("NonExportable","-DeleteKey","HashMismatch","unins000.exe","/pa /q","--self-test"):
+            self.assertIn(item,windows)
+        self.assertNotIn("Export-PfxCertificate",windows)

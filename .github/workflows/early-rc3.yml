@@ -1,4 +1,4 @@
-name: Multi Backup RC2 Early
+name: Multi Backup RC3 Early
 on:
   push:
     branches: ['feature/r423-independent-virtual-storage']
@@ -6,15 +6,15 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: mb-early-rc2
+  group: mb-early-rc3
   cancel-in-progress: false
 jobs:
   source:
     if: >-
       github.repository == 'desalvo/multi-backup' && github.actor == 'desalvo' &&
-      github.event.before == '61e89871aed71a7f579ee00cc39b66397ca0fca6' &&
+      github.event.before == 'a583e6943c5e4f84c0fbf9acbd0c12a3fc124f8d' &&
       contains(github.event.head_commit.message, '[full-ci]') &&
-      contains(github.event.head_commit.message, '[early-rc2]')
+      contains(github.event.head_commit.message, '[early-rc3]')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -31,11 +31,11 @@ jobs:
           import json, runpy, subprocess
           identity = runpy.run_path("scripts/document_build_identity.py")["identity"]()
           checkpoint = json.loads(subprocess.check_output(["git", "show", "HEAD:.handoff/history.jsonl"]).splitlines()[-1])
-          if checkpoint["id"].rsplit("-", 1)[-1] != identity["revision"] or identity["revision"] != "r649":
-              raise SystemExit("Committed documentation, handoff and RC2 build differ")
+          if checkpoint["id"].rsplit("-", 1)[-1] != identity["revision"] or identity["revision"] != "r650":
+              raise SystemExit("Committed documentation, handoff and RC3 build differ")
           PY
           python3 scripts/ci/check-agid-security.py --require-complete
-          python3 -m unittest discover -s tests -p test_early_rc2.py -v
+          python3 -m unittest discover -s tests -p test_early_rc3.py -v
 
   image:
     needs: source
@@ -56,14 +56,14 @@ jobs:
           CPU: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          image="multi-backup:rc2-$CPU"
+          image="multi-backup:rc3-$CPU"
           docker build --build-arg GITHUB_SHA="$GITHUB_SHA" --build-arg GITHUB_REF="$GITHUB_REF" -t "$image" .
           bash scripts/test-server-gateway-container.sh "$image"
           docker inspect --format '{{.Id}}' "$image" > "image-$CPU.id"
           docker save -o "$CPU.tar" "$image"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: rc2-image-${{ matrix.arch }}
+          name: rc3-image-${{ matrix.arch }}
           path: |
             image-*.id
             *.tar
@@ -76,6 +76,8 @@ jobs:
     timeout-minutes: 320
     outputs:
       digest: ${{ steps.pack.outputs.digest }}
+      desktop: ${{ steps.assemble.outputs.desktop }}
+      agent: ${{ steps.assemble.outputs.agent }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -86,37 +88,99 @@ jobs:
           sudo apt-get install -y --no-install-recommends age jq python3-argon2
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
           cargo build --locked --manifest-path rust-server/Cargo.toml
-      - name: Reconcile all workflows, original archives and 180 exact ELF payloads
+      - id: assemble
+        name: Reconcile all workflows, original archives and 180 exact ELF payloads
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -m 700 "$RUNNER_TEMP/rc2"
-          python3 -u -I scripts/early/assemble.py "$RUNNER_TEMP/rc2"
+          mkdir -m 700 "$RUNNER_TEMP/rc3"
+          python3 -u -I scripts/early/assemble.py "$RUNNER_TEMP/rc3"
       - name: Exercise all 118 restricted roles through the admin boundary, no live credentials
         run: |
-          stage="$RUNNER_TEMP/rc2/stage"
+          stage="$RUNNER_TEMP/rc3/stage"
           bash scripts/early/admin-lab.sh "$stage/assets/TECHNICAL-SCOPE.json" "$stage/modules/x86_64" "$stage/assets/admin-denials.txt"
+          bash scripts/early/provider-lab.sh "$stage"
       - name: Recheck both strict audits before signing the offline Pillow wheel
         run: |
           set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/rc2-audit"
-          source "$RUNNER_TEMP/rc2-audit/bin/activate"
+          python3 -m venv "$RUNNER_TEMP/rc3-audit"
+          source "$RUNNER_TEMP/rc3-audit/bin/activate"
           python -m pip install 'pip-audit==2.10.1'
-          bash scripts/ci/audit-python.sh | tee "$RUNNER_TEMP/rc2-audit.log"
-          grep -F 'MB-58 temporary RC acceptance: 1.' "$RUNNER_TEMP/rc2-audit.log"
+          bash scripts/ci/audit-python.sh | tee "$RUNNER_TEMP/rc3-audit.log"
+          grep -F 'MB-58 temporary RC acceptance: 1.' "$RUNNER_TEMP/rc3-audit.log"
       - id: pack
         run: |
-          tar -C "$RUNNER_TEMP/rc2/stage" -cf "$RUNNER_TEMP/early.tar" .
+          tar -C "$RUNNER_TEMP/rc3/stage" -cf "$RUNNER_TEMP/early.tar" .
           echo "digest=$(sha256sum "$RUNNER_TEMP/early.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: rc2-reviewed
+          name: rc3-reviewed
           path: ${{ runner.temp }}/early.tar
           retention-days: 5
           if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc3-windows-input
+          path: ${{ runner.temp }}/rc3/windows-input/
+          retention-days: 5
+          if-no-files-found: error
+
+  authenticode:
+    needs: reconcile
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rc3-windows-input
+          path: ${{ runner.temp }}/inputs
+      - name: Sign, install and reject a tampered copy on a disposable runner
+        env:
+          DESKTOP_SHA: ${{ needs.reconcile.outputs.desktop }}
+          AGENT_SHA: ${{ needs.reconcile.outputs.agent }}
+        shell: pwsh
+        run: ./scripts/early/windows.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc3-windows-lab
+          path: ${{ runner.temp }}/sealed/
+          if-no-files-found: error
+          retention-days: 5
+
+  proxmox:
+    needs: reconcile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rc3-reviewed
+          path: ${{ runner.temp }}
+      - name: Boot both unprivileged containers and recover from vzdump in isolated PVE
+        env:
+          EXPECTED: ${{ needs.reconcile.outputs.digest }}
+        run: |
+          set -Eeuo pipefail
+          echo "$EXPECTED  $RUNNER_TEMP/early.tar" | sha256sum --strict -c -
+          mkdir "$RUNNER_TEMP/stage"
+          tar -xf "$RUNNER_TEMP/early.tar" -C "$RUNNER_TEMP/stage" --wildcards './assets/*.tar.zst'
+          rm "$RUNNER_TEMP/early.tar"
+          bash scripts/early/pve-lab.sh "$RUNNER_TEMP/stage/assets"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc3-proxmox
+          path: ${{ runner.temp }}/RC3-PVE.txt
+          if-no-files-found: error
+          retention-days: 5
 
   sign:
-    needs: [reconcile, image]
+    needs: [reconcile, image, proxmox, authenticode]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     outputs:
@@ -127,13 +191,21 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: rc2-reviewed
+          name: rc3-reviewed
           path: ${{ runner.temp }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: rc2-image-*
+          pattern: rc3-image-*
           merge-multiple: true
           path: ${{ runner.temp }}/images
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rc3-proxmox
+          path: ${{ runner.temp }}/pve
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rc3-windows-lab
+          path: ${{ runner.temp }}/windows
       - name: Check identity and original GPG inputs
         env:
           EXPECTED: ${{ needs.reconcile.outputs.digest }}
@@ -149,7 +221,14 @@ jobs:
           mkdir stage
           tar -xf early.tar -C stage
           cp images/image-{arm64,amd64}.id stage/assets/
-      - name: Sign RC2 assets only with the approved Early identities
+          python3 -I "$GITHUB_WORKSPACE/scripts/early/windows.py" windows stage
+          for v in 12 13; do
+            h=$(sha256sum "stage/assets/multi-backup-server_0.1.0-rc3-r650-debian${v}_amd64.tar.zst" | cut -d' ' -f1)
+            echo "PASS PVE $GITHUB_SHA $v $h create start health age vzdump restore" >> expected-pve
+          done
+          cmp expected-pve pve/RC3-PVE.txt
+          cp pve/RC3-PVE.txt stage/assets/
+      - name: Sign RC3 assets only with the approved Early identities
         env:
           MB_EARLY_PLUGIN_KEY: ${{ secrets.MB_EARLY_PLUGIN_KEY }}
           MB_EARLY_GPG_KEY: ${{ secrets.MB_EARLY_GPG_KEY }}
@@ -161,7 +240,7 @@ jobs:
           echo "digest=$(sha256sum "$RUNNER_TEMP/signed.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: rc2-signed
+          name: rc3-signed
           path: ${{ runner.temp }}/signed.tar
           retention-days: 7
           if-no-files-found: error
@@ -179,11 +258,11 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: rc2-signed
+          name: rc3-signed
           path: ${{ runner.temp }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: rc2-image-*
+          pattern: rc3-image-*
           merge-multiple: true
           path: ${{ runner.temp }}/images
       - env:

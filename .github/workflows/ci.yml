@@ -705,6 +705,13 @@ jobs:
             installers/checksums-agent-windows-x64.txt
           retention-days: 14
           if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc3]')
+        with:
+          name: rc3-agent-files
+          path: dist-agent-windows/
+          if-no-files-found: error
+          retention-days: 7
 
   rust-agent-debian:
     name: Rust Agent Debian ${{ matrix.version }} ${{ matrix.arch }} DEB
@@ -744,8 +751,8 @@ jobs:
           path: packages/multi-backup-agent*.deb
           retention-days: 14
           if-no-files-found: error
-      - name: Build native RC2 server and inspect the service package
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc2]')
+      - name: Build native RC3 server and inspect the service package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc3]')
         shell: bash
         run: |
           set -euo pipefail
@@ -754,9 +761,9 @@ jobs:
           apt-get install -y ./packages/multi-backup-server*.deb
           test -x /usr/bin/multi-backup-server
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc2]')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc3]')
         with:
-          name: rc2-server-debian-${{ matrix.version }}-${{ matrix.arch }}
+          name: rc3-server-debian-${{ matrix.version }}-${{ matrix.arch }}
           path: packages/multi-backup-server*.deb
           if-no-files-found: error
           retention-days: 14
@@ -802,8 +809,8 @@ jobs:
           path: packages/*.rpm
           retention-days: 14
           if-no-files-found: error
-      - name: Build native RC2 server and inspect the service package
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc2]')
+      - name: Build native RC3 server and inspect the service package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc3]')
         shell: bash
         run: |
           set -euo pipefail
@@ -811,9 +818,9 @@ jobs:
           SERVER_PACKAGE_FORMAT=rpm bash scripts/package-rust-server-unix.sh
           rpm -qpl packages/multi-backup-server*.rpm | grep -Fx /usr/bin/multi-backup-server
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc2]')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && contains(github.event.head_commit.message, '[early-rc3]')
         with:
-          name: rc2-server-${{ matrix.distro }}-el${{ matrix.el }}
+          name: rc3-server-${{ matrix.distro }}-el${{ matrix.el }}
           path: packages/multi-backup-server*.rpm
           if-no-files-found: error
           retention-days: 14

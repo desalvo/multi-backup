@@ -1,4 +1,4 @@
-Multi Backup 0.1.0 RC2 Early / MB-58
+Multi Backup 0.1.0 RC3 Early / MB-58
 Pillow 13.0.0 optional CPython wheel. No automatic installation.
 CVE-2026-137940. Do not process untrusted images. Avoid ImageMath.
 Lab exception ends 2027-01-06 00:00 UTC. See licenses inside the wheel.

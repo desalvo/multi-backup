@@ -1,6 +1,6 @@
 Name:           multi-backup-server
 Version:        0.1.0
-Release:        649.rc2%{?dist}
+Release:        650.rc3%{?dist}
 Summary:        Native Rust cluster-aware backup server
 License:        EUPL-1.2
 URL:            https://github.com/desalvo/multi-backup

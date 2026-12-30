@@ -1,3 +1,9 @@
+## r650 · [RC3 Early](EARLY_RC3.md)
+
+The r649 Early run published the signed RC2 assets. Require a new source-bound run before advancing. RC3 exercises 118 restricted roles with full and incremental recovery of signed modules and lab observations. It separately records 28 provider operations, including local HTTPS emulation. No change to live grants, native plugin dispatch, public trust or production scope.
+
+Controllare digest e provenienza dei file prima delle prove Windows e Proxmox. Separare i test dai segreti di pubblicazione. Rifiutare archivi ambigui, modifiche ai binari, riuso di ricevute, revoche ignorate e sovrascritture. Il laboratorio usa un certificato temporaneo e una VM PVE senza rete. Nessun accesso ai sistemi del cliente. Richiedere i due ripristini CT e tutte le verifiche di firma prima di pubblicare solo su Early.
+
 ## r649 · [RC2 Early](EARLY_RC2.md)
 
 The r648 documentation job rejected a stale r647 build identifier. Check the committed development log against the handoff before any Early job. Verify the signed repository again when resuming an interrupted switch.

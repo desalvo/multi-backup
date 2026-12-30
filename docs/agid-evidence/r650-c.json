@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-31",
+  "source_sha256": "b01930181c487f2dda2bf2a44ea98fdeaa1bdbca2907d62b60e49a66d01310db",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione degli host di prova e controlli di avvio in Proxmox VE nel codice della RC3 Early.",
+      "rationale": "Ho verificato la modifica rispetto ad a583e6943c5e4f84c0fbf9acbd0c12a3fc124f8d e la corrispondenza delle sezioni e delle impronte con gli allegati C e D già esaminati. Per C 5.2 e 5.2.2 la costruzione controlla l’impronta della chiave Proxmox e limita con signed-by la fiducia nella sorgente APT. La VM di prova usa il kernel PVE e un disco temporaneo senza scheda di rete. Il codice controlla la virtualizzazione, il nome host, il commit e l’assenza di altre interfacce. Per C 5.5 la prova richiede CT non privilegiati, avvio di systemd, servizio locale attivo e risposte 404 e 401 senza le autorizzazioni complete. Per C 5.6.1 e 5.6.2 restano invariati l’isolamento del catalogo, TLS e il vincolo di replay WAL. Sono riusciti i cinque test Python sulle politiche di rete.",
+      "required": "Verificare su runner con KVM l’avvio di ciascun CT e della sua copia ripristinata. Richiedere le due righe di RC3-PVE.txt con SHA e digest esatti. Qui non ho avviato PVE. L’analisi offline dei template r649 copre una build diversa. La sorgente pubblica APT usa HTTP e richiede la verifica delle firme, senza credenziali.",
+      "evidence": [
+        "scripts/early/pve-build.sh",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "deploy/replica-network.yaml",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_replica_network.py",
+        "rust-server/src/cluster_durability.rs",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Separazione fra laboratorio, privilegi locali dei moduli, firma e distribuzione della candidata.",
+      "rationale": "Per C 5.1.3 ho verificato che le deleghe isolate aggiuntive rimangano nella policy temporanea di AFS e iCloud. Il controllo esige quattro rifiuti 403 e gli altri 114 esiti 422 per richieste inerti. La matrice controlla le due architetture e vincola l’impronta osservata all’eseguibile x86_64. Per C 5.5.1 e 5.5.2 Seafile e Sia usano loopback, spazi dei nomi separati e riduzione dei privilegi. Il certificato Windows è temporaneo e la chiave non esportabile. I job di collaudo precedono la firma e il solo job di pubblicazione riceve il diritto di scrittura sul repository. Per C 5.6 restano separati il gateway e l’accesso al catalogo. Ho verificato il rifiuto dei quattro avvii fuori contesto dei programmi per VM, guest, fornitori e HTTPS.",
+      "required": "Esigere le osservazioni dei 118 ruoli, le prove di revoca e l’elenco distinto delle 28 operazioni positive. Mantenere i quattro divieti sul server. Controllare la rimozione dei certificati di laboratorio e non estenderne la fiducia ai client. I dati dei fornitori reali restano fuori ambito.",
+      "evidence": [
+        "scripts/early/admin-lab.sh",
+        "scripts/early/role-proofs.py",
+        "scripts/early/https-lab.sh",
+        "scripts/early/https-task.sh",
+        "scripts/early/provider-lab.sh",
+        "scripts/early/windows.ps1",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "deploy/replica-network.yaml",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Provenienza dei pacchetti e compatibilità fra RC2 r649 e RC3 r650 per installazione e ripristino.",
+      "rationale": "Per C 5.1.4 e 5.2 ho verificato i vincoli GPG ed Ed25519 e la separazione da Authenticode di laboratorio. Ho controllato con GPG la firma dell’elenco RC2, l’impronta dell’archivio Debian 12 amd64 e la firma del suo InRelease. Per C 5.4 e 5.4.9 il selettore richiede i nuovi nomi RC3 al download e riconosce RC2 solo per uno snapshot locale in ripresa o ripristino. Ho simulato il manifesto esterno RC2 e il relativo controllo della firma, verificando il ritorno al repository precedente senza ridurre la soglia contro la ripetizione e il rifiuto di una ripresa arretrata. Dai file Windows RC2 verificati ho provato la normalizzazione dei due eseguibili e riprodotto il digest del nuovo involucro della wheel inattiva.",
+      "required": "Ripetere la verifica completa con gpgv e i manifesti originali. Provare i pacchetti DNF e APT firmati e confermare la firma degli eseguibili installati su Windows e il rifiuto della copia alterata. Il ripristino del repository non modifica binari e dati. Disabilitare le sorgenti alla revoca o alla scadenza.",
+      "evidence": [
+        "scripts/early/mb-early.py",
+        "scripts/early/repos.sh",
+        "scripts/early/catalog.py",
+        "scripts/early/publish.sh",
+        "scripts/early/windows.py",
+        "scripts/early/windows.ps1",
+        "scripts/early/pillow_rc.py",
+        "scripts/early/pillow.json",
+        "scripts/early/PILLOW-NOTICE.txt",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Minacce di sostituzione delle prove native e di falsa conferma del ripristino di un container.",
+      "rationale": "Per D 5.4, 5.6 e 6.1.3 ho seguito gli archivi dal confronto delle due matrici fino ai job separati di Windows, PVE e firma. Per D 5.7, 6.3 e 6.4 attribuisco priorità alta alla sostituzione del template e alla falsa conferma di un recupero. Il flusso confronta il digest del trasferimento, richiede la creazione del CT, l’avvio, il backup con vzdump, il ripristino su ID distinto e il confronto dei byte dopo recupero con age. Una seconda scrittura nella medesima destinazione deve fallire. Il job di firma ricalcola le due impronte e confronta l’intera ricevuta prima dell’accesso alle chiavi. Sono riusciti 182 test Python in 19 suite. Questi test non dimostrano l’esecuzione della VM né la firma Windows.",
+      "required": "Verificare i log del runner isolato e i due avvii dopo ripristino. La ricevuta dipende dall’integrità del runner. Riconciliare GitHub e Docker Hub in caso di esito parziale. Ripetere i due audit e cessare MB-58 al primo cambiamento del rischio, alla disponibilità della correzione o alle 00 UTC del 6 gennaio 2027.",
+      "evidence": [
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/windows.py",
+        "scripts/early/publish.sh",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione e correlabilità dei risultati di laboratorio per moduli, CT e firmatari temporanei.",
+      "rationale": "Per D 5.8, 5.8.4 e 5.8.5 ho seguito i dati temporanei fino all’elenco degli asset. La prova in VM genera dati casuali e segreti locali. Solo la ricevuta con commit, versione Debian, digest ed esito viene trasferita dal job Proxmox. Il disco, i backup del CT e la console non sono inclusi nella ricevuta. I token HTTPS rimangono nel laboratorio e la registrazione delle richieste omette le query. Il registro SQLite verifica le osservazioni ripristinate. Il rapporto esporta nomi tecnici, impronte, identificativi ed esiti e lascia falsa la qualifica produttiva. Per D 6.5 gli identificativi delle copie e delle esecuzioni restano correlabili. Il limite di cinque giorni per gli artefatti di prova non si applica ai file pubblicati.",
+      "required": "Verificare la pulizia del disco temporaneo e dei materiali di firma anche in caso di arresto anomalo. Controllare che i log non espongano token, chiavi o percorsi riservati. Tenere separati i dati di incidente e conservare solo le evidenze tecniche necessarie.",
+      "evidence": [
+        "scripts/early/https-fixture.py",
+        "scripts/early/https-lab.sh",
+        "scripts/early/role-proofs.py",
+        "scripts/early/provider-lab.sh",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/windows.ps1",
+        "scripts/early/windows.py",
+        "scripts/early/repos.sh",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

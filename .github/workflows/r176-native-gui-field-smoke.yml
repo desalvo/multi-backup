@@ -1,7 +1,7 @@
 name: Multi Backup - RC1 real native GUI smoke on macOS Windows
 on:
   push:
-    branches: ["feature/r176-native-rc2-updates-fencing"]
+    branches: ["feature/r176-native-rc3-updates-fencing"]
     paths: [".github/workflows/r176-native-gui-field-smoke.yml"]
   workflow_dispatch:
 permissions:

@@ -45,9 +45,9 @@ for family in rocky alma; do
   mkdir "$repo"
   one "$stage/packages/rust-only-$target-rpm-preview" '*.rpm' "$repo"
   one "$stage/packages/rust-agent-$target-preview" '*.rpm' "$repo"
-  one "$stage/packages/rc2-server-$target" '*.rpm' "$repo"
+  one "$stage/packages/rc3-server-$target" '*.rpm' "$repo"
   for pkg in "$repo"/*.rpm; do
-   [[ $(rpm -qp --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}' "$pkg") == "0.1.0-649.rc2.el$v.x86_64" ]]
+   [[ $(rpm -qp --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}' "$pkg") == "0.1.0-650.rc3.el$v.x86_64" ]]
    rpmsign --define "_gpg_name $fp" --define "__gpg $GNUPGHOME/rpm-gpg" --define "_gpg_digest_algo sha256" --addsign "$pkg"
    rpmkeys --dbpath "$GNUPGHOME/rpmdb" --checksig --verbose "$pkg" > "$GNUPGHOME/verification"
    grep -Eq 'RSA/SHA(256|512) Signature.*: OK' "$GNUPGHOME/verification"
@@ -56,7 +56,7 @@ for family in rocky alma; do
   createrepo_c --checksum sha256 "$repo"
   sign --armor --detach-sign "$repo/repodata/repomd.xml"
   gpgv --keyring "$out/MB-Early.gpg" "$repo/repodata/repomd.xml.asc" "$repo/repodata/repomd.xml"
-  tar -C "$repo" -czf "$out/MB-RC2-r649-$target.tar.gz" .
+  tar -C "$repo" -czf "$out/MB-RC3-r650-$target.tar.gz" .
  done
 done
 for target in debian-12-amd64 debian-12-arm64 debian-13-amd64 debian-13-arm64 ubuntu-24.04-amd64; do
@@ -67,12 +67,12 @@ for target in debian-12-amd64 debian-12-arm64 debian-13-amd64 debian-13-arm64 ub
  else
   one "$stage/packages/rust-only-$target-deb-preview" '*.deb' "$repo"
   one "$stage/packages/rust-agent-$target-preview" '*.deb' "$repo"
-  one "$stage/packages/rc2-server-$target" '*.deb' "$repo"
+  one "$stage/packages/rc3-server-$target" '*.deb' "$repo"
  fi
  (
   cd "$repo"
   for deb in *.deb; do
-   [[ $(dpkg-deb -f "$deb" Architecture) == "${target##*-}" && $(dpkg-deb -f "$deb" Version) == 0.1.0~rc2.r649* ]]
+   [[ $(dpkg-deb -f "$deb" Architecture) == "${target##*-}" && $(dpkg-deb -f "$deb" Version) == 0.1.0~rc3.r650* ]]
   done
   apt-ftparchive packages . > Packages
   count=3
@@ -84,13 +84,16 @@ for target in debian-12-amd64 debian-12-arm64 debian-13-amd64 debian-13-arm64 ub
   sign --clearsign --output InRelease Release
   sign --armor --detach-sign --output Release.gpg Release
   gpgv --keyring "$out/MB-Early.gpg" InRelease
-  tar -czf "$out/MB-RC2-r649-$target.tar.gz" .
+  tar -czf "$out/MB-RC3-r650-$target.tar.gz" .
  )
 done
 python3 -I scripts/early/catalog.py "$stage" "$GNUPGHOME/plugins.pem" "$GITHUB_RUN_ID"
-cp scripts/early/mb-early.py "$out/"
-cp docs/EARLY_RC2.md "$out/"
-cp scripts/early/pillow.json "$out/"
+cp scripts/early/mb-early.py "$out/mb-early-rc3.py"
+cp docs/EARLY_RC3.md "$out/"
+cp scripts/early/pillow.json "$out/RC3-pillow.json"
+for asset in TECHNICAL-SCOPE.json TECHNICAL_RC.md SERVER_TRIAL_R614.md admin-denials.txt image-{arm64,amd64}.id; do
+ mv "$out/$asset" "$out/RC3-$asset"
+done
 (
  cd "$out"
  python3 -I - <<'PY'
@@ -105,15 +108,15 @@ for f in sorted(Path.cwd().iterdir()):
 now=int(time.time())
 if now >= 1799193600:
     raise ValueError("MB-58 expired")
-record=dict(channel="early-release",candidate="0.1.0-rc.2",build=649,source=os.environ["GITHUB_SHA"],
+record=dict(channel="early-release",candidate="0.1.0-rc.3",build=650,source=os.environ["GITHUB_SHA"],
             sequence=int(os.environ["GITHUB_RUN_ID"]),issued=now,expires=min(1799193600,now+6*86400),
             production=False,sha256=artifacts)
-Path("MB-Early.json").write_text(json.dumps(record,indent=2,sort_keys=True)+"\n")
+Path("MB-Early-RC3.json").write_text(json.dumps(record,indent=2,sort_keys=True)+"\n")
 PY
- sign --armor --detach-sign MB-Early.json
+ sign --armor --detach-sign MB-Early-RC3.json
  sha256sum -- * > "$stage/sha256"
- mv "$stage/sha256" SHA256SUMS-RC2
- sign --armor --detach-sign SHA256SUMS-RC2
- gpgv --keyring "$out/MB-Early.gpg" MB-Early.json.asc MB-Early.json
- sha256sum --strict -c SHA256SUMS-RC2
+ mv "$stage/sha256" SHA256SUMS-RC3
+ sign --armor --detach-sign SHA256SUMS-RC3
+ gpgv --keyring "$out/MB-Early.gpg" MB-Early-RC3.json.asc MB-Early-RC3.json
+ sha256sum --strict -c SHA256SUMS-RC3
 )

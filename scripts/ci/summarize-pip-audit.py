@@ -66,7 +66,7 @@ def summarize(report, scanner_rc, requirements):
     return findings
 
 
-# MB-58, approved 2026-12-23, extended to the RC2 Early offline wheel 2026-12-30. Candidate branch only.
+# MB-58, approved 2026-12-23, extended to the RC3 Early offline wheel 2026-12-31. Candidate branch only.
 RC_REF = "refs/heads/feature/r423-independent-virtual-storage"
 RC_FIRST = date(2026, 12, 23)
 RC_END = date(2027, 1, 6)  # exclusive, UTC

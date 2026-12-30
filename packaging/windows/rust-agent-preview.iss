@@ -1,7 +1,11 @@
 #define MyAppName "Multi Backup Agent Preview"
-#define MyAppVersion "0.1.0-rc2-r649"
+#define MyAppVersion "0.1.0-rc3-r650"
 
 [Setup]
+#ifdef MB_RC3_SIGN
+SignTool=mb
+SignedUninstaller=yes
+#endif
 AppId={{7E07640E-5CA1-4C14-A185-EC702EE65CC7}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
@@ -17,7 +21,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 LicenseFile=..\..\LICENSE
-VersionInfoVersion=0.1.0.649
+VersionInfoVersion=0.1.0.650
 
 [Files]
 Source: "..\..\dist-agent-windows\Pillow-13.0.0.zip"; DestDir: "{app}"; Flags: ignoreversion

@@ -51,6 +51,14 @@ def download(directory, name, limit):
     return dst
 
 
+def selection(home, target, previous=False):
+    legacy = home / "MB-Early.json"
+    current = home / "MB-Early-RC3.json"
+    if previous and (home / "repo").is_dir() and legacy.is_file() and not current.exists():
+        return legacy, home / ("MB-RC2-r649-" + target + ".tar.gz"), 649, "0.1.0-rc.2"
+    return current, home / ("MB-RC3-r650-" + target + ".tar.gz"), 650, "0.1.0-rc.3"
+
+
 def verify(home, bundle, fingerprint, target, floor=0):
     key = home / "MB-Early.gpg"
     listing = subprocess.check_output(["gpg", "--batch", "--homedir", str(home),
@@ -68,16 +76,16 @@ def verify(home, bundle, fingerprint, target, floor=0):
             require(pinned == key.read_bytes(), "Changed local keyring")
         else:
             key.write_bytes(pinned)
-    path = home / "MB-Early.json"
+    path, expected, build, candidate = selection(home, target, not floor)
     subprocess.run(["gpgv", "--keyring", str(key), str(path)+".asc", str(path)], check=True)
     index = json.loads(path.read_bytes())
-    require(index["build"] == 649 and index["candidate"] == "0.1.0-rc.2"
+    require(index["build"] == build and index["candidate"] == candidate
             and index["expires"] <= 1799193600 and index["channel"] == "early-release" and index["production"] is False
             and re.fullmatch("[a-f0-9]{40}", index["source"])
             and type(index["sequence"]) is int and index["sequence"] > floor
             and index["issued"] <= time.time() < index["expires"] <= index["issued"]+7*86400,
             "Expired, replayed or foreign index")
-    name = "MB-RC2-r649-" + target + ".tar.gz"
+    name = expected.name
     require(target in TARGETS and bundle.name == name and
             hashlib.sha256(bundle.read_bytes()).hexdigest() == index["sha256"][name], "Wrong repository")
     return index["sequence"]
@@ -128,7 +136,7 @@ def activate(fingerprint, target, rollback):
         snapshot = ROOT / old
         # Explicit rollback within the original signed validity period only.
         require(current and int(old) < int(current), "No previous revision")
-        require(verify(snapshot, snapshot/("MB-RC2-r649-"+target+".tar.gz"), fingerprint, target) == int(old), "Wrong previous revision")
+        require(verify(snapshot, selection(snapshot, target, True)[1], fingerprint, target) == int(old), "Wrong previous revision")
         point("current", old)
         print("Previous package repository selected. Installed packages unchanged.")
         return
@@ -140,15 +148,15 @@ def activate(fingerprint, target, rollback):
         revision = pending.read_text()
         require(re.fullmatch("[1-9][0-9]*", revision) and int(revision) >= floor, "Bad pending revision")
         snapshot = ROOT / revision
-        archive = snapshot / ("MB-RC2-r649-" + target + ".tar.gz")
+        archive = selection(snapshot, target, True)[1]
         require(verify(snapshot, archive, fingerprint, target) == int(revision), "Wrong pending index")
         finish(current, revision, target)
         return
     with tempfile.TemporaryDirectory(dir=str(ROOT)) as temp:
         stage = Path(temp)
-        for name in ("MB-Early.gpg", "MB-Early.json", "MB-Early.json.asc"):
+        for name in ("MB-Early.gpg", "MB-Early-RC3.json", "MB-Early-RC3.json.asc"):
             download(stage, name, 1048576)
-        name = "MB-RC2-r649-" + target + ".tar.gz"
+        name = "MB-RC3-r650-" + target + ".tar.gz"
         archive = download(stage, name, 512*1024*1024)
         number = verify(stage, archive, fingerprint, target, floor)
         repo = stage / "repo"

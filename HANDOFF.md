@@ -1,19 +1,20 @@
 # multi-backup — portable handoff
 
-**UAHP v1.0 • 2026-12-30**
+**UAHP v1.0 • 2026-12-31**
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [61e89871aed71a7f579ee00cc39b66397ca0fca6](https://github.com/desalvo/multi-backup/commit/61e89871aed71a7f579ee00cc39b66397ca0fca6).
+Baseline source commit: [a583e6943c5e4f84c0fbf9acbd0c12a3fc124f8d](https://github.com/desalvo/multi-backup/commit/a583e6943c5e4f84c0fbf9acbd0c12a3fc124f8d).
 
-r649 aligns the committed documentation and RC2 Early build, checks pinned key exports and resumes interrupted package repository activation. Keep 118 roles synthetic-only.
+r650 prepares RC3 Early with signed module recovery for 118 restricted roles, separate provider trials, Windows laboratory signatures and an isolated Proxmox backup and restore gate.
 
-r648 passed security and control checks but the documentation job rejected a stale revision. Check the exact r649 workflows, signed assets and OCI index before reporting publication. No merge or stable release.
+r649 RC2 Early published after verified CI. Require the exact r650 workflows, both PVE template receipts, Authenticode tamper detection and registry readback before claiming RC3 publication. No merge or stable release.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
 
+- [RC3 Early installation and rollback](docs/EARLY_RC3.md) · Verify signed evidence on the authorized source.
 - [RC2 Early installation and rollback](docs/EARLY_RC2.md) · Verify signed assets before testing. The 118 lab-only roles still require synthetic data.
 
 - [Paired laboratory verification](docs/QUALIFICATION_R647.md)
@@ -44,7 +45,7 @@ r648 passed security and control checks but the documentation job rejected a sta
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r649-a.json) · [B](docs/agid-evidence/r649-b.json) · [C and D](docs/agid-evidence/r649-c.json)
+- [A](docs/agid-evidence/r650-a.json) · [B](docs/agid-evidence/r650-b.json) · [C and D](docs/agid-evidence/r650-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)
@@ -85,7 +86,9 @@ r648 passed security and control checks but the documentation job rejected a sta
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
 - **MB-07** (done) Verified both full workflows and the original r645 ZIP with all four receipt groups at 37c928f.
-- **MB-08** (in_progress) Verify the new commit with verify-lab-pair.py after both workflows succeed. Require 180 matching module digests, 70 full and incremental pairs, 286 denials and six media restores per workflow.
+- **MB-08** (done) Verify the new commit with verify-lab-pair.py after both workflows succeed. Require 180 matching module digests, 70 full and incremental pairs, 286 denials and six media restores per workflow.
+- **MB-09** (done) RC2 published to Early after full workflows and verification of package and image identities.
+- **MB-10** (in_progress) Verify RC3 Early, including module recovery, Windows laboratory signatures and two PVE CT restores. Retain the 118 lab restrictions without a provider-specific positive trial and authorization boundary.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.
