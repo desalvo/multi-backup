@@ -35,7 +35,7 @@ def bundle(target, folder):
     if not re.fullmatch(r"https://files\.pythonhosted\.org/packages/[a-f0-9/]+/pillow-13\.0\.0-cp31[123]-cp31[123]-[a-z0-9_.]+\.whl", url):
         raise ValueError("Unexpected wheel origin")
     raw = subprocess.check_output(["curl", "-q", "--proto", "=https", "--retry", "3",
-                                   "--max-time", "90", "-fsS", url], timeout=400)
+                                   "--max-time", "90", "--max-filesize", "16777216", "-fsS", url], timeout=400)
     if digest(raw) != pin["wheel"]:
         raise ValueError("Pillow digest mismatch")
     payload = wrap(url.rsplit("/", 1)[-1], raw)

@@ -12,7 +12,7 @@ jobs:
   source:
     if: >-
       github.repository == 'desalvo/multi-backup' && github.actor == 'desalvo' &&
-      github.event.before == '7af6389e1633d69007da933152d836de4a2293ba' &&
+      github.event.before == '61e89871aed71a7f579ee00cc39b66397ca0fca6' &&
       contains(github.event.head_commit.message, '[full-ci]') &&
       contains(github.event.head_commit.message, '[early-rc2]')
     runs-on: ubuntu-24.04
@@ -27,6 +27,13 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(date -u +%s)" -lt 1799193600
           python3 .handoff/validate.py
+          python3 -I - <<'PY'
+          import json, runpy, subprocess
+          identity = runpy.run_path("scripts/document_build_identity.py")["identity"]()
+          checkpoint = json.loads(subprocess.check_output(["git", "show", "HEAD:.handoff/history.jsonl"]).splitlines()[-1])
+          if checkpoint["id"].rsplit("-", 1)[-1] != identity["revision"] or identity["revision"] != "r649":
+              raise SystemExit("Committed documentation, handoff and RC2 build differ")
+          PY
           python3 scripts/ci/check-agid-security.py --require-complete
           python3 -m unittest discover -s tests -p test_early_rc2.py -v
 

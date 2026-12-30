@@ -111,6 +111,31 @@ class Early(unittest.TestCase):
             self.assertEqual(os.readlink(self.root/"current"), "1")
         self.assertEqual(len(U["TARGETS"]), 11)
 
+    def test_resume_interrupted_activation(self):
+        for n in ("1", "3"):
+            (self.root/n).mkdir()
+        (self.root/"current").symlink_to("1")
+        (self.root/"current.new").symlink_to("3")
+        (self.root/"pending").write_text("3")
+        (self.root/"floor").write_text("3")
+        def save(path, content):
+            if str(path).startswith("/etc/"):
+                path = self.root/"config"
+            U["atomic_text"](path, content)
+        activate = U["activate"]
+        with patch.dict(activate.__globals__, ROOT=self.root, atomic_text=save, verify=lambda *a: 2):
+            with self.assertRaises(ValueError):
+                activate("pin","debian-13-amd64",False)
+            self.assertEqual(os.readlink(self.root/"current"),"1")
+        with patch.dict(activate.__globals__, ROOT=self.root, atomic_text=save, verify=lambda *a: 3):
+            with self.assertRaises(ValueError):
+                activate("pin","debian-13-amd64",True)
+            activate("pin","debian-13-amd64",False)
+            self.assertEqual(os.readlink(self.root/"current"),"3")
+            self.assertEqual(os.readlink(self.root/"previous"),"1")
+            self.assertFalse((self.root/"pending").exists())
+            self.assertIn("signed-by=", (self.root/"config").read_text())
+
     def test_pillow_is_offline_and_pinned(self):
         pins = json.loads(P["PINS"].read_bytes())
         self.assertEqual(len({r["zip"] for r in pins.values()}), 9)
@@ -119,6 +144,16 @@ class Early(unittest.TestCase):
             with patch.object(subprocess, "check_output", return_value=b"changed"), self.assertRaises(ValueError):
                 P["bundle"](k, self.root)
         self.assertFalse((self.root/P["NAME"]).exists())
+
+    def test_mount_names_and_isolated_approvals(self):
+        fixture = (ROOT / "scripts/ci/mounted-family-roundtrip.sh").read_text()
+        self.assertRegex(fixture, r"server_write b-out archive-[a-z-]+[.]age ")
+        self.assertRegex(fixture, r"server_write r-out restored-[a-z-]+[.]bin ")
+        admin = (EARLY / "admin-lab.sh").read_text()
+        self.assertIn('["b-out-isolated","r-out-isolated"]', admin)
+        self.assertIn('"$roles" "$approval"', admin)
+        self.assertIn("status=403", admin)
+        self.assertIn("$local_only == 4", admin)
 
     def test_publication_boundaries(self):
         flow = (ROOT/".github/workflows/early-rc2.yml").read_text()

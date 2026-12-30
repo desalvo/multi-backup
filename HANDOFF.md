@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [7af6389e1633d69007da933152d836de4a2293ba](https://github.com/desalvo/multi-backup/commit/7af6389e1633d69007da933152d836de4a2293ba).
+Baseline source commit: [61e89871aed71a7f579ee00cc39b66397ca0fca6](https://github.com/desalvo/multi-backup/commit/61e89871aed71a7f579ee00cc39b66397ca0fca6).
 
-r648 stages 0.1.0 RC2 Early with paired evidence, Linux plugin catalogs, local DNF and APT snapshots, native installers, two OCI architectures and Proxmox templates. Keep 118 roles synthetic-only.
+r649 aligns the committed documentation and RC2 Early build, checks pinned key exports and resumes interrupted package repository activation. Keep 118 roles synthetic-only.
 
-r647 passed both workflows and paired verification. Check the exact r648 runs and signed manifest before claiming publication. Authorized only for Early on the feature branch. No merge or stable release.
+r648 passed security and control checks but the documentation job rejected a stale revision. Check the exact r649 workflows, signed assets and OCI index before reporting publication. No merge or stable release.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -44,7 +44,7 @@ r647 passed both workflows and paired verification. Check the exact r648 runs an
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r647-a.json) · [B](docs/agid-evidence/r647-b.json) · [C and D](docs/agid-evidence/r647-c.json)
+- [A](docs/agid-evidence/r649-a.json) · [B](docs/agid-evidence/r649-b.json) · [C and D](docs/agid-evidence/r649-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)

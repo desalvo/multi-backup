@@ -37,7 +37,13 @@ while IFS=$'\t' read -r id roles pending; do
  MB_TASK_ID=$id
  MB_TASK_ROOT="$work/$id"
  mkdir "$MB_TASK_ROOT"
- mb_sign_fixture "$id" "$2/$id.so" "$MB_TASK_ROOT" "$roles"
+ # AFS/iCloud manifests require local isolated capabilities to install.
+ # The service must still reject all four writes before invoking any worker.
+ approval=$roles
+ if [[ "$id" =~ ^(afs|icloud)$ ]]; then
+   approval=$(jq -ce 'if index("b-out") and index("r-out") then . + ["b-out-isolated","r-out-isolated"] else error("Missing isolated roles") end' <<< "$roles")
+ fi
+ mb_sign_fixture "$id" "$2/$id.so" "$MB_TASK_ROOT" "$roles" "$approval"
  mb_server_start
  for role in $pending; do
    req="$MB_SERVER_DIR/request.json"

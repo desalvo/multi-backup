@@ -1,0 +1,221 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-30",
+  "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Riesame degli ingressi modificati dalla r648, inclusi i percorsi GPFS e la revisione del repository.",
+      "rationale": "Per 6.1, 6.1.6 e 7.5 ho confrontato i nomi archive-server-test.age e restored-server-test.bin con le regole del modulo. I due nomi sono piatti, distinti e rispettano il prefisso del rispettivo ruolo. Il programma di sincronizzazione limita la revisione in sospeso a cifre decimali senza zero iniziale. Per 6.1.3, 6.1.7 e 7.5.9 ho ripetuto i 20 test Proxmox, inclusi i valori separati dalle istruzioni SQL, e i quattro casi XML di libvirt. Mappa e impronta delle sezioni ufficiali già esaminate sono invariate.",
+      "required": "Confermare le letture e le scritture attraverso il server sui due protocolli del laboratorio. I controlli di formato non attestano un filesystem IBM.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "scripts/early/mb-early.py",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py",
+        "docs/DEVELOPMENT_STATUS.md"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi di installazione temporanei per AFS e iCloud e divieto delle quattro scritture dal servizio.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 ho provato la condizione jq con cinque insiemi di ruoli. I due privilegi locali aggiuntivi entrano nella sola policy provvisoria e richiedono entrambi i ruoli di uscita. Il manifesto firmato conserva i ruoli originari. Il modulo nega le scritture richieste dal servizio e il server le blocca prima di avviare il processo. Per 6.2 e 6.2.1.3 ho ricontrollato l’ordine dei controlli di sessione, origine, CSRF, permesso di recupero e conferma della revisione. La revoca fra siti resta coperta dal test nativo invariato.",
+      "required": "Richiedere in CI tutti i 118 rifiuti previsti, inclusi i quattro HTTP 403 per le uscite locali, e ripetere i test nativi di revoca. Non estendere i privilegi della policy di prova al catalogo pubblicato.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        "scripts/early/admin-lab.sh",
+        "rust/src/dynamic_plugins.rs",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs",
+        "scripts/early/catalog.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Separazione delle chiavi pubbliche del client, delle firme di prova e delle credenziali Early.",
+      "rationale": "Per 5.2.3 e 5.7 ho controllato che il confronto della revisione preceda la firma e che la scrittura sul repository resti limitata al job di pubblicazione. Per 5.8, 5.8.1 e 6.3.4 il client usa una directory GPG temporanea, esclude il portachiavi predefinito ed esporta solo l’identità pubblica selezionata. Ho verificato la ripetibilità dell’esportazione su una chiave pubblica Debian locale. La regressione GitHub continua a confinare il token del profilo pubblico al processo gh. Le prove Python dei percorsi GitHub e PBS sono riuscite.",
+      "required": "Proteggere i runner e le directory di stato di root. Smaltire il volume delle chiavi private anche in caso di arresto forzato. Tenere le credenziali di pubblicazione fuori dai job di laboratorio.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/mb-early.py",
+        "scripts/early/repos.sh",
+        "scripts/early/admin-lab.sh",
+        "rust/plugins/github/src/github_native.rs",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Identità della r649, verifica delle chiavi, integrità e protezione dal riuso.",
+      "rationale": "Per 5.8 e 5.8.6 ho riprodotto il disallineamento r647 e r648 sul commit 61e89871. La funzione di lettura del registro e l’ultimo evento indicizzato riportano entrambi r649. Il client richiede la build 649 e confronta la sequenza firmata con il nome dello snapshot anche al ripristino. Con esportazione GPG reale e gpgv simulato ho verificato il rifiuto di impronta errata, sequenza riutilizzata e archivio alterato. La prova Ed25519 con OpenSSL ha verificato la firma temporanea. Per 6.3 e 6.3.1 ho ricontrollato il vincolo HTTPS e ripetuto i due test TLS.",
+      "required": "Confermare sul commit definitivo l’identità dei manuali. L’ambiente locale è privo di gpgv e l’agente GPG non si è avviato. Verificare in CI le firme effettive e le impronte concordate, oltre ai test nativi di sequenza e identità age.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        ".github/workflows/early-rc2.yml",
+        "docs/DEVELOPMENT_STATUS.md",
+        "scripts/document_build_identity.py",
+        "tests/test_document_build_identity.py",
+        "scripts/early/mb-early.py",
+        "scripts/early/repos.sh",
+        "scripts/early/catalog.py",
+        "tests/test_ha_patrontls_config.py",
+        "rust/src/agent_protocol.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Ripresa della selezione interrotta dei repository APT e DNF in uno stato locale protetto.",
+      "rationale": "Per 5.6, 6.1 e 6.4 ho verificato il marcatore pending, il controllo dell’indice e il rifiuto di ripristinare lo snapshot precedente mentre resta una selezione aperta. Per 6.4.5 e 6.4.6 ho simulato separatamente l’interruzione di os.replace sul puntatore precedente, sul progressivo, sul puntatore attivo e sulla configurazione. Con verifica della firma simulata e percorsi privati tutti gli otto casi APT e DNF sono ripartiti. Ogni ripristino esplicito ha conservato il progressivo più alto. Il test aggiunto rifiuta una sequenza discordante.",
+      "required": "Preservare la directory sotto il controllo esclusivo di root. Se l’indice in sospeso scade, interrompere la procedura e riconciliare lo stato senza abbassare il progressivo. Le simulazioni non attestano la durabilità dopo una perdita di alimentazione. Confermare le prove NTFS native.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        "scripts/early/mb-early.py",
+        "scripts/early/assemble.py",
+        "tests/test_windows_unix.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_verify_lab_pair.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Dati divulgati dagli errori di revisione, dalla ripresa e dai riepiloghi di laboratorio.",
+      "rationale": "Per 5.4, 5.4.4 e 6.4.2 il nuovo controllo dei manuali segnala la discordanza senza riversare la cronologia. Nel test di ripresa riuscita ho osservato la piattaforma e il numero selezionato. Per 6.6, 6.6.1 e 6.6.2 la policy locale ampliata resta distinta dal riepilogo di modulo, ruolo, digest ed esito. Le intestazioni private e i dati di recupero restano fuori dai file selezionati per la firma. Ho rieseguito i due test degli allegati riservati e ricontrollato il test delle metriche del server.",
+      "required": "Controllare la lista finale dei file firmati. Riservare agli operatori la diagnostica completa degli strumenti locali e le eventuali tracce Python, che possono contenere percorsi.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/mb-early.py",
+        "scripts/early/admin-lab.sh",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "scripts/early/repos.sh",
+        "tests/test_confidential_artifacts.py",
+        "rust-server/src/monitoring.rs"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti durante la preparazione della wheel offline e il caricamento dei moduli.",
+      "rationale": "Per 5.3.5 e 6.4.4 ho intercettato localmente i nove comandi curl senza connessioni esterne. Tutti richiedono HTTPS e un limite di 16 MiB. I dati errati vengono respinti prima della creazione dello ZIP. Per 5.5, 6.5 e 6.5.5 ho ricontrollato il limite del pacchetto JSON firmato, le dimensioni ammissibili delle ricevute ABI e la scadenza del processo figlio. Il delta non cambia i blocchi unsafe. Sono riusciti i sette test della matrice dei cataloghi e i dodici del laboratorio di produzione.",
+      "required": "Conservare i limiti di memoria e disco sul runner anche quando il server non dichiara la dimensione. Verificare in CI le nove wheel reali, i controlli ABI e la terminazione dei processi.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        "scripts/early/pillow_rc.py",
+        "scripts/early/pillow.json",
+        "scripts/early/catalog.py",
+        "scripts/ci/native-payload-inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "rust/src/dynamic_task.rs",
+        "rust/src/operation_timeout.rs",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Integrità e protezione dalle sovrascritture nei recuperi di laboratorio della RC2.",
+      "rationale": "Per 5.1, 5.2.6 e 5.8.6 il percorso GPFS usa un archivio separato e rilegge lo stesso nome prima del ripristino. Il modulo verifica identità del mount, conferma, lunghezza e impronta e crea la destinazione in esclusiva. Per 6.1, 6.3, 6.4 e 6.4.5 ho ricontrollato il confronto dei byte originali dopo il recupero e il duplicato rifiutato nei tre casi offline. Nella prova di ripresa lo scambio del repository non installa né retrocede pacchetti. Ho ripetuto 113 test Python mappati a B e 78 complementari. I recuperi nativi richiedono i runner della CI.",
+      "required": "Richiedere i due percorsi NFS e SMB, i recuperi amministrativi offline e il confronto delle 180 impronte sulle due CI della r649. Conservare il limite dei 118 ruoli ai dati sintetici. Nessuna attestazione di avvio delle macchine virtuali o di idoneità produttiva.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC2.md",
+        "tests/test_early_rc2.py",
+        "docs/DEVELOPMENT_STATUS.md",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "scripts/early/admin-lab.sh",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "scripts/early/mb-early.py",
+        "scripts/ci/verify-lab-pair.py",
+        "tests/test_verify_lab_pair.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_qualification_ledger.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

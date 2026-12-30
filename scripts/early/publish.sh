@@ -15,7 +15,7 @@ cd "$out"
 gpg --batch --show-keys --with-colons MB-Early.gpg | awk -F: '$1=="pub"{n++} $1=="fpr" && !fp{fp=$10} END{exit !(n==1 && fp=="A19A20A4D28CC6F9C96539A8DA90E8EE7BA74433")}'
 gpgv --keyring "$out/MB-Early.gpg" SHA256SUMS-RC2.asc SHA256SUMS-RC2
 sha256sum -c --strict SHA256SUMS-RC2
-jq -e --arg sha "$GITHUB_SHA" '.source==$sha and .channel=="early-release" and .production==false and .build==648' MB-Early.json
+jq -e --arg sha "$GITHUB_SHA" '.source==$sha and .channel=="early-release" and .production==false and .build==649' MB-Early.json
 guard
 tag=$(gh api "repos/$repo/git/ref/tags/early-release" --jq .object.sha)
 [[ $tag == c10aaab21d3951b21182dfcb9c0f7fd4852dbe80 || $tag == "$GITHUB_SHA" ]]
@@ -62,4 +62,4 @@ for asset in *; do
 done
 guard
 gh api -X PATCH "$ref" -f sha="$GITHUB_SHA" -F force=false --jq .object.sha | grep -Fx "$GITHUB_SHA"
-gh release edit early-release --repo "$repo" --prerelease --title "Multi Backup 0.1.0 RC2 Early · r648" --notes-file EARLY_RC2.md
+gh release edit early-release --repo "$repo" --prerelease --title "Multi Backup 0.1.0 RC2 Early · r649" --notes-file EARLY_RC2.md

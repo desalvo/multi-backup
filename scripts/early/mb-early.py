@@ -60,8 +60,8 @@ def verify(home, bundle, fingerprint, target, floor=0):
             next(s for s in rows if s.startswith("fpr:")).split(":")[9] == fingerprint, "Key changed")
     # Export only the independently pinned primary and certified subkeys.
     with tempfile.TemporaryDirectory() as isolated:
-        args = ["gpg", "--no-options", "--batch", "--homedir", isolated]
-        subprocess.run(args + ["--import", str(key)], check=True)
+        args = ["gpg", "--no-options", "--batch", "--homedir", isolated,
+                "--no-default-keyring", "--keyring", str(key)]
         pinned = subprocess.check_output(args + ["--export", fingerprint])
         require(0 < len(pinned) < 1048576, "Invalid public key")
         if not floor and (home / "repo").exists():
@@ -71,13 +71,13 @@ def verify(home, bundle, fingerprint, target, floor=0):
     path = home / "MB-Early.json"
     subprocess.run(["gpgv", "--keyring", str(key), str(path)+".asc", str(path)], check=True)
     index = json.loads(path.read_bytes())
-    require(index["build"] == 648 and index["candidate"] == "0.1.0-rc.2"
+    require(index["build"] == 649 and index["candidate"] == "0.1.0-rc.2"
             and index["expires"] <= 1799193600 and index["channel"] == "early-release" and index["production"] is False
             and re.fullmatch("[a-f0-9]{40}", index["source"])
             and type(index["sequence"]) is int and index["sequence"] > floor
             and index["issued"] <= time.time() < index["expires"] <= index["issued"]+7*86400,
             "Expired, replayed or foreign index")
-    name = "MB-RC2-r648-" + target + ".tar.gz"
+    name = "MB-RC2-r649-" + target + ".tar.gz"
     require(target in TARGETS and bundle.name == name and
             hashlib.sha256(bundle.read_bytes()).hexdigest() == index["sha256"][name], "Wrong repository")
     return index["sequence"]
@@ -114,6 +114,8 @@ def atomic_text(path, value):
 def point(slot, revision):
     require(re.fullmatch("[1-9][0-9]*", revision) and (ROOT / revision).is_dir(), "Bad snapshot")
     temp = ROOT / (slot + ".new")
+    if temp.is_symlink():
+        temp.unlink()  # A previous process stopped before the atomic rename.
     os.symlink(revision, str(temp))
     os.replace(str(temp), str(ROOT / slot))
 
@@ -121,20 +123,32 @@ def point(slot, revision):
 def activate(fingerprint, target, rollback):
     current = os.readlink(str(ROOT/"current")) if (ROOT/"current").is_symlink() else None
     if rollback:
+        require(not (ROOT / "pending").exists(), "Resume interrupted activation first")
         old = os.readlink(str(ROOT/"previous"))
         snapshot = ROOT / old
         # Explicit rollback within the original signed validity period only.
         require(current and int(old) < int(current), "No previous revision")
-        verify(snapshot, snapshot/("MB-RC2-r648-"+target+".tar.gz"), fingerprint, target)
+        require(verify(snapshot, snapshot/("MB-RC2-r649-"+target+".tar.gz"), fingerprint, target) == int(old), "Wrong previous revision")
         point("current", old)
         print("Previous package repository selected. Installed packages unchanged.")
         return
     floor = int((ROOT/"floor").read_text()) if (ROOT/"floor").exists() else 0
+    pending = ROOT / "pending"
+    if pending.exists():
+        # An interrupted activation may finish from its signed local archive.
+        # Never lower the replay floor. Only the root-controlled marker may resume.
+        revision = pending.read_text()
+        require(re.fullmatch("[1-9][0-9]*", revision) and int(revision) >= floor, "Bad pending revision")
+        snapshot = ROOT / revision
+        archive = snapshot / ("MB-RC2-r649-" + target + ".tar.gz")
+        require(verify(snapshot, archive, fingerprint, target) == int(revision), "Wrong pending index")
+        finish(current, revision, target)
+        return
     with tempfile.TemporaryDirectory(dir=str(ROOT)) as temp:
         stage = Path(temp)
         for name in ("MB-Early.gpg", "MB-Early.json", "MB-Early.json.asc"):
             download(stage, name, 1048576)
-        name = "MB-RC2-r648-" + target + ".tar.gz"
+        name = "MB-RC2-r649-" + target + ".tar.gz"
         archive = download(stage, name, 512*1024*1024)
         number = verify(stage, archive, fingerprint, target, floor)
         repo = stage / "repo"
@@ -157,12 +171,23 @@ def activate(fingerprint, target, rollback):
             if f.exists():
                 f.chmod(0o644)
         stage.chmod(0o755)
-        os.rename(str(stage), str(ROOT / str(number)))
-    if current:
+        dest = ROOT / str(number)
+        if dest.exists():
+            # Crash after staging but before recording pending. Preserve the orphan.
+            require(current != str(number) and not dest.is_symlink() and dest.is_dir(), "Bad staged revision")
+            quarantine = Path(tempfile.mkdtemp(dir=str(ROOT)))
+            os.rename(str(dest), str(quarantine / "interrupted"))
+        os.rename(str(stage), str(dest))
+    atomic_text(pending, str(number))
+    finish(current, str(number), target)
+
+
+def finish(current, revision, target):
+    if current and current != revision:
         point("previous", current)
-    atomic_text(ROOT/"floor", str(number))
-    point("current", str(number))
-    if rpm:
+    atomic_text(ROOT/"floor", revision)
+    point("current", revision)
+    if "-el" in target:
         atomic_text(Path("/etc/yum.repos.d/multi-backup-early.repo"),
                     "[multi-backup-early]\nname=Multi Backup Early\nbaseurl=file:///var/lib/multi-backup-early/current/repo\n"
                     "enabled=1\ngpgcheck=1\nrepo_gpgcheck=1\nmetadata_expire=0\n"
@@ -170,7 +195,8 @@ def activate(fingerprint, target, rollback):
     else:
         atomic_text(Path("/etc/apt/sources.list.d/multi-backup-early.list"),
                     "deb [signed-by=/var/lib/multi-backup-early/current/MB-Early.gpg] file:/var/lib/multi-backup-early/current/repo ./\n")
-    print("Selected", target, number, "No package installed.")
+    (ROOT / "pending").unlink()
+    print("Selected", target, revision, "No package installed.")
 
 
 def main():

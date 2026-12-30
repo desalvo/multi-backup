@@ -29,7 +29,7 @@ case "$SERVER_PACKAGE_FORMAT" in
     install -d -m0755 "$stage/DEBIAN"
     cat >"$stage/DEBIAN/control" <<EOF
 Package: multi-backup-server
-Version: 0.1.0~rc2.r648
+Version: 0.1.0~rc2.r649
 Section: admin
 Priority: optional
 Architecture: $arch
@@ -53,7 +53,7 @@ if command -v systemctl >/dev/null 2>&1;then systemctl daemon-reload || :;fi
 exit 0
 EOF
     chmod 0755 "$stage/DEBIAN/postinst"
-    out="packages/multi-backup-server_0.1.0~rc2.r648_$arch.deb"
+    out="packages/multi-backup-server_0.1.0~rc2.r649_$arch.deb"
     dpkg-deb --build --root-owner-group "$stage" "$out"
     test "$(dpkg-deb --field "$out" Package)" = multi-backup-server
     ;;

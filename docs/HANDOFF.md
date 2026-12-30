@@ -1,5 +1,12 @@
 # Multi Backup - portable project handoff
 
+## r649 · [RC2 Early](EARLY_RC2.md)
+
+The r648 documentation job rejected a stale r647 build identifier. Check the committed development log against the handoff before any Early job. Verify the signed repository again when resuming an interrupted switch.
+
+La verifica dei manuali r648 ha respinto l’identificativo r647. Confrontare il registro di sviluppo del commit con l’Handoff prima della build Early. Ricontrollare le firme quando si riprende una sincronizzazione interrotta.
+
+
 ## r648 · Early RC2
 
 [RC2 Early installation and rollback](EARLY_RC2.md) · Verify signed assets before testing. The 118 lab-only roles still require synthetic data.

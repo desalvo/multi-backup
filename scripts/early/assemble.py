@@ -156,9 +156,9 @@ def stage(work, sha):
     trial = work / "integrated" / PAIR["BUNDLE"]
     with zipfile.ZipFile(trial) as z:
         for name in PAIR["RC"]["ASSETS"] | {"TECHNICAL-SCOPE.json", "TECHNICAL_RC.md", "SERVER_TRIAL_R614.md"}:
-            public = name.replace("rust-preview-windows", "0.1.0-rc2-r648-windows")
+            public = name.replace("rust-preview-windows", "0.1.0-rc2-r649-windows")
             if public.endswith(".deb"):
-                public = "multi-backup-rust-rc-0.1.0-rc2-r648-ubuntu24.04-amd64.deb"
+                public = "multi-backup-rust-rc-0.1.0-rc2-r649-ubuntu24.04-amd64.deb"
             with z.open(name) as part, (out / public).open("xb") as dest:
                 shutil.copyfileobj(part, dest)
     scope = json.loads((out / "TECHNICAL-SCOPE.json").read_bytes())
@@ -177,7 +177,7 @@ def stage(work, sha):
             if ext in (".deb", ".rpm"):
                 check(f.name.endswith(ext) and f.stat().st_size > 0, "Invalid native package")
             elif key.startswith("rust-agent-") or ext == ".tar.gz":
-                f.rename(out / f.name.replace("-preview-", "-0.1.0-rc2-r648-"))
+                f.rename(out / f.name.replace("-preview-", "-0.1.0-rc2-r649-"))
             else:
                 # The integrated installer with a verified per-file inventory wins.
                 f.unlink()
@@ -208,7 +208,7 @@ def stage(work, sha):
             inventory[arch][provider] = dict(roles=row["roles"], sha256=row["module_sha256"])
         check(len(inventory[arch]) == 90 and not list(folder.iterdir()), "Module set mismatch")
     (stage / "inventory.json").write_text(json.dumps(inventory, sort_keys=True))
-    report.update(source=sha, channel="early-release", version="0.1.0-rc.2", revision=648,
+    report.update(source=sha, channel="early-release", version="0.1.0-rc.2", revision=649,
                   production_qualified=False, artifacts=sources)
     (out / "RC2-evidence.json").write_text(json.dumps(report, indent=2, sort_keys=True))
     head(sha)

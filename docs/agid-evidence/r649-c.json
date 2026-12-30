@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-30",
+  "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione locale di DNF e APT dopo interruzioni e protezione degli host della candidata r649.",
+      "rationale": "Ho confrontato le modifiche con 61e89871aed71a7f579ee00cc39b66397ca0fca6. Le sezioni e le impronte delle fonti C e D coincidono con quelle consultate per r647 e confermate per r648. Per C 5.2 e 5.2.2 la selezione del repository richiede una radice controllata da root e un blocco esclusivo. Ho simulato la ripresa dopo il passaggio a un nuovo snapshot, verificando la conservazione del precedente e dei controlli gpgcheck e repo_gpgcheck. Il test APT controlla il vincolo signed-by. Per C 5.5, 5.6.1 e 5.6.2 restano intatti l’isolamento del catalogo, il vincolo del gateway sulla porta 8080 e le condizioni TLS e WAL per la replica. Sono riusciti i cinque test Python sulle due politiche di rete.",
+      "required": "Confermare in CI installazione e recupero sulle architetture previste. Validare separatamente replica e avvio dei template su sistemi di prova. Disabilitare le sorgenti già configurate alla revoca o alla scadenza, perché il gestore pacchetti non applica la scadenza del selettore.",
+      "evidence": [
+        "scripts/early/mb-early.py",
+        "scripts/early/repos.sh",
+        "deploy/replica-network.yaml",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_replica_network.py",
+        "rust-server/src/cluster_durability.rs",
+        "docs/EARLY_RC2.md",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc2.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorizzazioni isolate AFS e iCloud e confine fra installazione locale e invocazione tramite il servizio.",
+      "rationale": "Per C 5.1.3 ho verificato che il laboratorio mantenga i ruoli firmati e aggiunga b-out-isolated e r-out-isolated esclusivamente alla policy temporanea di AFS e iCloud. Ho eseguito il frammento di selezione per entrambi i moduli e per GPFS. Il terzo conserva la policy originaria e un insieme AFS privo di b-out viene rifiutato. Per C 5.5.1 e 5.5.2 ho seguito nel codice del servizio il blocco prima della lettura della richiesta e della registrazione del lavoro. Il laboratorio richiede quattro risposte 403 anche con conferma valida. Per C 5.6 il servizio resta separato dal catalogo PostgreSQL e la firma Early non concede accesso al database o ai fornitori.",
+      "required": "Controllare le risposte ottenute nell’esecuzione nativa dei 118 casi, inclusi i quattro divieti locali, e i tre recuperi offline. Non trasferire le policy provvisorie ai sistemi degli utenti. Nessuna promozione dei ruoli sulla sola base dei rifiuti attesi.",
+      "evidence": [
+        "scripts/early/admin-lab.sh",
+        "scripts/early/catalog.py",
+        "rust-server/src/security.rs",
+        "deploy/replica-network.yaml",
+        "tests/test_replica_network.py",
+        "docs/EARLY_RC2.md",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc2.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Verifica della chiave pubblica, degli indici e della sequenza locale durante aggiornamento e ritorno allo snapshot precedente.",
+      "rationale": "Per C 5.1.4 e 5.2 il selettore richiede una sola chiave primaria con impronta corrispondente e la esporta da un portachiavi esplicito, senza importare nel portachiavi predefinito. Ho provato l’esportazione GPG con una chiave pubblica Debian e simulato gpgv per isolare i controlli dell’indice. Impronta errata, r648, sequenza ripetuta, scadenza o canale stabile vengono respinti. Per C 5.4 e 5.4.9 la ripresa richiede l’identità della sequenza firmata con il marcatore locale. Ho verificato con firme simulate che i riferimenti in sospeso malformati o arretrati sono respinti e che il ripristino esplicito conserva la soglia contro la ripetizione. La prova Ed25519 del catalogo usa una chiave effimera.",
+      "required": "Verificare firma GPG, identità Ed25519 e integrità dei pacchetti reali nella CI e sui client. In questa sessione gpgv non è disponibile. Controllare le due impronte indipendentemente e fermare la distribuzione se una diverge.",
+      "evidence": [
+        "scripts/early/mb-early.py",
+        "scripts/early/catalog.py",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/plugin_catalog.rs",
+        "scripts/ci/verify-lab-pair.py",
+        "docs/EARLY_RC2.md",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc2.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischi di identificazione errata della build, ripresa incompleta e uso di contratti errati nelle prove di recupero.",
+      "rationale": "Per D 5.4, 5.6 e 6.1.3 ho seguito gli identificativi fra registro, Handoff, commit e manifesto della RC2. Per D 5.7, 6.3 e 6.4 assegno priorità alta alla confusione fra revisioni e alla ripresa di uno snapshot non autorizzato. Ho riprodotto il disallineamento r647 e r648 sul vecchio HEAD. I due file indicizzati restituiscono r649 e i sei test di identità passano reindirizzando all’indice le letture dei file. Il job ora controlla il commit prima di proseguire. I prefissi archive- e restored- usati per GPFS rispettano il contratto dell’adattatore, con verifica dei byte in destinazione. Il download della wheel richiede a curl un massimo di 16 MiB e mantiene le doppie impronte. Sono riusciti 157 test Python in 18 suite ulteriori.",
+      "required": "Ripetere la verifica dei documenti sul nuovo HEAD e confermare il recupero su NFS e SMB. La prova di compatibilità GPFS non attesta un backend IBM. Rispettare i due audit, le condizioni di revoca di MB-58 e il limite delle 00 UTC del 6 gennaio 2027. Confrontare gli esiti dei due registri in caso di pubblicazione parziale.",
+      "evidence": [
+        "scripts/document_build_identity.py",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "scripts/early/pillow_rc.py",
+        "scripts/early/mb-early.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "docs/EARLY_RC2.md",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc2.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Contenuto delle prove amministrative, trattamento delle copie interrotte e correlazione degli identificativi tecnici.",
+      "rationale": "Per D 5.8, 5.8.4 e 5.8.5 ho verificato che le nuove capacità AFS e iCloud siano inserite nella policy della directory privata di laboratorio. Il riepilogo dei rifiuti conserva solo modulo, ruolo, impronta ed esito HTTP. Richieste, autorizzazioni e chiavi temporanee non vengono aggiunte agli asset. Il client preserva un eventuale snapshot incompleto in una directory privata separata invece di eliminarlo alla cieca. Per D 6.5 la revisione e le impronte pubblicate rimangono correlabili ai flussi. La conservazione di cinque giorni per il materiale esaminato e sette per le immagini e l’archivio firmato riguarda solo le copie di lavoro su Actions.",
+      "required": "Verificare che gli asset definitivi e i log non espongano percorsi o credenziali. Limitare l’accesso agli snapshot interrotti e rimuoverli dopo il controllo, conservando separatamente eventuali prove di incidente. Continuare a usare dati sintetici per i 118 ruoli vincolati.",
+      "evidence": [
+        "scripts/early/admin-lab.sh",
+        "scripts/early/mb-early.py",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "scripts/ci/verify-lab-pair.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/EARLY_RC2.md",
+        ".github/workflows/early-rc2.yml",
+        "scripts/early/assemble.py",
+        "tests/test_early_rc2.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

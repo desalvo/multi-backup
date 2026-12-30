@@ -1,10 +1,10 @@
-# Multi Backup 0.1.0 RC2 · Early Release · r648
+# Multi Backup 0.1.0 RC2 · Early Release · r649
 
 Solo laboratorio con dati sacrificabili. Usare esclusivamente i file elencati nel manifesto firmato della RC2. Gli asset storici sul canale possono appartenere ad altre build. Nessun aggiornamento automatico della stabile.
 
-La versione dei pacchetti è RC2 r648. I comandi interni possono ancora mostrare le revisioni storiche r057 e r066. Verificare lo SHA della build nel manifesto.
+La versione dei pacchetti è RC2 r649. I comandi interni possono ancora mostrare le revisioni storiche r057 e r066. Verificare lo SHA della build nel manifesto.
 
-Internal version output can still display historical r057 and r066 identifiers. Identify RC2 r648 by the signed build manifest.
+Internal version output can still display historical r057 and r066 identifiers. Identify RC2 r649 by the signed build manifest.
 
 For isolated testing with disposable data. Select only files from the signed RC2 index. Other assets on the rolling channel may belong to older builds. Stable upgrades remain disabled.
 
@@ -57,6 +57,10 @@ On EL and Debian, use `multi-backup-rust` for desktop or `multi-backup-agent` fo
 - For Docker Hub, compare the local image ID with the signed platform ID before running the server. Provide private credentials, persistent storage and secure HTTPS ingress. Never use public test credentials.
 - Proxmox VE, importare il template CT Debian 12 o 13 amd64 `.tar.zst` in uno storage per template. Creare un nuovo CT non privilegiato e avviare `multi-backup-setup` dalla console. La verifica del filesystem non certifica l’avvio su un host PVE.
 - Import the Debian 12 or 13 amd64 system template to Proxmox VE template storage. Create a fresh unprivileged container and run `multi-backup-setup` in its console. Root filesystem checks do not certify a live PVE boot.
+
+In caso di interruzione ripetere lo stesso comando di sincronizzazione. Il client verifica lo snapshot firmato in sospeso. Disabilitare la sorgente alla revoca o alla scadenza. La verifica temporale riguarda l’attivazione e il ripristino, non le transazioni successive del gestore pacchetti.
+
+After interruption repeat the sync command to verify and complete the pending selection. Disable the source at revocation or expiry. Expiry is enforced during activation and rollback. Installed packages and already enabled local metadata do not automatically expire.
 
 ## Aggiornamento e ripristino / Upgrade and rollback
 

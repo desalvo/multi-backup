@@ -767,12 +767,21 @@
     "status": "in_progress",
     "title": "Verify RC2 Early on the exact source. Require all CI, paired receipts, 118 admin denials, 180 ELF identities, signed package metadata and readback of both registries. Keep live provider scope separate.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/61e89871aed71a7f579ee00cc39b66397ca0fca6",
+      "https://github.com/desalvo/multi-backup/actions/runs/52823455178/job/163514789321",
+      "https://github.com/desalvo/multi-backup/actions/runs/52823455285",
+      "https://github.com/desalvo/multi-backup/actions/runs/52823455116",
+      "docs/DEVELOPMENT_STATUS.md",
+      "tests/test_document_build_identity.py",
       "https://github.com/desalvo/multi-backup/commit/7af6389e1633d69007da933152d836de4a2293ba",
       "https://github.com/desalvo/multi-backup/actions/runs/52714028463",
       "https://github.com/desalvo/multi-backup/actions/runs/52714028635",
       "docs/EARLY_RC2.md",
       ".github/workflows/early-rc2.yml",
-      "tests/test_early_rc2.py"
+      "tests/test_early_rc2.py",
+      "https://github.com/desalvo/multi-backup/actions/runs/52823455089/job/163514790062",
+      "scripts/ci/mounted-family-roundtrip.sh",
+      "scripts/early/admin-lab.sh"
     ]
   }
 ]

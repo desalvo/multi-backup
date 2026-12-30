@@ -1,3 +1,17 @@
+## r649 · [RC2 Early](EARLY_RC2.md)
+
+The r648 documentation job rejected a stale r647 build identifier. Check the committed development log against the handoff before any Early job. Verify the signed repository again when resuming an interrupted switch.
+
+La verifica dei manuali r648 ha respinto l’identificativo r647. Confrontare il registro di sviluppo del commit con l’Handoff prima della build Early. Ricontrollare le firme quando si riprende una sincronizzazione interrotta.
+
+The GPFS protocol task uses the required archive and restore prefixes. Disposable AFS and iCloud policies allow isolated installation while all four service writes remain forbidden.
+
+Il test GPFS usa i prefissi obbligatori per archivio e ripristino. Le policy provvisorie AFS e iCloud consentono l’installazione isolata e mantengono vietate le quattro scritture via server.
+
+## r648 · [RC2 packaging / Pacchetti RC2](EARLY_RC2.md)
+
+Staged RC2, restricted to laboratory testing. The documentation gate blocked publication. Preparata la RC2 per il laboratorio. Il controllo dei manuali ha impedito la pubblicazione.
+
 ## r647 · [Paired verification / Verifica congiunta](QUALIFICATION_R647.md)
 
 Use the original eight ZIPs from the two successful workflows on one commit. Check the 180 module hashes and the exact 118 lab-only roles before accepting the technical trial.

@@ -63,12 +63,12 @@ if [[ "$ID" == gpfs ]]; then
  }
  bytes=$(stat -c %s "$R/server.age")
  hash=$(sha256sum "$R/server.age" | cut -d' ' -f1)
- server_write b-out server-test.age "$R/server.age" "$bytes" "$hash" | jq -e '.encrypted and .create_only and .readback_verified'
- cmp "$R/server.age" "$RW/server-test.age"
- mb_media_task r-in "$(jq -n --arg p "$R/ro.json" --arg d "$R/server-read.age" --arg i "$KEY" --argjson b "$bytes" --arg s "$hash" '{profile:$p,filename:"server-test.age",destination:$d,identity:$i,bytes:$b,sha256:$s}')" |
+ server_write b-out archive-server-test.age "$R/server.age" "$bytes" "$hash" | jq -e '.encrypted and .create_only and .readback_verified'
+ cmp "$R/server.age" "$RW/archive-server-test.age"
+ mb_media_task r-in "$(jq -n --arg p "$R/ro.json" --arg d "$R/server-read.age" --arg i "$KEY" --argjson b "$bytes" --arg s "$hash" '{profile:$p,filename:"archive-server-test.age",destination:$d,identity:$i,bytes:$b,sha256:$s}')" |
    jq -e '.age_authenticated and .read_only'
  cmp "$R/server.age" "$R/server-read.age"
- server_write r-out server-restored.bin "$R/server-read.age" "$BYTES" "$SHA" | jq -e '.create_only and .readback_verified and (.encrypted|not)'
- cmp "$SOURCE" "$RW/server-restored.bin"
+ server_write r-out restored-server-test.bin "$R/server-read.age" "$BYTES" "$SHA" | jq -e '.create_only and .readback_verified and (.encrypted|not)'
+ cmp "$SOURCE" "$RW/restored-server-test.bin"
  echo "PASS hardened GPFS CES protocol compatibility only (no IBM or native GPFS claim)"
 fi

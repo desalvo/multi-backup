@@ -122,15 +122,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r648-a.json",
-        "record_sha256": "599238559457dd034a2f99b016105e3b271a478ebcf7a1ae49c7a26940700bf8",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Ho seguito il passaggio dai laboratori alla firma, alla pubblicazione limitata e alla scelta locale dei moduli. Il titolare autorizza il canale, i revisori valutano il sorgente e l’amministratore verifica l’impronta e concede i singoli ruoli. La guida bilingue tratta usi impropri concreti, tra cui accettare un indice superato o confondere il ripristino del repository con quello dei dati. Distingue 166 ruoli con prove circoscritte da 118 per soli dati sintetici. Ho verificato i 19 test associati."
+        "record": "docs/agid-evidence/r649-a.json",
+        "record_sha256": "8db9d218399d1609da4d7dd09f731324194c4c4d987041b46b5d03ec960bd605",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Ho confrontato i ruoli degli operatori con le restrizioni del client, del servizio e dei moduli. Il manutentore deve allineare revisione e registro prima delle prove. L’amministratore verifica l’impronta, riprende una selezione interrotta ripetendo il comando e disabilita la sorgente dopo revoca o scadenza. La guida bilingue chiarisce che le transazioni successive del gestore pacchetti non ripetono il controllo temporale. Le capacità isolate restano confinate alle policy di prova. I 19 test associati sono riusciti."
       }
     },
     {
@@ -297,15 +300,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r648-a.json",
-        "record_sha256": "599238559457dd034a2f99b016105e3b271a478ebcf7a1ae49c7a26940700bf8",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Ho esaminato la sostituzione del commit, la perdita di una matrice e l’uso delle chiavi prima del completamento delle prove. Ho riscontrato e ricontrollato due correzioni. Il checkout iniziale include ora la storia richiesta dalla verifica di continuità. Il solo flusso autonomo delegato può risultare saltato, mentre entrambe le matrici incluse nei flussi principali restano obbligatorie. I controlli sull’identità del push, sulle impronte e sulla testa del ramo precedono le operazioni riservate. Ho eseguito i 21 test mappati e verificato la regressione sul flusso delegato."
+        "record": "docs/agid-evidence/r649-a.json",
+        "record_sha256": "8db9d218399d1609da4d7dd09f731324194c4c4d987041b46b5d03ec960bd605",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Ho riprodotto il disallineamento fra lo stato di sviluppo r647 e il passaggio di consegne r648. Nei contenuti indicizzati la revisione massima e l’ultimo evento coincidono su r649. Il controllo iniziale legge entrambi dal commit, richiede la base prevista e precede la firma. I 21 test mappati sono riusciti. Ho eseguito anche sei prove documentali simulando la lettura dei file indicizzati al posto dei file del commit precedente. Le ricevute r648 non sono trasferibili a r649."
       }
     },
     {
@@ -532,15 +538,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r648-a.json",
-        "record_sha256": "599238559457dd034a2f99b016105e3b271a478ebcf7a1ae49c7a26940700bf8",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Le revisioni specialistiche documentano i dinieghi NTFS, la revoca fra repliche e il controllo della richiesta prima dell’ingresso nel modulo firmato. Ho confrontato il loro ambito con il delta r648, che modifica confezionamento e prove senza cambiare il codice Rust di esecuzione. Ho verificato i 96 test mappati e le prove aggiuntive su origini errate, firme, percorsi e regressione dell’indice. Lo script amministrativo separa i dinieghi per i 118 ruoli dalle tre prove positive di recupero offline. Il confronto delle due matrici r647 ha confermato 180 moduli e 6 recuperi di supporti solo per quella revisione."
+        "record": "docs/agid-evidence/r649-a.json",
+        "record_sha256": "8db9d218399d1609da4d7dd09f731324194c4c4d987041b46b5d03ec960bd605",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Ho riesaminato le prove specialistiche su recupero senza sovrascrittura, revoca fra repliche e diniego prima del processo esecutore. Rispetto a r648 il codice Rust resta invariato. Ho confrontato i prefissi archive- e restored- della prova GPFS con i vincoli del modulo. Per AFS e iCloud le due capacità aggiuntive sono nella policy locale di installazione, mentre il servizio deve ancora negare le quattro scritture. Sono riusciti i 96 test mappati e i 9 test Early, compresi il rifiuto di una sequenza discordante e il completamento simulato di una selezione interrotta."
       }
     },
     {
@@ -654,15 +663,17 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r648-a.json",
-        "record_sha256": "599238559457dd034a2f99b016105e3b271a478ebcf7a1ae49c7a26940700bf8",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Ho verificato la condizione di accettazione per CVE-2026-137940, i due audit richiesti e i 18 test associati. Il controllo locale sull’uso diretto è passato. La procedura confeziona la wheel in uno ZIP offline con avvertenza, senza installarla o importarla. La deroga autorizzata ha un termine esplicito, ridotto ulteriormente per l’indice firmato se necessario. Il rischio permane per chi estrae e utilizza il componente. La scansione dei sorgenti non può escludere chiamate dinamiche."
+        "record": "docs/agid-evidence/r649-a.json",
+        "record_sha256": "8db9d218399d1609da4d7dd09f731324194c4c4d987041b46b5d03ec960bd605",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Ho ricontrollato entrambi i manifesti e il trattamento di CVE-2026-137940 per Pillow 13.0.0. I 18 test associati e il controllo locale sull’uso diretto sono riusciti. Il download richiede HTTPS, un limite di 16 MiB passato a curl e il confronto delle impronte della wheel e dello ZIP. L’archivio rimane inattivo. La deroga richiede risultati concordi nei due audit, il ramo autorizzato e un avviso ancora privo di correzione pubblicata. La ripresa verifica di nuovo la validità temporale dell’indice."
       }
     },
     {
@@ -849,10 +860,10 @@
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r648-a.json",
-        "record_sha256": "599238559457dd034a2f99b016105e3b271a478ebcf7a1ae49c7a26940700bf8",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Ho confrontato i 555 riferimenti Rust di registro dei tre lockfile con gli hash degli archivi e ricalcolato le impronte delle nove wheel Pillow e dei rispettivi ZIP. Ho eseguito i 112 test mappati e verificato che il confronto dei laboratori leghi i moduli alle architetture e ai ruoli indicati. La procedura verifica i digest degli artefatti originali e separa la firma dei cataloghi da quella dei pacchetti RPM e degli indici. Per le immagini confronta revisione, architettura e identificativo con gli elementi firmati. La distinta della prova integrata ha un perimetro più ristretto dell’intero canale Early."
+        "record": "docs/agid-evidence/r649-a.json",
+        "record_sha256": "8db9d218399d1609da4d7dd09f731324194c4c4d987041b46b5d03ec960bd605",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Ho riconciliato i 555 riferimenti di registro dei tre lockfile Rust con le impronte degli archivi e confrontato i nomi r649 degli installer, dei template e degli inventari. Le nove coppie di impronte Pillow già controllate in r648 restano invariate. Ho verificato la riesportazione binaria e ASCII da un portachiavi esplicito usando una chiave pubblica Debian di prova. La ripresa verifica firma, piattaforma, impronta dell’archivio e numero di sequenza prima di cambiare il collegamento. Il ritorno esplicito alla versione precedente lascia invariata la soglia contro le ripetizioni. I 112 test mappati sono riusciti."
       }
     },
     {
@@ -1043,15 +1054,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r648-b.json",
-        "record_sha256": "55856db4e4109a52c14f938f686684eec16571bb3fc309740b253be62874eb97",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "La mappa delle sezioni e l’impronta dell’allegato B già esaminato alla r647 sono invariate. Per 6.1, 6.1.6 e 7.5 ho verificato i filtri su nomi ZIP, percorsi TAR e ruoli ammessi. Le prove rifiutano i percorsi esterni e i collegamenti. Per 6.1.7 ho rieseguito i test Proxmox che ammettono solo le due istruzioni previste e trasmettono il valore separatamente su stdin. Per 6.1.3 e 7.5.9 sono riuscite anche le quattro prove XML di libvirt."
+        "record": "docs/agid-evidence/r649-b.json",
+        "record_sha256": "651514c559c3b9beda03bdbc59b3c456a507ea8b6a5297162783f2d4bec3c1cf",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Per 6.1, 6.1.6 e 7.5 ho confrontato i nomi archive-server-test.age e restored-server-test.bin con le regole del modulo. I due nomi sono piatti, distinti e rispettano il prefisso del rispettivo ruolo. Il programma di sincronizzazione limita la revisione in sospeso a cifre decimali senza zero iniziale. Per 6.1.3, 6.1.7 e 7.5.9 ho ripetuto i 20 test Proxmox, inclusi i valori separati dalle istruzioni SQL, e i quattro casi XML di libvirt. Mappa e impronta delle sezioni ufficiali già esaminate sono invariate."
       }
     },
     {
@@ -1241,15 +1255,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r648-b.json",
-        "record_sha256": "55856db4e4109a52c14f938f686684eec16571bb3fc309740b253be62874eb97",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Per 5.7, 5.7.1 e 5.7.5 ho seguito la richiesta fino ai controlli sul server di sessione, identità, origine, CSRF, autorizzazione al recupero e conferma della revisione. Il laboratorio esige il rifiuto delle quattro uscite locali AFS e iCloud. Per 6.2 e 6.2.1.3 ho ricontrollato la regressione sulla revoca di un amministratore di sito. La prova Python della selezione accetta la sola esecuzione autonoma duplicata e saltata dei pacchetti firmati. Restano obbligatorie le due matrici originali sullo stesso commit."
+        "record": "docs/agid-evidence/r649-b.json",
+        "record_sha256": "651514c559c3b9beda03bdbc59b3c456a507ea8b6a5297162783f2d4bec3c1cf",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Per 5.7, 5.7.1 e 5.7.5 ho provato la condizione jq con cinque insiemi di ruoli. I due privilegi locali aggiuntivi entrano nella sola policy provvisoria e richiedono entrambi i ruoli di uscita. Il manifesto firmato conserva i ruoli originari. Il modulo nega le scritture richieste dal servizio e il server le blocca prima di avviare il processo. Per 6.2 e 6.2.1.3 ho ricontrollato l’ordine dei controlli di sessione, origine, CSRF, permesso di recupero e conferma della revisione. La revoca fra siti resta coperta dal test nativo invariato."
       }
     },
     {
@@ -1439,15 +1456,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r648-b.json",
-        "record_sha256": "55856db4e4109a52c14f938f686684eec16571bb3fc309740b253be62874eb97",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Per 5.2.3 e 5.7 il checkout Early non conserva credenziali e soltanto il job di pubblicazione riceve la scrittura sui contenuti. La firma segue le verifiche di origine e non dispone di tale permesso. Per 5.8, 5.8.1 e 6.3.4 ho controllato la directory temporanea con umask 077, la rimozione delle variabili delle chiavi prima della firma, la chiusura dell’agente GPG e il perimetro dei file caricati. Ho riletto la prova Rust che limita il token del profilo pubblico GitHub al comando gh. I test Python GitHub e PBS sono riusciti."
+        "record": "docs/agid-evidence/r649-b.json",
+        "record_sha256": "651514c559c3b9beda03bdbc59b3c456a507ea8b6a5297162783f2d4bec3c1cf",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Per 5.2.3 e 5.7 ho controllato che il confronto della revisione preceda la firma e che la scrittura sul repository resti limitata al job di pubblicazione. Per 5.8, 5.8.1 e 6.3.4 il client usa una directory GPG temporanea, esclude il portachiavi predefinito ed esporta solo l’identità pubblica selezionata. Ho verificato la ripetibilità dell’esportazione su una chiave pubblica Debian locale. La regressione GitHub continua a confinare il token del profilo pubblico al processo gh. Le prove Python dei percorsi GitHub e PBS sono riuscite."
       }
     },
     {
@@ -1638,15 +1658,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r648-b.json",
-        "record_sha256": "55856db4e4109a52c14f938f686684eec16571bb3fc309740b253be62874eb97",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Per 5.8 e 5.8.6 ho verificato con OpenSSL e una chiave Ed25519 temporanea la firma del manifesto e il rifiuto di modifiche a libreria, architettura e ruoli. Ho ricostruito localmente le nove buste Pillow e confrontato sia le wheel sia gli ZIP con le impronte registrate. Per 6.3 e 6.3.1 ho controllato il vincolo HTTPS e rieseguito i test TLS. Simulando i soli comandi GPG e l’orologio ho verificato la logica dell’indice con una sequenza valida e sette rifiuti, inclusi riuso, scadenza, canale e impronta diversi."
+        "record": "docs/agid-evidence/r649-b.json",
+        "record_sha256": "651514c559c3b9beda03bdbc59b3c456a507ea8b6a5297162783f2d4bec3c1cf",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Per 5.8 e 5.8.6 ho riprodotto il disallineamento r647 e r648 sul commit 61e89871. La funzione di lettura del registro e l’ultimo evento indicizzato riportano entrambi r649. Il client richiede la build 649 e confronta la sequenza firmata con il nome dello snapshot anche al ripristino. Con esportazione GPG reale e gpgv simulato ho verificato il rifiuto di impronta errata, sequenza riutilizzata e archivio alterato. La prova Ed25519 con OpenSSL ha verificato la firma temporanea. Per 6.3 e 6.3.1 ho ricontrollato il vincolo HTTPS e ripetuto i due test TLS."
       }
     },
     {
@@ -1818,15 +1841,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r648-b.json",
-        "record_sha256": "55856db4e4109a52c14f938f686684eec16571bb3fc309740b253be62874eb97",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Per 5.6 e 6.1 ho provato due membri omonimi sia nello ZIP sia nel TAR. Il primo file è rimasto invariato dopo il rifiuto del secondo. Per 6.4, 6.4.5 e 6.4.6 il gestore locale controlla proprietario e permessi della radice e acquisisce il blocco esclusivo. Simulando un’interruzione di os.replace ho osservato che current conserva il vecchio valore e current.new resta da riconciliare. L’atomicità riguarda il singolo cambio di puntatore. Il progressivo e la configurazione sono scritture distinte."
+        "record": "docs/agid-evidence/r649-b.json",
+        "record_sha256": "651514c559c3b9beda03bdbc59b3c456a507ea8b6a5297162783f2d4bec3c1cf",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Per 5.6, 6.1 e 6.4 ho verificato il marcatore pending, il controllo dell’indice e il rifiuto di ripristinare lo snapshot precedente mentre resta una selezione aperta. Per 6.4.5 e 6.4.6 ho simulato separatamente l’interruzione di os.replace sul puntatore precedente, sul progressivo, sul puntatore attivo e sulla configurazione. Con verifica della firma simulata e percorsi privati tutti gli otto casi APT e DNF sono ripartiti. Ogni ripristino esplicito ha conservato il progressivo più alto. Il test aggiunto rifiuta una sequenza discordante."
       }
     },
     {
@@ -1990,15 +2016,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r648-b.json",
-        "record_sha256": "55856db4e4109a52c14f938f686684eec16571bb3fc309740b253be62874eb97",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Per 5.4, 5.4.4 e 6.4.2 ho distinto il riepilogo dei rifiuti, che registra modulo, ruolo, digest ed esito HTTP, dalle richieste e dalle intestazioni private del laboratorio. Per 6.6, 6.6.1 e 6.6.2 ho verificato quali identificativi tecnici e impronte confluiscono nel rapporto RC2 firmato. Le ricevute integrali e i file del profilo amministrativo rimangono fuori dalla selezione. Ho rieseguito le due prove sugli allegati riservati e ricontrollato la regressione delle metriche del server."
+        "record": "docs/agid-evidence/r649-b.json",
+        "record_sha256": "651514c559c3b9beda03bdbc59b3c456a507ea8b6a5297162783f2d4bec3c1cf",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Per 5.4, 5.4.4 e 6.4.2 il nuovo controllo dei manuali segnala la discordanza senza riversare la cronologia. Nel test di ripresa riuscita ho osservato la piattaforma e il numero selezionato. Per 6.6, 6.6.1 e 6.6.2 la policy locale ampliata resta distinta dal riepilogo di modulo, ruolo, digest ed esito. Le intestazioni private e i dati di recupero restano fuori dai file selezionati per la firma. Ho rieseguito i due test degli allegati riservati e ricontrollato il test delle metriche del server."
       }
     },
     {
@@ -2158,15 +2187,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r648-b.json",
-        "record_sha256": "55856db4e4109a52c14f938f686684eec16571bb3fc309740b253be62874eb97",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Per 5.3.5, 6.5 e 6.5.5 ho controllato i limiti di 80 membri ZIP e 200 membri TAR, il tetto di 1 GiB sui dati dichiarati e i 16 MiB del pacchetto JSON già codificato. Per 5.5 ho ricontrollato le lunghezze ABI e il rifiuto di ricevute oltre il limite. Per 6.4.4 ho esaminato le scadenze dei job e la terminazione dei processi bloccati. Superate le sette prove Python della matrice firmata e le dodici del laboratorio di produzione. La verifica del digest della wheel avviene dopo il download."
+        "record": "docs/agid-evidence/r649-b.json",
+        "record_sha256": "651514c559c3b9beda03bdbc59b3c456a507ea8b6a5297162783f2d4bec3c1cf",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Per 5.3.5 e 6.4.4 ho intercettato localmente i nove comandi curl senza connessioni esterne. Tutti richiedono HTTPS e un limite di 16 MiB. I dati errati vengono respinti prima della creazione dello ZIP. Per 5.5, 6.5 e 6.5.5 ho ricontrollato il limite del pacchetto JSON firmato, le dimensioni ammissibili delle ricevute ABI e la scadenza del processo figlio. Il delta non cambia i blocchi unsafe. Sono riusciti i sette test della matrice dei cataloghi e i dodici del laboratorio di produzione."
       }
     },
     {
@@ -2438,15 +2470,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r648-b.json",
-        "record_sha256": "55856db4e4109a52c14f938f686684eec16571bb3fc309740b253be62874eb97",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Per 5.1, 5.2.6 e 5.8.6 il confronto ricostruisce le osservazioni dei due flussi e richiede 180 impronte ELF coincidenti. Per 6.1, 6.3, 6.4 e 6.4.5 ho seguito il nuovo caso oVirt, PBS e Proxmox dal backup completo al confronto dei byte dopo il recupero su destinazione nuova e dopo il secondo tentativo rifiutato. Il percorso amministrativo richiede il rifiuto del digest revocato e del riuso della stessa invocazione. Ho rieseguito 113 test Python mappati a B e 76 complementari. I percorsi nativi e i ripristini su server restano da eseguire in CI."
+        "record": "docs/agid-evidence/r649-b.json",
+        "record_sha256": "651514c559c3b9beda03bdbc59b3c456a507ea8b6a5297162783f2d4bec3c1cf",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Per 5.1, 5.2.6 e 5.8.6 il percorso GPFS usa un archivio separato e rilegge lo stesso nome prima del ripristino. Il modulo verifica identità del mount, conferma, lunghezza e impronta e crea la destinazione in esclusiva. Per 6.1, 6.3, 6.4 e 6.4.5 ho ricontrollato il confronto dei byte originali dopo il recupero e il duplicato rifiutato nei tre casi offline. Nella prova di ripresa lo scambio del repository non installa né retrocede pacchetti. Ho ripetuto 113 test Python mappati a B e 78 complementari. I recuperi nativi richiedono i runner della CI."
       }
     },
     {
@@ -2598,15 +2633,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r648-c.json",
-        "record_sha256": "a4183aef2821dfdbcd7e2a2f02d9a304de43cff0457c5e1bd502f4199688b0cf",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Ho esaminato la modifica rispetto a 7af6389e1633d69007da933152d836de4a2293ba. Le impronte e le sezioni degli allegati C e D coincidono con quelle dei PDF che ho consultato nella revisione r647. Per C 5.2 e 5.2.2 il nuovo stadio Docker prepara la wheel separatamente. Nel contenitore finale restano l’utente 10001 senza shell e il volume dati dedicato. Per C 5.5, 5.6.1 e 5.6.2 il modello di rete limita la porta 8080 al gateway e PostgreSQL ai pod server su TCP 5432, senza uscite dal catalogo. Il controllo di replica continua a richiedere TLS e applicazione del WAL. Sono riusciti i cinque test Python sulle due politiche di rete."
+        "record": "docs/agid-evidence/r649-c.json",
+        "record_sha256": "2b8dffc2a93fe32fcea09f34d3c5a0ae5e4037b5562eb7bc0f8594d48b70d352",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Ho confrontato le modifiche con 61e89871aed71a7f579ee00cc39b66397ca0fca6. Le sezioni e le impronte delle fonti C e D coincidono con quelle consultate per r647 e confermate per r648. Per C 5.2 e 5.2.2 la selezione del repository richiede una radice controllata da root e un blocco esclusivo. Ho simulato la ripresa dopo il passaggio a un nuovo snapshot, verificando la conservazione del precedente e dei controlli gpgcheck e repo_gpgcheck. Il test APT controlla il vincolo signed-by. Per C 5.5, 5.6.1 e 5.6.2 restano intatti l’isolamento del catalogo, il vincolo del gateway sulla porta 8080 e le condizioni TLS e WAL per la replica. Sono riusciti i cinque test Python sulle due politiche di rete."
       }
     },
     {
@@ -2730,15 +2768,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r648-c.json",
-        "record_sha256": "a4183aef2821dfdbcd7e2a2f02d9a304de43cff0457c5e1bd502f4199688b0cf",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Per C 5.1.3, 5.5.1 e 5.5.2 il flusso richiede il repository, il ramo, l’attore, il predecessore e i due marcatori autorizzati. Il checkout non conserva le credenziali. Il job di firma riceve le chiavi solo nel passo dedicato, mentre solo il job di pubblicazione riceve il diritto di scrittura sul repository e il token Docker. Il laboratorio usa il servizio locale con credenziali effimere. Per i 118 ruoli vincolati controlla il rifiuto senza autorizzazione di recupero, con conferma errata e con richiesta vuota. Nessuna di queste prove conferisce permessi di servizio. Per C 5.6 rimangono separati il canale di amministrazione protetto e l’accesso al catalogo."
+        "record": "docs/agid-evidence/r649-c.json",
+        "record_sha256": "2b8dffc2a93fe32fcea09f34d3c5a0ae5e4037b5562eb7bc0f8594d48b70d352",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Per C 5.1.3 ho verificato che il laboratorio mantenga i ruoli firmati e aggiunga b-out-isolated e r-out-isolated esclusivamente alla policy temporanea di AFS e iCloud. Ho eseguito il frammento di selezione per entrambi i moduli e per GPFS. Il terzo conserva la policy originaria e un insieme AFS privo di b-out viene rifiutato. Per C 5.5.1 e 5.5.2 ho seguito nel codice del servizio il blocco prima della lettura della richiesta e della registrazione del lavoro. Il laboratorio richiede quattro risposte 403 anche con conferma valida. Per C 5.6 il servizio resta separato dal catalogo PostgreSQL e la firma Early non concede accesso al database o ai fornitori."
       }
     },
     {
@@ -2890,15 +2931,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r648-c.json",
-        "record_sha256": "a4183aef2821dfdbcd7e2a2f02d9a304de43cff0457c5e1bd502f4199688b0cf",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Per C 5.1.4 e 5.2 ho verificato i vincoli sulle impronte GPG ed Ed25519 e sui 180 binari riferiti alle matrici dei due flussi. Il test con una chiave effimera verifica la firma e il rifiuto di architettura, contenuto o ruoli alterati. Per C 5.4 e 5.4.9 il selettore verifica firma, canale, scadenza, progressivo e impronta prima di attivare lo snapshot. Il ripristino esplicito seleziona un repository precedente valido senza modificare i binari installati. In nove casi locali con GPG simulato ho verificato la logica dell’indice, inclusi rifiuti per ripetizione, canale estraneo, scadenza e archivio divergente. La wheel offline richiede due impronte e rimane inattiva."
+        "record": "docs/agid-evidence/r649-c.json",
+        "record_sha256": "2b8dffc2a93fe32fcea09f34d3c5a0ae5e4037b5562eb7bc0f8594d48b70d352",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Per C 5.1.4 e 5.2 il selettore richiede una sola chiave primaria con impronta corrispondente e la esporta da un portachiavi esplicito, senza importare nel portachiavi predefinito. Ho provato l’esportazione GPG con una chiave pubblica Debian e simulato gpgv per isolare i controlli dell’indice. Impronta errata, r648, sequenza ripetuta, scadenza o canale stabile vengono respinti. Per C 5.4 e 5.4.9 la ripresa richiede l’identità della sequenza firmata con il marcatore locale. Ho verificato con firme simulate che i riferimenti in sospeso malformati o arretrati sono respinti e che il ripristino esplicito conserva la soglia contro la ripetizione. La prova Ed25519 del catalogo usa una chiave effimera."
       }
     },
     {
@@ -3141,15 +3185,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r648-c.json",
-        "record_sha256": "a4183aef2821dfdbcd7e2a2f02d9a304de43cff0457c5e1bd502f4199688b0cf",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Per D 5.4, 5.6 e 6.1.3 ho distinto le origini degli ZIP, i runner di build, firma e distribuzione e l’host di installazione. Per D 5.7, 6.3 e 6.4 ho attribuito priorità alta alla sostituzione di un archivio prima della firma, perché potrebbe propagarsi a tutti gli utenti della candidata. Il codice controlla origine, SHA, tentativo completo e impronte prima di trasferire i pacchetti. Ho riprodotto il blocco causato dalla matrice duplicata saltata e verificato la correzione. Solo quel preciso workflow concluso come skipped è escluso dall’attesa. Restano obbligatori i sette flussi e le due matrici originali. I 155 test Python eseguiti in 18 suite sono riusciti. Il rischio residuo di interruzione fra Docker Hub e GitHub richiede riscontro su entrambi."
+        "record": "docs/agid-evidence/r649-c.json",
+        "record_sha256": "2b8dffc2a93fe32fcea09f34d3c5a0ae5e4037b5562eb7bc0f8594d48b70d352",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Per D 5.4, 5.6 e 6.1.3 ho seguito gli identificativi fra registro, Handoff, commit e manifesto della RC2. Per D 5.7, 6.3 e 6.4 assegno priorità alta alla confusione fra revisioni e alla ripresa di uno snapshot non autorizzato. Ho riprodotto il disallineamento r647 e r648 sul vecchio HEAD. I due file indicizzati restituiscono r649 e i sei test di identità passano reindirizzando all’indice le letture dei file. Il job ora controlla il commit prima di proseguire. I prefissi archive- e restored- usati per GPFS rispettano il contratto dell’adattatore, con verifica dei byte in destinazione. Il download della wheel richiede a curl un massimo di 16 MiB e mantiene le doppie impronte. Sono riusciti 157 test Python in 18 suite ulteriori."
       }
     },
     {
@@ -3248,15 +3295,18 @@
         "scripts/early/pillow.json",
         "scripts/early/pillow_rc.py",
         "scripts/early/publish.sh",
-        "scripts/early/repos.sh"
+        "scripts/early/repos.sh",
+        "docs/DEVELOPMENT_STATUS.md",
+        "tests/test_document_build_identity.py",
+        "scripts/document_build_identity.py"
       ],
       "review": {
         "date": "2026-12-30",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r648-c.json",
-        "record_sha256": "a4183aef2821dfdbcd7e2a2f02d9a304de43cff0457c5e1bd502f4199688b0cf",
-        "source_sha256": "36d55357396eb6318c17dae3f98dad5c54e2d60fbe76657b6fa0e6af4080dfb7",
-        "rationale": "Per D 5.8, 5.8.4 e 5.8.5 ho seguito richieste, chiavi e risultati dalla directory temporanea al materiale destinato alla distribuzione. Lo script imposta umask 077 e conserva nel riepilogo dei rifiuti solo modulo, ruolo, impronta e codice HTTP. I tre recuperi usano byte casuali. File di autenticazione, chiavi effimere e giornali locali rimangono fuori dall’elenco degli asset. La firma usa una directory GPG separata con rimozione in uscita. Per D 6.5 restano correlabili identificativi delle esecuzioni e impronte. I cinque giorni di conservazione per il materiale esaminato e i sette per immagini e archivio firmato riguardano le copie in Actions, non gli asset della prerelease."
+        "record": "docs/agid-evidence/r649-c.json",
+        "record_sha256": "2b8dffc2a93fe32fcea09f34d3c5a0ae5e4037b5562eb7bc0f8594d48b70d352",
+        "source_sha256": "95e36766ac86a5fd62fa912bae9bac0dabb191ea6268877dbb344edef79b5c5a",
+        "rationale": "Per D 5.8, 5.8.4 e 5.8.5 ho verificato che le nuove capacità AFS e iCloud siano inserite nella policy della directory privata di laboratorio. Il riepilogo dei rifiuti conserva solo modulo, ruolo, impronta ed esito HTTP. Richieste, autorizzazioni e chiavi temporanee non vengono aggiunte agli asset. Il client preserva un eventuale snapshot incompleto in una directory privata separata invece di eliminarlo alla cieca. Per D 6.5 la revisione e le impronte pubblicate rimangono correlabili ai flussi. La conservazione di cinque giorni per il materiale esaminato e sette per le immagini e l’archivio firmato riguarda solo le copie di lavoro su Actions."
       }
     }
   ]
