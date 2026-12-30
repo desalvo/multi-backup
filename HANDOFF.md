@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [37c928fc90f5b9eadc258b9edfeed768e0e119ec](https://github.com/desalvo/multi-backup/commit/37c928fc90f5b9eadc258b9edfeed768e0e119ec).
+Baseline source commit: [ad80e6a9445e8798578536c8ac58c3f88c3d116a](https://github.com/desalvo/multi-backup/commit/ad80e6a9445e8798578536c8ac58c3f88c3d116a).
 
-r646 requires versioned native recovery for the 118 additional technical roles across 35 modules. All 284 lab roles must pass on both Linux architectures. Only 166 have bounded service scope.
+r647 cross-checks both signed matrices and the unsigned ZIP against independent Actions digests. Verify 284 Linux lab roles, including 118 restricted to synthetic data. Retain the 166 bounded service roles.
 
-Both r645 workflows passed on attempt 1. Check both new workflows and all four receipt groups on the same commit before accepting r646. No service promotion, merge or publication.
+The r646 Linux lab passed. Its first runs stopped during native packaging. Check the r647 jobs and all eight original artifacts together before accepting the new build. No merge or publication.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [Paired laboratory verification](docs/QUALIFICATION_R647.md)
 
 - [Two-generation recovery](docs/QUALIFICATION_R646.md)
 
@@ -40,7 +42,7 @@ Both r645 workflows passed on attempt 1. Check both new workflows and all four r
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r646-a.json) · [B](docs/agid-evidence/r646-b.json) · [C and D](docs/agid-evidence/r646-c.json)
+- [A](docs/agid-evidence/r647-a.json) · [B](docs/agid-evidence/r647-b.json) · [C and D](docs/agid-evidence/r647-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)
@@ -75,13 +77,13 @@ Both r645 workflows passed on attempt 1. Check both new workflows and all four r
 ## Next steps / Prossimi passi
 
 - **MB-01** (done) Windows native NTFS and Linux PG16 passed 34 cases with 21 comparisons. Repeat on each integrated source.
-- **MB-02** (in_progress) Recheck MB-58 before the January 6 UTC expiry. The December 30 review found no patched version.
+- **MB-02** (in_progress) MB-58 checked on December 30. Pillow names 13.1.0 as fixed. Recheck PyPI before January 6 UTC and update both manifests when available.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
-- **MB-04** (in_progress) Repeat the 90-module Linux lab and check 180 binary hashes, 568 archives and denial counts. Retain the service limits.
+- **MB-04** (done) Both r646 production laboratory reports match for 90 modules, 284 roles, 568 archives and 1,704 archive denials. Repeat the check on each build.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
 - **MB-07** (done) Verified both full workflows and the original r645 ZIP with all four receipt groups at 37c928f.
-- **MB-08** (in_progress) Verify the 118 lab-only roles on the new commit. Require 70 full and incremental pairs, 286 denials, six module media restores in each workflow and the schema 2 trial ZIP. Follow the r645 retry rules.
+- **MB-08** (in_progress) Verify the new commit with verify-lab-pair.py after both workflows succeed. Require 180 matching module digests, 70 full and incremental pairs, 286 denials and six media restores per workflow.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

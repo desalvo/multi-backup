@@ -42,7 +42,8 @@
       "checks": [
         "py:agid_review_index",
         "py:review_history",
-        "py:assurance_cycle"
+        "py:assurance_cycle",
+        "py:verify_lab_pair"
       ]
     },
     "A-03": {
@@ -103,7 +104,8 @@
         "py:component_notices",
         "py:windows_helpers",
         "py:trial_sbom",
-        "py:lab_production"
+        "py:lab_production",
+        "py:verify_lab_pair"
       ]
     },
     "B-01": {
@@ -197,7 +199,8 @@
         "core:agent_protocol::copy::tests::keep_both_copies_and_refuse_changed_links_modes_lengths_or_cancellation",
         "py:native_recovery_archive",
         "py:github_recovery_field",
-        "py:pve_pbs_field"
+        "py:pve_pbs_field",
+        "py:verify_lab_pair"
       ]
     },
     "B-06": {
@@ -322,7 +325,8 @@
         "py:qualification_ledger",
         "py:technical_candidate",
         "py:runtime_inventory",
-        "py:native_payload_inventory"
+        "py:native_payload_inventory",
+        "py:verify_lab_pair"
       ]
     },
     "D-01": {
@@ -341,7 +345,8 @@
         "core:lease_checkpoint::linux::tests::forced_checks_and_permanent_denial",
         "core:cluster_offline::disk::tests::encrypted_wrong_node_key_and_tamper",
         "py:github_recovery_field",
-        "py:pve_pbs_field"
+        "py:pve_pbs_field",
+        "py:verify_lab_pair"
       ]
     },
     "D-02": {

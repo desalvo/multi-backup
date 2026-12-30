@@ -214,6 +214,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_release_qualification_r235.py -v
           python3 -m unittest discover -s tests -p test_candidate_cycle.py -v
           python3 -m unittest discover -s tests -p test_production_restart.py -v
+          python3 -m unittest discover -s tests -p test_verify_lab_pair.py -v
           python3 -m unittest discover -s tests -p test_technical_candidate.py -v
           python3 -m unittest discover -s tests -p test_attempt_artifacts.py -v
           python3 -m unittest discover -s tests -p test_assemble_rc_r236.py -v
@@ -460,7 +461,7 @@ jobs:
           pattern: 'try-${{ github.run_attempt }}-{automated-control-evidence,scoped-provider-recovery,windows-unix-pg16-proof,signed-candidate-package-matrix}'
           path: receipts
           merge-multiple: false
-      - name: Verify same-attempt receipts and exclude Preview roles from the unsigned trial
+      - name: Verify same-attempt receipts and restrict Preview services to synthetic trials
         if: inputs.technical_trial
         run: |
           set -euo pipefail

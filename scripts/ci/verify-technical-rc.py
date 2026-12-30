@@ -290,7 +290,7 @@ def check_evidence(docs, hashes, sizes, sha, run, attempt, receipts=None):
     return result
 
 
-def verify(path, sha256, sha, run, attempt, receipts=None):
+def verify_with_scope(path, sha256, sha, run, attempt, receipts=None):
     require(re.fullmatch(r"[a-f0-9]{40}", sha) and DIGEST.fullmatch(sha256)
             and all(re.fullmatch(r"[1-9][0-9]*", v) for v in (run, attempt)), "Invalid expected identity")
     before = path.lstat()
@@ -299,11 +299,16 @@ def verify(path, sha256, sha, run, attempt, receipts=None):
         require(os.path.samestat(before, os.fstat(stream.fileno())), "Changed file")
         require(hashlib.file_digest(stream, "sha256").hexdigest() == sha256, "Actions ZIP digest mismatch")
         stream.seek(0)
-        result = check_evidence(*inspect_zip(stream), sha, run, attempt, receipts)
+        docs, hashes, sizes = inspect_zip(stream)
+        result = check_evidence(docs, hashes, sizes, sha, run, attempt, receipts)
         after = os.fstat(stream.fileno())
         require(before.st_mtime_ns == after.st_mtime_ns and before.st_size == after.st_size
                 and os.path.samestat(after, path.lstat()), "File changed during verification")
-        return result
+        return result, decode(docs["TECHNICAL-SCOPE.json"])
+
+
+def verify(path, sha256, sha, run, attempt, receipts=None):
+    return verify_with_scope(path, sha256, sha, run, attempt, receipts)[0]
 
 
 def main():

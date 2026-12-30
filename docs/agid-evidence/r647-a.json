@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-30",
+  "source_sha256": "2f5a92e4ef06213a5c7a3dc5ac36317a35c7d400b3e9d70e8996b67429735ae3",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti e responsabilità per il recupero su dati sintetici e il confronto offline r647.",
+      "rationale": "Per 6.1, 6.3 e 6.10 ho confrontato i compiti assegnati con i casi di abuso. Il responsabile del client preserva le copie, chi gestisce il server controlla le autorizzazioni per sito e chi mantiene i moduli verifica la provenienza e le revoche. L’operatore deve acquisire autonomamente le otto impronte e verificare i job originari. Il controllo ricostruisce le autorizzazioni dal perimetro convalidato della prova e conserva 118 ruoli solo su dati sintetici e 166 con servizi circoscritti. Superati 19 test associati.",
+      "required": "Conservare nel registro privato le esercitazioni individuali degli operatori. Ripetere i controlli quando cambiano responsabilità o confini di fiducia. Il titolare mantiene le decisioni sulla distribuzione.",
+      "evidence": [
+        "docs/QUALIFICATION_R647.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/verify-lab-pair.py",
+        "tests/test_verify_lab_pair.py",
+        "scripts/ci/verify-technical-rc.py",
+        "AGENTS.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/TECHNICAL_RC.md",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/technical-candidate.py",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Riesame in sessione separata delle modifiche indicizzate rispetto ad ad80e6a9445e8798578536c8ac58c3f88c3d116a.",
+      "rationale": "Per 6.4, 6.6 e 6.7 ho confrontato il PDF A con l’impronta ufficiale registrata e verificato l’estrazione del testo. Ho ricalcolato l’impronta sui 1.421 file soggetti a controllo, verificando modalità, contenuto Git e normalizzazione della matrice. Il risultato coincide con il validatore. La r647 controlla il commit, le modifiche locali, l’indice delle revisioni e il piano delle prove. Ho verificato il rifiuto di un altro commit, di identità non indipendenti e di un parere ancora aperto. Superati 21 test associati.",
+      "required": "Verificare su GitHub i due flussi completati e gli effettivi tentativi di origine. La fiducia richiede protezione della macchina, dei runner e del canale che fornisce le impronte. Verificare a parte l’identità dei revisori prima di distribuire.",
+      "evidence": [
+        "docs/QUALIFICATION_R647.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/verify-lab-pair.py",
+        "tests/test_verify_lab_pair.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/agid-review-index.py",
+        "scripts/ci/agid-automation.py",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_agid_review_index.py",
+        "tests/test_review_history.py",
+        "tests/test_assurance_cycle.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Regressioni interne del client, del server, dei moduli e delle modifiche al verificatore e alla CI.",
+      "rationale": "Per 4.3, 6.6 e 6.7 ho riesaminato le tre analisi specialistiche r632, incluse le prove di conservazione su NTFS, revoca tra repliche e rifiuto del riuso dei moduli revocati. La differenza successiva nei sorgenti Rust esaminati riguarda la mutazione deterministica della prova OIDC. Ho eseguito 96 test mappati e cinque sul confronto dei flussi. Il controllo respinge ricevute con percorsi imprevisti, moduli cambiati, chiavi condivise e conteggi incompleti. Il test di APT simulato si arresta dopo un aggiornamento fallito. Ruff è passato e Bandit sui due verificatori non ha segnalato rilievi medi o alti.",
+      "required": "Ripetere le prove native e integrate sul commit finale. Restano separati il collaudo con fornitori reali, l’avvio delle macchine virtuali e le valutazioni esterne di penetrazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R647.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/verify-lab-pair.py",
+        "tests/test_verify_lab_pair.py",
+        "scripts/ci/verify-technical-rc.py",
+        "docs/QUALIFICATION_R633.md",
+        "docs/QUALIFICATION_R646.md",
+        "rust-server/src/oidc.rs",
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_rc_security_r214.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_agid_security.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Controllo della deroga temporanea MB-58 sulla sola candidata tecnica del ramo autorizzato.",
+      "rationale": "Per 6.2 e 6.8 ho verificato i due manifesti, il controllo dell’uso diretto e i criteri di revoca. Al 30 dicembre il JSON di PyPI indica Pillow 13.0.0, un solo avviso corrispondente e nessuna 13.1.0 disponibile, benché il fornitore indichi tale versione per la correzione. La scansione dei sorgenti Python non rileva riferimenti diretti all’API interessata. Resta il rischio di chiamate indirette. Superati 18 test associati, inclusi i casi di scadenza, correzione disponibile e avvisi ulteriori. Il limite di attesa APT conserva i controlli di autenticazione.",
+      "required": "Confermare i due audit in CI. Rivalutare al primo cambiamento del rischio e aggiornare i due manifesti e gli inventari quando la correzione sarà disponibile. Mantenere il blocco della distribuzione e la scadenza del 6 gennaio 2027 alle 00 UTC.",
+      "evidence": [
+        "docs/QUALIFICATION_R647.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/verify-lab-pair.py",
+        "tests/test_verify_lab_pair.py",
+        "scripts/ci/verify-technical-rc.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        ".github/workflows/native-installers-r217.yml",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_security_audit_summary.py"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "APPROVE",
+      "scope": "Provenienza del software e corrispondenza degli inventari per la candidata di laboratorio.",
+      "rationale": "Per 6.4, 6.5 e 6.6 ho confrontato i 555 archivi di registro distinti dei tre lockfile con le impronte previste e i vincoli dei due manifesti Python con le versioni delle 16 dipendenze inventariate. Ho ricostruito il rapporto storico di produzione r646 dalle 180 osservazioni firmate. Le due copie coincidono e il confronto della matrice con se stessa viene rifiutato. La r647 verifica la provenienza degli otto ZIP tramite le impronte fornite, controlla il pacchetto della prova e richiede le stesse impronte dei moduli con firmatari distinti fra i due flussi. Superati 112 test mappati.",
+      "required": "Prima di accettare la build r647 confrontare entrambi i flussi, i sette pacchetti, i quattro gruppi di ricevute, gli inventari nativi e di sistema e la distinta CycloneDX dello stesso tentativo. Conservare separatamente il controllo delle licenze e delle firme di distribuzione.",
+      "evidence": [
+        "docs/QUALIFICATION_R647.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/verify-lab-pair.py",
+        "tests/test_verify_lab_pair.py",
+        "scripts/ci/verify-technical-rc.py",
+        "docs/QUALIFICATION_R646.md",
+        "docs/TECHNICAL_RC.md",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/locked-component-inventory.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/lab-production.py",
+        "scripts/ci/trial-sbom.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_platform_artifacts_r217.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_lxc_private_age.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_component_notices.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_trial_sbom.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

@@ -710,3 +710,9 @@ Riprovare solo in caso di timeout DNS isolato di Go. Nei push RC la CI di produz
 Require the two-generation lab on the 118 additional roles and the signed receipts on both native architectures. Check the schema 2 scope before using any role. Service limits remain unchanged.
 
 Richiedere la prova di due versioni per i 118 ruoli aggiuntivi e le ricevute firmate su entrambe le architetture native. Consultare lo schema 2 prima di usare un ruolo. Restano i limiti dei servizi.
+
+## r647 · [Paired verification / Verifica congiunta](../QUALIFICATION_R647.md)
+
+Use the original eight ZIPs from the two successful workflows on one commit. Check the 180 module hashes and the exact 118 lab-only roles before accepting the technical trial.
+
+Usare gli otto ZIP originali delle due CI riuscite sul medesimo commit. Prima di accettare la prova tecnica verificare le 180 impronte dei moduli e i 118 ruoli riservati al laboratorio.

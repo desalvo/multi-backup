@@ -40,6 +40,10 @@ La RC non firmata copre 284 ruoli nel laboratorio Linux. Restano 166 ruoli a per
 
 Riservare la directory dei log di audit all’utente di servizio. Leggere SERVER_TRIAL_R614.md prima di aggiornare. PostgreSQL applica il limite di 100 sessioni simultanee fra tutte le repliche. Usare amministratori fidati e predisporre la rotazione protetta dei log.
 
+For the joint check, retain all eight original ZIPs and follow [the verification procedure](QUALIFICATION_R647.md). The 118 additional roles stay in Preview on actual services.
+
+Per il controllo congiunto conservare gli otto ZIP originali e seguire [la procedura di verifica](QUALIFICATION_R647.md). I 118 ruoli aggiuntivi restano in Preview sui servizi reali.
+
 ## CI recovery / Ripresa della CI
 
 On a runner cancellation, wait for the integrated run to finish and rerun its **source** job with all dependent jobs. This recreates all trial evidence for one attempt. Recheck the new receipts and package checksums. A successful standalone installer cannot replace a missing integrated installer.
