@@ -1,5 +1,11 @@
 # Multi Backup - portable project handoff
 
+## r645 · [Mac installer retries / Riavvio degli installer Mac](QUALIFICATION_R645.md)
+
+Retry only isolated Go DNS timeouts. Require the exact vault desktop proof on production RC pushes. Keep packaging retries separate from laboratory receipts.
+
+Riprovare solo in caso di timeout DNS isolato di Go. Nei push RC la CI di produzione richiede la ricevuta desktop esatta del vault. Tenere separati i riavvii degli installer dalle ricevute del laboratorio.
+
 ## r644 · [Native Mac module checks / Prove native dei moduli Mac](QUALIFICATION_R644.md)
 
 Verify the Mac module tests on the vault hosts and both receipts before the two workflows start service labs. The Linux lab now follows the six native targets.

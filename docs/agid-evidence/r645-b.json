@@ -1,0 +1,222 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-30",
+  "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Interpretazione delle risposte di Go e confronto della ricevuta desktop nella r645.",
+      "rationale": "Ho verificato le 35 sezioni B sul PDF di impronta conforme. Per 6.1 lo script legge le righe come dati, controlla il prefisso del pacchetto e richiede la corrispondenza tra il dominio HTTPS e quello della ricerca DNS. I test rifiutano domini diversi e diagnostica mista. La ricevuta entra tramite variabile di ambiente e viene confrontata fra virgolette. I nuovi valori non determinano percorsi, istruzioni SQL o documenti XML. Ho ripetuto i casi su parametri Proxmox, percorsi e rifiuto di entità esterne pertinenti a 6.1.3, 6.1.6, 6.1.7 e 7.5.9.",
+      "required": "Conservare il rifiuto dei formati sconosciuti. Per ampliare il riconoscimento occorre verificare il formato effettivo della nuova versione di Go.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R645.md",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_libvirt_xml_security.py",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_github_recovery_field.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Condizioni per accettare la prova Apple e avviare la build di produzione sul ramo RC.",
+      "rationale": "Per 5.7.1 e 5.7.5 ho seguito la dipendenza dal vault fino al Production Gate. Sul push RC, il successo del vault e il controllo nella fase release-policy sono entrambi necessari. Una ricevuta vuota, di un altro tentativo o destinata a Intel fallisce. Gli altri chiamanti mantengono la matrice con Mac in assenza di prova corrente. Per 6.2 il nuovo parametro booleano dipende dal contesto del workflow. Non crea sessioni né modifica i diritti sui dati del sito. Ho riesaminato la separazione tra amministrazione del cluster e accesso alle risorse.",
+      "required": "Controllare l’origine del workflow e dei risultati dei job. Il testo della ricevuta è prevedibile e non costituisce una credenziale per le API.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R645.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_dmg_retry.py",
+        "tests/test_production_restart.py",
+        "rust/src/cluster_access.rs",
+        "rust-server/src/security.rs",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi e durata delle credenziali durante il controllo desktop e la preparazione del DMG.",
+      "rationale": "Per 5.2.3 e 5.7 le fasi interessate operano con permessi di lettura sui contenuti. Ho verificato la disattivazione della persistenza delle credenziali nel checkout dei job Mac e release-policy. Il nuovo confronto riceve solo dati tecnici e i tentativi Go non richiedono chiavi di firma private. Per 5.8.1 e 6.3.4 ho ricontrollato il confinamento del token nelle operazioni pubbliche GitHub e le prove locali sui file privati. Il ciclo delle credenziali applicative resta invariato.",
+      "required": "Riservare i runner a esecuzioni isolate, senza credenziali personali o configurazioni Go private. Smaltire il workspace dopo il job anche in caso di arresto forzato.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R645.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        "rust/plugins/github/src/github_native.rs",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità del verificatore Sigsum e associazione della prova Apple al tentativo di produzione.",
+      "rationale": "Per 5.8.6 e 6.3 ogni tentativo usa il medesimo comando per Sigsum v0.13.1, il proxy HTTPS ufficiale, sum.golang.org e il compilatore locale. Ho verificato il rifiuto immediato per errori di certificato e di checksum. Le prove degli strumenti Mac rifiutano sostituzioni del modulo, impronte difformi e prove non valide prima di estrarre gli eseguibili. Nella fase obbligatoria sul push RC il confronto distingue anche maiuscole e ritorni a capo e lega il risultato a commit, esecuzione, tentativo e piattaforma. Ho ripetuto i controlli TLS e di riuso dei rapporti di laboratorio.",
+      "required": "Verificare sui runner reali le origini dei binari e i log dei due Mac. Mantenere distinte l’associazione al tentativo e la verifica delle firme.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R645.md",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        "tests/test_macos_helpers.py",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "tests/test_ha_patrontls_config.py",
+        "tests/test_lab_production.py",
+        "rust/src/agent_protocol.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Isolamento della directory temporanea, rifiuto dei residui e conservazione delle destinazioni.",
+      "rationale": "Per 5.6 e 6.4.5 mktemp crea un percorso per esecuzione e gobin ha modalità 0700. Dopo un errore Go, la presenza del verificatore impedisce di ritentare. Ho provato anche un collegamento simbolico con destinazione assente. Lo script ha restituito 17 senza attendere né preparare il DMG e ha eliminato la directory. Ho verificato la stessa pulizia dopo un errore della fase di preparazione. Le prove sul supporto rifiutano destinazioni esistenti o collegate e conservano i byte iniziali.",
+      "required": "Usare directory temporanee private del runner. La prova copre l’uscita gestita dalla shell. Richiedere la distruzione dell’ambiente se la terminazione impedisce la pulizia.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R645.md",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_production_restart.py",
+        "scripts/ci/stage-macos-helpers.py",
+        "scripts/ci/test-native-dmg.sh",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_windows_unix.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Propagazione degli errori e protezione dei messaggi della nuova procedura.",
+      "rationale": "Nel primo sorgente 8f39a581 ho riprodotto e segnalato tre falsi successi con git, uname o go env simulati. Ciascuno stampava il valore atteso e terminava in errore. Nel sorgente finale le assegnazioni separate arrestano la shell. Le tre ripetizioni indipendenti hanno restituito 12 senza confezionamento. Per 5.4.4, 6.4.2 e 6.6 ho verificato che il log del fallimento di installazione riporta il numero del tentativo e il codice di uscita. Una stringa di controllo riservata nella diagnostica mista non è stata riprodotta sullo standard error. Le prove sui documenti riservati sono passate.",
+      "required": "Conservare separatamente gli esiti di ciascun tentativo. Limitare l’accesso ai log originali e non allegare il contenuto della diagnostica privata ai rapporti pubblici.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R645.md",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        ".github/workflows/release-notices-v1.yml",
+        "tests/test_confidential_artifacts.py",
+        "rust-server/src/main.rs",
+        "rust-server/src/monitoring.rs",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti dei tentativi, attese e interruzioni durante la preparazione dei pacchetti.",
+      "rationale": "Per 5.3.5 e 6.5.5 il contatore assume tre valori fissi. Le prove confermano al massimo due attese, di 10 e 20 secondi. Una mia simulazione di sleep terminato con 130 ha interrotto subito la build, senza generare il DMG. Per 6.4.4 ho verificato i limiti di 65 minuti del job DMG di produzione e 55 minuti del passo di build sul Mac ARM integrato. La diagnostica è letta per righe e resta soggetta alla capacità disco del runner. Nessuna modifica ai limiti ABI di 64 KiB o alla supervisione dei processi dei moduli.",
+      "required": "Controllare lo spazio disponibile e il tempo effettivo su entrambi i Mac. Il limite del job non impone una quota di byte al file diagnostico. Ripetere le verifiche di compilazione e protezione nativa in CI.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R645.md",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "rust/src/dynamic_task.rs",
+        "rust/src/operation_timeout.rs",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Conservazione delle verifiche di recupero e separazione del riavvio del solo installer.",
+      "rationale": "Per 5.1, 5.2.6 e 6.4.5 ho verificato che il nuovo ciclo interessa soltanto l’installazione del verificatore. Non ripete scritture di backup o ripristini. La prova integrata conserva il montaggio in sola lettura, la verifica della firma e la matrice di recupero con il programma installato. Ho rieseguito la rilettura di un archivio Git locale in una directory nuova e le prove di rifiuto per ricevute incomplete o di tentativi diversi. Sul digest finale sono passati 138 test Python mirati. Ho esaminato il codice Rust senza eseguire le relative suite native. Le prove r644 restano storiche.",
+      "required": "Richiedere entrambi i workflow sul nuovo commit e verificare lo ZIP originale e i quattro gruppi di ricevute. Registrare a parte un eventuale riavvio del solo installer e ripartire dai sorgenti se viene rieseguito un produttore o consumatore di prove. Restano esclusi i ruoli Preview e la pubblicazione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R645.md",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        "tests/test_production_restart.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/test-native-dmg.sh",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_qualification_ledger.py",
+        "rust/src/archive.rs",
+        "rust/src/dropbox_client.rs",
+        "docs/RELEASE_QUALIFICATION_POLICY.json"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

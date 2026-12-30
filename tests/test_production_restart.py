@@ -82,8 +82,12 @@ class ProductionRestart(unittest.TestCase):
         ):
             jobs = yaml.safe_load((WORKFLOWS / f"{workflow}.yml").read_text())["jobs"]
             self.assertIn(f"needs.{parent}.result == 'success'", jobs[job]["if"])
-            self.assertEqual(jobs[job]["with"], {
-                "apple_desktop": "${{ needs." + parent + ".outputs.apple_desktop }}"})
+            expected = {"apple_desktop": "${{ needs." + parent + ".outputs.apple_desktop }}"}
+            if workflow == "ci":
+                expected["require_vault_desktop"] = (
+                    "${{ github.event_name == 'push' && "
+                    "github.ref == 'refs/heads/feature/r423-independent-virtual-storage' }}")
+            self.assertEqual(jobs[job]["with"], expected)
         vault = yaml.safe_load((WORKFLOWS / "cluster-vault-native.yml").read_text())
         self.assertEqual(vault[True]["workflow_call"]["outputs"]["apple_desktop"]["value"],
                          "${{ jobs.native.outputs.apple_desktop }}")
@@ -129,8 +133,8 @@ cargo() { return "$CARGO_EXIT"; }
         self.assertEqual(workflow[True]["workflow_call"]["inputs"]["apple_desktop"]["default"], "")
         expr = workflow["jobs"]["desktop"]["strategy"]["matrix"]["runner"]
         self.assertEqual(expr.split("&&")[0].strip(),
-                         "${{ fromJSON(inputs.apple_desktop == format('{0}:{1}:{2}:desktop-arm64', "
-                         "github.sha, github.run_id, github.run_attempt)")
+                         "${{ fromJSON((inputs.require_vault_desktop || inputs.apple_desktop == format('{0}:{1}:{2}:desktop-arm64', "
+                         "github.sha, github.run_id, github.run_attempt))")
         fmt, match, fallback = re.findall("'([^']+)'", expr)
         token = fmt.format("a"*40, "11", "2")
         self.assertEqual(json.loads(match), ["ubuntu-24.04", "windows-2025"])

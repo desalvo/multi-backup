@@ -1,0 +1,183 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-30",
+  "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti di sicurezza e responsabilità per il riavvio degli installer r645 sul ramo di sviluppo.",
+      "rationale": "Nei punti 6.1, 6.3 e 6.10 ho esaminato la definizione dei casi di abuso e le competenze richieste. Il responsabile della build deve distinguere un guasto di rete da una verifica di integrità fallita e riconoscere una ricevuta di un altro tentativo. La procedura prescrive di controllare quali job sono ripartiti e di ripetere la catena dal sorgente se sono coinvolte le prove. Restano assegnate al client le verifiche di accesso locale, al server la revoca fra repliche e ai moduli il diniego prima dell’esecuzione. Ho ripetuto i 19 test associati con esito positivo.",
+      "required": "Registrare nel fascicolo privato le esercitazioni dei responsabili. Verificare i due flussi completi sul commit definitivo e mantenere la pubblicazione sotto il controllo del titolare.",
+      "evidence": [
+        "docs/QUALIFICATION_R645.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        "tests/test_production_restart.py",
+        "AGENTS.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/QUALIFICATION_R641.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Revisione indipendente della differenza indicizzata rispetto a 21779b412bdd5e0f7318dfe3e40a61009d4e3237.",
+      "rationale": "Ho confrontato il PDF A con l’impronta prescritta e applicato i punti 6.4, 6.6 e 6.7 alla provenienza delle prove. Ho ricalcolato il digest dai 1.416 file inclusi nell’indice Git, con modi e normalizzazione della matrice. Coincide con il risultato del validatore. Sul push RC il controllo obbligatorio confronta esattamente commit, esecuzione, tentativo e identificatore desktop ARM. Il Production Gate richiede il successo dell’intero flusso di notifica prima della build DMG. I 16 test di tracciabilità e revisione sono riusciti. La ricevuta attesta il passaggio interno fra job su runner fidati.",
+      "required": "Controllare nell’esecuzione reale il job ARM che ha generato la ricevuta e il suo consumatore. Conservare separatamente il tentativo dell’installer e accertare la provenienza dei pareri prima di ogni pubblicazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R645.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        "tests/test_production_restart.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/check-agid-security.py",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_ci_cost_policy.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_review_history.py",
+        "tests/test_assurance_cycle.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Regressioni delle interfacce già esaminate e prove locali della gestione degli errori nella r645.",
+      "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre rapporti r632. Trattano il rifiuto della sovrascrittura sul client, la revoca di sessione su due repliche e il mancato avvio dei moduli dopo la revoca. La modifica interessa la build Mac e le sue prove. Ho ripetuto 96 test mappati e 41 complementari. In altre cinque prove con comandi simulati ho verificato il limite di tre chiamate per il timeout previsto e l’arresto immediato per collegamento pendente, HTTP, versione diversa o riga diagnostica estranea. Il valore privato di prova non compare sul canale di errore. Nessuna prova fallita ha avviato il confezionamento. Sono esclusi il collaudo su Mac reali in questa sessione e il penetration test esterno.",
+      "required": "Ripetere l’installazione e il recupero su entrambe le architetture Mac e verificare la prova desktop nel tentativo di riferimento. Conservare i limiti relativi alle prove isolate, ai servizi reali e ai ruoli Preview.",
+      "evidence": [
+        "docs/QUALIFICATION_R645.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        "tests/test_production_restart.py",
+        "docs/AGID_AUTOMATION.json",
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/stage-macos-helpers.py",
+        "tests/test_module_schedule.py",
+        "tests/test_candidate_cycle.py",
+        "tests/test_ci_cost_policy.py",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_rc_security_r214.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_agid_security.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Gestione del rischio di indisponibilità e riesame di MB-58 per la sola candidata di sviluppo.",
+      "rationale": "Per i punti 6.2 e 6.8 ho riscontrato il fallimento della build Intel nel tentativo 10 della r644. Il nuovo controllo concede due sole attese, di 10 e 20 secondi, e conserva il codice di uscita finale. Ho confrontato i due manifest con le versioni registrate nel laboratorio Linux. Entrambi includono Pillow 13.0.0. Il controllo locale non ha individuato usi diretti di ImageMath. Superati i 18 test associati, inclusi i rifiuti per altro avviso, nuova versione, correzione disponibile e scadenza. Il riesame a monte del 30 dicembre è documentato nella procedura. Le mie verifiche della risposta del servizio hanno usato dati simulati.",
+      "required": "Ripetere la verifica online di entrambi i manifest nella CI e riesaminare ogni variazione di esposizione. La deroga cessa al più tardi il 6 gennaio 2027 alle 00 UTC. Mantenere il blocco della distribuzione.",
+      "evidence": [
+        "docs/QUALIFICATION_R645.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        "tests/test_production_restart.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_security_audit_summary.py"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "APPROVE",
+      "scope": "Provenienza degli strumenti Mac della r645 e riscontro degli inventari storici del laboratorio r644.",
+      "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato che ciascun tentativo conserva Go 1.27.4, Sigsum v0.13.1, proxy HTTPS e servizio di checksum. Prima di preparare i binari restano obbligatori origine del verificatore, prova di age, dimensioni e impronte degli archivi. Ho ricontrollato lo ZIP r644 e le sette impronte, riconciliato 555 archivi Rust dei tre lockfile e 16 pacchetti Python, quindi ricostruito la distinta CycloneDX di 1.831 voci dalle ricevute native, OCI, LXC e dei moduli. I due rapporti Linux del tentativo 10 sono identici e riproducibili. Le 180 impronte dei moduli coincidono con quelle del tentativo integrato 2. Superati i 101 test mappati. Le prove storiche restano legate alla r644.",
+      "required": "Verificare il nuovo ZIP originale con le quattro famiglie di ricevute, i file installati e gli inventari aggiornati sul commit r645. Restano da verificare separatamente le firme di distribuzione, le licenze e il caricamento effettivo sulle piattaforme di destinazione.",
+      "evidence": [
+        "docs/QUALIFICATION_R645.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        "tests/test_production_restart.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/ci/stage-macos-helpers.py",
+        "scripts/ci/locked-component-inventory.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/trial-sbom.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/lab-production.py",
+        "packaging/trial/archive-pins.json",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_platform_artifacts_r217.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_lxc_private_age.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_component_notices.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_trial_sbom.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

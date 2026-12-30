@@ -96,6 +96,8 @@ jobs:
     uses: ./.github/workflows/release-notices-v1.yml
     with:
       apple_desktop: ${{ needs.clustered-vault-contract.outputs.apple_desktop }}
+      # Keep the matrix stable on a post-gate retry. Validate the proof in release-policy.
+      require_vault_desktop: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' }}
 
   san-volume-contract:
     needs: [production-source, clustered-vault-contract]

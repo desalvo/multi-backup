@@ -1,18 +1,20 @@
 # multi-backup — portable handoff
 
-**UAHP v1.0 • 2026-12-29**
+**UAHP v1.0 • 2026-12-30**
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [c8cb538b8b95e1b219635b5dc483288ff1ae8195](https://github.com/desalvo/multi-backup/commit/c8cb538b8b95e1b219635b5dc483288ff1ae8195).
+Baseline source commit: [21779b412bdd5e0f7318dfe3e40a61009d4e3237](https://github.com/desalvo/multi-backup/commit/21779b412bdd5e0f7318dfe3e40a61009d4e3237).
 
-r644 runs the pinned Mac module tests on the vault hosts and requires both receipts before service labs and production package builds.
+r645 retries isolated DNS timeouts during Sigsum installation and checks the mandatory Apple desktop receipt in production release policy before packaging.
 
-Three r643 integrated attempts lost a Mac runner before execution. Two production attempts lost the ARM module runner. Linux lab results and standalone installers passed on r643. Check both new workflows on the same commit, inspect Mac logs and verify the original unsigned ZIP.
+The r644 integrated ZIP and Linux lab passed. Production attempt 10 failed on the Intel DMG DNS lookup. Require both complete workflows on the new commit and check the new ZIP independently.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [Mac installer retries](docs/QUALIFICATION_R645.md)
 
 - [Native module scheduling](docs/QUALIFICATION_R644.md)
 
@@ -36,7 +38,7 @@ Three r643 integrated attempts lost a Mac runner before execution. Two productio
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r644-a.json) · [B](docs/agid-evidence/r644-b.json) · [C and D](docs/agid-evidence/r644-c.json)
+- [A](docs/agid-evidence/r645-a.json) · [B](docs/agid-evidence/r645-b.json) · [C and D](docs/agid-evidence/r645-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)
@@ -71,12 +73,12 @@ Three r643 integrated attempts lost a Mac runner before execution. Two productio
 ## Next steps / Prossimi passi
 
 - **MB-01** (done) Windows native NTFS and Linux PG16 passed 34 cases with 21 comparisons. Repeat on each integrated source.
-- **MB-02** (in_progress) Validate all new internal decisions and monitor MB-58 on December 30 and before the January 6 UTC expiry.
+- **MB-02** (in_progress) Recheck MB-58 before the January 6 UTC expiry. The December 30 review found no patched version.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Repeat the Linux software lab on the new source. r640 passed 568 archive checks. Retain the service limits.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
-- **MB-07** (in_progress) Check both workflows at the same commit. Restart from each source job if capacity fails and verify the resulting unsigned archive. Keep attempts separate.
+- **MB-07** (in_progress) Follow the r645 restart rules. Verify the original unsigned ZIP, both full workflows and separate attempt records.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

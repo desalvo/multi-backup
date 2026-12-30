@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-30",
+  "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Rafforzamento degli host di compilazione dei DMG e separazione dalle repliche applicative e dal catalogo.",
+      "rationale": "Ho confrontato la r645 con 21779b412bdd5e0f7318dfe3e40a61009d4e3237 e ricalcolato l’impronta su 1.416 file inclusi. Per C 5.2.2 ho verificato che un errore di Git, uname o Go ferma lo script anche se il valore stampato appare corretto. Ho controllato i permessi 0700 della cartella temporanea e di gobin e il rifiuto di un collegamento interrotto al posto del verificatore. Per C 5.5 e 5.6 ho esaminato la separazione tra pod e il controllo PostgreSQL della soglia configurata, delle identità distinte, di TLS e della posizione WAL applicata. Le tre prove di isolamento del database e le due della rete delle repliche sono passate.",
+      "required": "Ripetere su Intel e Apple Silicon con la shell e la versione Go dei runner. Verificare in ambiente isolato il traffico effettivo e la mancata conferma durante il ritardo di una replica. Qui ho esaminato il codice Rust senza eseguire il cluster.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        "rust-server/src/cluster_durability.rs",
+        "deploy/replica-network.yaml",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_replica_network.py",
+        "docs/QUALIFICATION_R645.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorità del chiamante, accesso alla prova desktop e dipendenze del confezionamento.",
+      "rationale": "Per C 5.1.3, 5.5.1 e 5.5.2 ho seguito il dato dalla prova Cargo del solo host ARM al controllo release-policy. Il chiamante attende il successo del vault e sui push del ramo RC impone la ricevuta. La shell confronta il valore fra virgolette con commit, esecuzione, tentativo e piattaforma. Ho verificato il rifiuto di stringhe vuote, alterate e precedenti. Il Production Gate esige il successo del flusso di rilascio prima dei DMG. I job interessati usano contents in lettura e checkout senza credenziali persistenti. Per C 5.6 la rete del laboratorio consente al catalogo solo ingressi TCP 5432 dai pod applicativi e nessuna nuova connessione in uscita.",
+      "required": "Proteggere il ramo, l’assegnazione delle etichette dei pod e gli ambienti di esecuzione. Verificare che GitHub trasmetta la ricevuta dalla matrice nativa e che gli altri chiamanti eseguano il test autonomo in assenza del risultato corrente.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_production_restart.py",
+        "tests/test_dmg_retry.py",
+        "deploy/replica-network.yaml",
+        "tests/test_replica_network.py",
+        "docs/QUALIFICATION_R645.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Provenienza del verificatore Sigsum, integrità degli strumenti inclusi nei DMG e distinzione tra firme di laboratorio e firme di distribuzione.",
+      "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho seguito ogni tentativo di installazione fino al controllo della firma. Restano Go 1.27.4, Sigsum v0.13.1, proxy HTTPS e servizio delle somme di controllo. Prima dell’estrazione lo script verifica dimensione e SHA-256, controlla il modulo del verificatore e la chiave pubblica e convalida la prova di age. Ho eseguito gli undici test degli strumenti Mac. Come riscontro storico ho confrontato le matrici r644 delle esecuzioni 52585989237 al tentativo 2 e 52585989085 al tentativo 10. Corrispondono tutte le 180 impronte per modulo e architettura. Entrambe riportano 180 aggiornamenti, 180 ritorni e zero avvii dopo revoca con firmatari temporanei.",
+      "required": "Rieseguire sulla r645 le prove di revoca e ritorno e controllare il contenuto installato dei due DMG. La firma ad hoc e le chiavi del laboratorio non autorizzano la distribuzione. Per una versione stabile servono firma di distribuzione, autenticazione Apple e verifica della provenienza.",
+      "evidence": [
+        "scripts/ci/build-native-dmg.sh",
+        "scripts/ci/stage-macos-helpers.py",
+        "scripts/package-rust-macos-preview.sh",
+        "scripts/ci/test-native-dmg.sh",
+        "tests/test_macos_helpers.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_dmg_retry.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "docs/QUALIFICATION_R645.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Indisponibilità DNS, sostituzione del verificatore e riuso improprio dei risultati durante un riavvio.",
+      "rationale": "Per D 5.4, 5.6, 5.7, 6.1.3, 6.3 e 6.4 ho attribuito priorità alta alla falsa accettazione e media al ritardo di compilazione. Il filtro finale riconosce pacchetto e versione, esige HTTPS e lo stesso nome autorizzato nell’URL e nel messaggio DNS. Respinge i due casi ambigui osservati durante il riesame, compreso un errore di integrità con suffisso di timeout. Dopo attese di 10 e 20 secondi il terzo errore si propaga. Ho eseguito su Linux 128 test Python in 16 suite con BASH_COMPAT=3.2 e quattro casi ulteriori su collegamento interrotto, diagnostica mista, HTTP e versione diversa. Tutti sono passati. Ho confrontato i due rapporti Linux del tentativo 10 r644, identici e legati alla propria matrice. Nella stessa esecuzione è fallita la build Intel.",
+      "required": "L’operatore deve distinguere un errore isolato dell’installer da un errore nel percorso delle prove. Se riparte un produttore o consumatore di ricevute, ripartire dai sorgenti. In caso di sospetta compromissione del runner o della cache, sospendere le prove e ricostruire in ambiente integro. La compatibilità Bash su Linux lascia aperta la verifica nativa.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R645.md",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        "tests/test_production_restart.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Diagnostica privata dei tentativi, correlazione delle ricevute e conservazione dei materiali di prova.",
+      "rationale": "Per D 5.8.4, 5.8.5 e 6.5 ho verificato che lo script raccoglie lo standard error di go install nella directory privata e la elimina all’uscita ordinaria. In una prova con percorso riservato simulato ho osservato solo numero del tentativo e codice di errore, senza file residui del verificatore. Il consumatore della ricevuta desktop non ne stampa il contenuto. I dati tecnici di commit ed esecuzione restano collegabili ai registri degli operatori. Il caricamento dei DMG di anteprima in produzione seleziona immagine e impronta per 14 giorni. Ho verificato anche che la correzione di un alias nel modello del cluster preserva i diritti del proprietario dopo la revoca di una delega.",
+      "required": "Limitare l’accesso ai registri, verificare la scadenza degli artefatti e smaltire i temporanei del runner anche dopo arresti forzati che impediscano la pulizia. In caso di incidente isolare il runner e conservare separatamente le sole prove necessarie con accesso riservato.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R645.md",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_dmg_retry.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release-notices-v1.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        "rust/src/cluster_access.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

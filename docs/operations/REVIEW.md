@@ -698,3 +698,9 @@ La CI integrata installa il DMG ARM sul runner del vault. Verificare le quattro 
 Verify the Mac module tests on the vault hosts and both receipts before the two workflows start service labs. The Linux lab now follows the six native targets.
 
 Verificare le prove dei moduli sui Mac del vault e le due ricevute prima dei laboratori dei servizi. Il laboratorio Linux segue le sei piattaforme native.
+
+## r645 · [Mac installer retries / Riavvio degli installer Mac](../QUALIFICATION_R645.md)
+
+Retry only isolated Go DNS timeouts. Require the exact vault desktop proof on production RC pushes. Keep packaging retries separate from laboratory receipts.
+
+Riprovare solo in caso di timeout DNS isolato di Go. Nei push RC la CI di produzione richiede la ricevuta desktop esatta del vault. Tenere separati i riavvii degli installer dalle ricevute del laboratorio.

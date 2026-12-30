@@ -96,15 +96,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_a",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-a.json",
-        "record_sha256": "c54f342864f578896661b6d34e101a4eaaf9fc2a3e95f4db7fbc98d24591c3c1",
-        "rationale": "Per i punti 6.1, 6.3 e 6.10 ho confrontato i ruoli e le competenze documentate per client, server e moduli con la nuova sequenza della CI. Il responsabile della build deve riscontrare i test dei moduli nei due job Mac del vault e controllare entrambe le ricevute. Gli altri quattro ambienti e gli otto job dei servizi mantengono le prove originarie. La procedura precisa che anche il rapporto Linux ora dipende dai runner Mac. I 19 test associati sono riusciti."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-a.json",
+        "record_sha256": "a206988977c165b6a080d14645d0d8bc801bc6ff139ae5676ba469ada1213606",
+        "rationale": "Nei punti 6.1, 6.3 e 6.10 ho esaminato la definizione dei casi di abuso e le competenze richieste. Il responsabile della build deve distinguere un guasto di rete da una verifica di integrità fallita e riconoscere una ricevuta di un altro tentativo. La procedura prescrive di controllare quali job sono ripartiti e di ripetere la catena dal sorgente se sono coinvolte le prove. Restano assegnate al client le verifiche di accesso locale, al server la revoca fra repliche e ai moduli il diniego prima dell’esecuzione. Ho ripetuto i 19 test associati con esito positivo."
       }
     },
     {
@@ -243,15 +245,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_a",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-a.json",
-        "record_sha256": "c54f342864f578896661b6d34e101a4eaaf9fc2a3e95f4db7fbc98d24591c3c1",
-        "rationale": "Ho riscontrato il PDF A e le indicazioni su progettazione, verifica e validazione dei punti 6.4, 6.6 e 6.7. Il digest ricavato dai blob e modi dell’indice coincide con il validatore. Entrambi i flussi verificano la suddivisione rispetto al file originale identificato da SHA-256 prima dei job nativi. La verifica delle ricevute dipende da tutta la matrice del vault. Il confronto byte per byte richiede commit, esecuzione, tentativo e piattaforma corretti per entrambi i Mac. Queste informazioni consentono il riscontro nel flusso esaminato e non certificano la macchina. Ho ripetuto i 16 test di tracciabilità e separazione con esito positivo."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-a.json",
+        "record_sha256": "a206988977c165b6a080d14645d0d8bc801bc6ff139ae5676ba469ada1213606",
+        "rationale": "Ho confrontato il PDF A con l’impronta prescritta e applicato i punti 6.4, 6.6 e 6.7 alla provenienza delle prove. Ho ricalcolato il digest dai 1.416 file inclusi nell’indice Git, con modi e normalizzazione della matrice. Coincide con il risultato del validatore. Sul push RC il controllo obbligatorio confronta esattamente commit, esecuzione, tentativo e identificatore desktop ARM. Il Production Gate richiede il successo dell’intero flusso di notifica prima della build DMG. I 16 test di tracciabilità e revisione sono riusciti. La ricevuta attesta il passaggio interno fra job su runner fidati."
       }
     },
     {
@@ -455,15 +459,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_a",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-a.json",
-        "record_sha256": "c54f342864f578896661b6d34e101a4eaaf9fc2a3e95f4db7fbc98d24591c3c1",
-        "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre pareri r632 su client e agenti, server e rete, moduli e ripristino. Le verifiche di mancata sovrascrittura, revoca e protezione del recupero restano pertinenti. Ho ripetuto i 96 test mappati e 43 complementari. Ho inoltre provato gli script con entrambe le architetture simulate. La coppia corretta è accettata. Su ciascun lato sono respinti file vuoti, privi del carattere finale o con un byte aggiunto. Dopo la separazione delle assegnazioni di Git e Rust ho rieseguito i cinque test della nuova suite. Anche con testo plausibile, un errore di Git, del compilatore o del controllo delle modifiche impedisce l’emissione. Queste prove non equivalgono a un collaudo operativo o a un penetration test esterno."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-a.json",
+        "record_sha256": "a206988977c165b6a080d14645d0d8bc801bc6ff139ae5676ba469ada1213606",
+        "rationale": "Per i punti 4.3, 6.6 e 6.7 ho riesaminato i tre rapporti r632. Trattano il rifiuto della sovrascrittura sul client, la revoca di sessione su due repliche e il mancato avvio dei moduli dopo la revoca. La modifica interessa la build Mac e le sue prove. Ho ripetuto 96 test mappati e 41 complementari. In altre cinque prove con comandi simulati ho verificato il limite di tre chiamate per il timeout previsto e l’arresto immediato per collegamento pendente, HTTP, versione diversa o riga diagnostica estranea. Il valore privato di prova non compare sul canale di errore. Nessuna prova fallita ha avviato il confezionamento. Sono esclusi il collaudo su Mac reali in questa sessione e il penetration test esterno."
       }
     },
     {
@@ -549,15 +555,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_a",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-a.json",
-        "record_sha256": "c54f342864f578896661b6d34e101a4eaaf9fc2a3e95f4db7fbc98d24591c3c1",
-        "rationale": "Per i punti 6.2 e 6.8 ho riscontrato nelle cinque annotazioni r643 la mancata assegnazione del runner. Ho verificato la distinzione tra attesa e limiti di esecuzione. Il limite è di 55 minuti per Mac, 115 per ARM con installazione, 30 per gli altri sistemi del vault e 8 per il confronto delle ricevute. Restano 55 e 20 minuti per build e installazione del DMG. I due manifest Python e le condizioni temporali di MB-58 restano invariati. Sono riusciti i 18 test associati."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-a.json",
+        "record_sha256": "a206988977c165b6a080d14645d0d8bc801bc6ff139ae5676ba469ada1213606",
+        "rationale": "Per i punti 6.2 e 6.8 ho riscontrato il fallimento della build Intel nel tentativo 10 della r644. Il nuovo controllo concede due sole attese, di 10 e 20 secondi, e conserva il codice di uscita finale. Ho confrontato i due manifest con le versioni registrate nel laboratorio Linux. Entrambi includono Pillow 13.0.0. Il controllo locale non ha individuato usi diretti di ImageMath. Superati i 18 test associati, inclusi i rifiuti per altro avviso, nuova versione, correzione disponibile e scadenza. Il riesame a monte del 30 dicembre è documentato nella procedura. Le mie verifiche della risposta del servizio hanno usato dati simulati."
       }
     },
     {
@@ -717,15 +725,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_a",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-a.json",
-        "record_sha256": "c54f342864f578896661b6d34e101a4eaaf9fc2a3e95f4db7fbc98d24591c3c1",
-        "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato i 555 checksum dei tre lockfile e la compatibilità delle dipendenze dirette con le versioni registrate tra i 16 pacchetti Python. Il modello ha impronta 6bd715db98cb24381e0e9cf9367110557b1d5fd43079ade0dbc673f041ef52d7. Le quattro operazioni sui Mac conservano il checkout senza credenziali persistenti, il controllo del compilatore, i test dinamici e la compilazione di 90 moduli distinti. Ho riprodotto separatamente i due rapporti Linux della r643. Per ciascuno risultano 568 archivi, 1704 rifiuti e 12 chiavi. Le 180 impronte dei moduli concordano. Superati i 101 test mappati. Le prove delle copertine con i file dell’indice e i metadati Git del commit di base riportano 0.1.0-r644."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-a.json",
+        "record_sha256": "a206988977c165b6a080d14645d0d8bc801bc6ff139ae5676ba469ada1213606",
+        "rationale": "Per i punti 6.4, 6.5 e 6.6 ho verificato che ciascun tentativo conserva Go 1.27.4, Sigsum v0.13.1, proxy HTTPS e servizio di checksum. Prima di preparare i binari restano obbligatori origine del verificatore, prova di age, dimensioni e impronte degli archivi. Ho ricontrollato lo ZIP r644 e le sette impronte, riconciliato 555 archivi Rust dei tre lockfile e 16 pacchetti Python, quindi ricostruito la distinta CycloneDX di 1.831 voci dalle ricevute native, OCI, LXC e dei moduli. I due rapporti Linux del tentativo 10 sono identici e riproducibili. Le 180 impronte dei moduli coincidono con quelle del tentativo integrato 2. Superati i 101 test mappati. Le prove storiche restano legate alla r644."
       }
     },
     {
@@ -891,15 +901,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_b",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-b.json",
-        "record_sha256": "d701ed33306295a34e9421c4fa7962c29a3aad9d2020fa58ad72dbdb04cfee17",
-        "rationale": "Ho riscontrato le 35 sezioni dell’allegato B alle pagine mappate, confrontando il testo con il PDF di impronta verificata. Per 6.1 e 7.5 il generatore accetta il modello solo dopo il confronto integrale SHA-256. Usa percorsi fissi e non esegue il testo acquisito. I casi su modello modificato, passo Apple mancante e servizio alterato falliscono. Le prove XML sono passate. Nessun nuovo percorso o comando SQL deriva dai dati ricevuti."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-b.json",
+        "record_sha256": "cf44d5daca31f874905464cfe0bcba45148c74084443dfaf49eb3ac1b1124b50",
+        "rationale": "Ho verificato le 35 sezioni B sul PDF di impronta conforme. Per 6.1 lo script legge le righe come dati, controlla il prefisso del pacchetto e richiede la corrispondenza tra il dominio HTTPS e quello della ricerca DNS. I test rifiutano domini diversi e diagnostica mista. La ricevuta entra tramite variabile di ambiente e viene confrontata fra virgolette. I nuovi valori non determinano percorsi, istruzioni SQL o documenti XML. Ho ripetuto i casi su parametri Proxmox, percorsi e rifiuto di entità esterne pertinenti a 6.1.3, 6.1.6, 6.1.7 e 7.5.9."
       }
     },
     {
@@ -1062,15 +1074,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_b",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-b.json",
-        "record_sha256": "d701ed33306295a34e9421c4fa7962c29a3aad9d2020fa58ad72dbdb04cfee17",
-        "rationale": "Per 5.7 e 6.2 il workflow generato ammette la sola chiamata da altri workflow. Ho confrontato gli otto job dei servizi con gli originali, comprese le prove di autorizzazione. I chiamanti di produzione e del collaudo richiedono il successo del vault prima della verifica successiva. Il controllo delle ricevute dipende dalla matrice nativa e non ignora gli errori. Nessun cambiamento nelle autorizzazioni applicative."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-b.json",
+        "record_sha256": "cf44d5daca31f874905464cfe0bcba45148c74084443dfaf49eb3ac1b1124b50",
+        "rationale": "Per 5.7.1 e 5.7.5 ho seguito la dipendenza dal vault fino al Production Gate. Sul push RC, il successo del vault e il controllo nella fase release-policy sono entrambi necessari. Una ricevuta vuota, di un altro tentativo o destinata a Intel fallisce. Gli altri chiamanti mantengono la matrice con Mac in assenza di prova corrente. Per 6.2 il nuovo parametro booleano dipende dal contesto del workflow. Non crea sessioni né modifica i diritti sui dati del sito. Ho riesaminato la separazione tra amministrazione del cluster e accesso alle risorse."
       }
     },
     {
@@ -1232,15 +1246,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_b",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-b.json",
-        "record_sha256": "d701ed33306295a34e9421c4fa7962c29a3aad9d2020fa58ad72dbdb04cfee17",
-        "rationale": "Per 5.2.3, 5.7, 5.8 e 6.3.4 ho confrontato i permessi e i segreti dei job con la r643. I nuovi passi dei moduli sui Mac riusano il checkout vincolato a commit senza persistenza delle credenziali. Il workflow generato richiede la sola lettura del contenuto. I job Linux conservano i privilegi preesistenti dei laboratori. La ricevuta caricata contiene solo identificativi tecnici."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-b.json",
+        "record_sha256": "cf44d5daca31f874905464cfe0bcba45148c74084443dfaf49eb3ac1b1124b50",
+        "rationale": "Per 5.2.3 e 5.7 le fasi interessate operano con permessi di lettura sui contenuti. Ho verificato la disattivazione della persistenza delle credenziali nel checkout dei job Mac e release-policy. Il nuovo confronto riceve solo dati tecnici e i tentativi Go non richiedono chiavi di firma private. Per 5.8.1 e 6.3.4 ho ricontrollato il confinamento del token nelle operazioni pubbliche GitHub e le prove locali sui file privati. Il ciclo delle credenziali applicative resta invariato."
       }
     },
     {
@@ -1404,15 +1420,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_b",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-b.json",
-        "record_sha256": "d701ed33306295a34e9421c4fa7962c29a3aad9d2020fa58ad72dbdb04cfee17",
-        "rationale": "Per 5.8.6 e 6.3 ho verificato che il modello coincide byte per byte con quello del commit c8cb538b e che la sua impronta è 6bd715db98cb24381e0e9cf9367110557b1d5fd43079ade0dbc673f041ef52d7. Le due ricevute sono confrontate byte per byte con il valore atteso per commit, esecuzione, tentativo e host distinti. I test rifiutano anche un risultato duplicato o scambiato. Restano separati i controlli sulle osservazioni firmate e sul trasporto."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-b.json",
+        "record_sha256": "cf44d5daca31f874905464cfe0bcba45148c74084443dfaf49eb3ac1b1124b50",
+        "rationale": "Per 5.8.6 e 6.3 ogni tentativo usa il medesimo comando per Sigsum v0.13.1, il proxy HTTPS ufficiale, sum.golang.org e il compilatore locale. Ho verificato il rifiuto immediato per errori di certificato e di checksum. Le prove degli strumenti Mac rifiutano sostituzioni del modulo, impronte difformi e prove non valide prima di estrarre gli eseguibili. Nella fase obbligatoria sul push RC il confronto distingue anche maiuscole e ritorni a capo e lega il risultato a commit, esecuzione, tentativo e piattaforma. Ho ripetuto i controlli TLS e di riuso dei rapporti di laboratorio."
       }
     },
     {
@@ -1559,15 +1577,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_b",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-b.json",
-        "record_sha256": "d701ed33306295a34e9421c4fa7962c29a3aad9d2020fa58ad72dbdb04cfee17",
-        "rationale": "Per 5.6, 6.1 e 6.4 i Mac producono i file nelle rispettive directory temporanee e li caricano in artefatti con nomi distinti per tentativo e architettura. Il lettore li acquisisce in directory separate e rifiuta file mancanti o collegamenti simbolici. La CI verifica la generazione senza scrivere. Ho ripetuto i controlli sul rifiuto di un DMG già esistente o collegato e sul ripristino."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-b.json",
+        "record_sha256": "cf44d5daca31f874905464cfe0bcba45148c74084443dfaf49eb3ac1b1124b50",
+        "rationale": "Per 5.6 e 6.4.5 mktemp crea un percorso per esecuzione e gobin ha modalità 0700. Dopo un errore Go, la presenza del verificatore impedisce di ritentare. Ho provato anche un collegamento simbolico con destinazione assente. Lo script ha restituito 17 senza attendere né preparare il DMG e ha eliminato la directory. Ho verificato la stessa pulizia dopo un errore della fase di preparazione. Le prove sul supporto rifiutano destinazioni esistenti o collegate e conservano i byte iniziali."
       }
     },
     {
@@ -1704,15 +1724,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_b",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-b.json",
-        "record_sha256": "d701ed33306295a34e9421c4fa7962c29a3aad9d2020fa58ad72dbdb04cfee17",
-        "rationale": "Per 5.4, 6.4.2 e 6.6 ho segnalato un difetto nella prima stesura acd3546f. Con git o rustc simulati che stampavano il dato corretto e terminavano in errore, il confronto diretto nascondeva l’errore ed emetteva una ricevuta. Nel sorgente finale le assegnazioni separate rendono visibile il fallimento alla shell. Ripetendo il controllo ho verificato cinque rifiuti senza emissione, inclusi i due errori precedenti, host o revisione difformi e albero modificato. Il caso valido produce esattamente il testo richiesto."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-b.json",
+        "record_sha256": "cf44d5daca31f874905464cfe0bcba45148c74084443dfaf49eb3ac1b1124b50",
+        "rationale": "Nel primo sorgente 8f39a581 ho riprodotto e segnalato tre falsi successi con git, uname o go env simulati. Ciascuno stampava il valore atteso e terminava in errore. Nel sorgente finale le assegnazioni separate arrestano la shell. Le tre ripetizioni indipendenti hanno restituito 12 senza confezionamento. Per 5.4.4, 6.4.2 e 6.6 ho verificato che il log del fallimento di installazione riporta il numero del tentativo e il codice di uscita. Una stringa di controllo riservata nella diagnostica mista non è stata riprodotta sullo standard error. Le prove sui documenti riservati sono passate."
       }
     },
     {
@@ -1845,15 +1867,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_b",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-b.json",
-        "record_sha256": "d701ed33306295a34e9421c4fa7962c29a3aad9d2020fa58ad72dbdb04cfee17",
-        "rationale": "Per 5.3.5, 5.5, 6.4.4 e 6.5 la matrice mantiene sei destinazioni. I limiti dei job Mac sono 55 minuti e 115 per ARM con installazione, con limiti distinti di 55 e 20 minuti per compilazione e installazione del DMG. La verifica delle due ricevute ha otto minuti. Il confronto non carica l’intero contenuto in memoria. I comandi Cargo mantengono le dipendenze bloccate e restano invariati i limiti FFI."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-b.json",
+        "record_sha256": "cf44d5daca31f874905464cfe0bcba45148c74084443dfaf49eb3ac1b1124b50",
+        "rationale": "Per 5.3.5 e 6.5.5 il contatore assume tre valori fissi. Le prove confermano al massimo due attese, di 10 e 20 secondi. Una mia simulazione di sleep terminato con 130 ha interrotto subito la build, senza generare il DMG. Per 6.4.4 ho verificato i limiti di 65 minuti del job DMG di produzione e 55 minuti del passo di build sul Mac ARM integrato. La diagnostica è letta per righe e resta soggetta alla capacità disco del runner. Nessuna modifica ai limiti ABI di 64 KiB o alla supervisione dei processi dei moduli."
       }
     },
     {
@@ -2103,15 +2127,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_b",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-b.json",
-        "record_sha256": "d701ed33306295a34e9421c4fa7962c29a3aad9d2020fa58ad72dbdb04cfee17",
-        "rationale": "Per 5.1, 5.2.6, 6.1, 6.3 e 6.4 ho confrontato i quattro passi originali dei moduli con quelli dei due Mac, le quattro destinazioni restanti e gli otto job dei servizi. La compilazione richiede 90 pacchetti distinti. Le prove del vault, del registro e del supporto rimovibile restano necessarie dopo i moduli. Sul digest finale ho eseguito 139 test mirati con successo. Il rapporto Linux della r643 riguarda solo il tentativo precedente e non attesta la r644."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-b.json",
+        "record_sha256": "cf44d5daca31f874905464cfe0bcba45148c74084443dfaf49eb3ac1b1124b50",
+        "rationale": "Per 5.1, 5.2.6 e 6.4.5 ho verificato che il nuovo ciclo interessa soltanto l’installazione del verificatore. Non ripete scritture di backup o ripristini. La prova integrata conserva il montaggio in sola lettura, la verifica della firma e la matrice di recupero con il programma installato. Ho rieseguito la rilettura di un archivio Git locale in una directory nuova e le prove di rifiuto per ricevute incomplete o di tentativi diversi. Sul digest finale sono passati 138 test Python mirati. Ho esaminato il codice Rust senza eseguire le relative suite native. Le prove r644 restano storiche."
       }
     },
     {
@@ -2236,15 +2262,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_c",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-c.json",
-        "record_sha256": "46b318e7a2b0b5f7f023801048e655541d1740796cfef841af785368cd1c06ea",
-        "rationale": "Ho ricostruito il digest dai 1.414 file inclusi nell’indice e confrontato la r644 con c8cb538b8b95e1b219635b5dc483288ff1ae8195. Per C 5.2, 5.5 e 5.6 ho verificato i quattro passi dei moduli prima del vault. Il controllo finale richiede l’identificativo completo del compilatore per la macchina prevista. I sei obiettivi originari dei moduli ricorrono una volta ciascuno tra i due Mac e le quattro combinazioni Linux e Windows. Restano gli otto job dei servizi. Ho eseguito 85 regressioni mirate con successo, comprese quelle delle repliche e dei vincoli della piattaforma."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-c.json",
+        "record_sha256": "cae8559c229d5442149e18586a182dbfa7c1f93b7f30f810e1a14899344183ad",
+        "rationale": "Ho confrontato la r645 con 21779b412bdd5e0f7318dfe3e40a61009d4e3237 e ricalcolato l’impronta su 1.416 file inclusi. Per C 5.2.2 ho verificato che un errore di Git, uname o Go ferma lo script anche se il valore stampato appare corretto. Ho controllato i permessi 0700 della cartella temporanea e di gobin e il rifiuto di un collegamento interrotto al posto del verificatore. Per C 5.5 e 5.6 ho esaminato la separazione tra pod e il controllo PostgreSQL della soglia configurata, delle identità distinte, di TLS e della posizione WAL applicata. Le tre prove di isolamento del database e le due della rete delle repliche sono passate."
       }
     },
     {
@@ -2341,15 +2369,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_c",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-c.json",
-        "record_sha256": "46b318e7a2b0b5f7f023801048e655541d1740796cfef841af785368cd1c06ea",
-        "rationale": "Per C 5.1.3, 5.5 e 5.6 ho verificato che il flusso generato espone solo workflow_call e mantiene contents in lettura. I chiamanti non trasferiscono segreti al vault o ai moduli. Entrambi i checkout del vault disabilitano la persistenza delle credenziali. Il controllo delle ricevute dipende dalla matrice nativa e scarica i due file del tentativo corrente in cartelle distinte. La CI produttiva richiede il successo del vault prima della matrice dei pacchetti e dei contratti dei servizi. La verifica integrata mantiene anche il controllo dei quattro installer prima degli altri laboratori. Non cambiano le regole del lettore isolato e della rete delle repliche."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-c.json",
+        "record_sha256": "cae8559c229d5442149e18586a182dbfa7c1f93b7f30f810e1a14899344183ad",
+        "rationale": "Per C 5.1.3, 5.5.1 e 5.5.2 ho seguito il dato dalla prova Cargo del solo host ARM al controllo release-policy. Il chiamante attende il successo del vault e sui push del ramo RC impone la ricevuta. La shell confronta il valore fra virgolette con commit, esecuzione, tentativo e piattaforma. Ho verificato il rifiuto di stringhe vuote, alterate e precedenti. Il Production Gate esige il successo del flusso di rilascio prima dei DMG. I job interessati usano contents in lettura e checkout senza credenziali persistenti. Per C 5.6 la rete del laboratorio consente al catalogo solo ingressi TCP 5432 dai pod applicativi e nessuna nuova connessione in uscita."
       }
     },
     {
@@ -2478,15 +2508,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_c",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-c.json",
-        "record_sha256": "46b318e7a2b0b5f7f023801048e655541d1740796cfef841af785368cd1c06ea",
-        "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho eseguito il confronto con l’impronta dell’intero modello e le regressioni che alterano il modello, i passi Mac o i servizi. Le variazioni sono state respinte. Restano i test di collegamento dinamico e autorizzazione, la build con dipendenze bloccate e gli obblighi separati di verifica dei pacchetti. Ho verificato singolarmente i due tentativi r643 dell’esecuzione 52565478667. Per ciascuno il rapporto Linux corrisponde all’impronta della propria matrice. Si rilevano 180 aggiornamenti, 180 ritorni, zero avvii dopo revoca, 568 archivi e 1.704 rifiuti. Entrambi i rapporti negano il rilascio. Sono dati storici."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-c.json",
+        "record_sha256": "cae8559c229d5442149e18586a182dbfa7c1f93b7f30f810e1a14899344183ad",
+        "rationale": "Per C 5.1.4, 5.2 e 5.4.9 ho seguito ogni tentativo di installazione fino al controllo della firma. Restano Go 1.27.4, Sigsum v0.13.1, proxy HTTPS e servizio delle somme di controllo. Prima dell’estrazione lo script verifica dimensione e SHA-256, controlla il modulo del verificatore e la chiave pubblica e convalida la prova di age. Ho eseguito gli undici test degli strumenti Mac. Come riscontro storico ho confrontato le matrici r644 delle esecuzioni 52585989237 al tentativo 2 e 52585989085 al tentativo 10. Corrispondono tutte le 180 impronte per modulo e architettura. Entrambe riportano 180 aggiornamenti, 180 ritorni e zero avvii dopo revoca con firmatari temporanei."
       }
     },
     {
@@ -2704,15 +2736,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_c",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-c.json",
-        "record_sha256": "46b318e7a2b0b5f7f023801048e655541d1740796cfef841af785368cd1c06ea",
-        "rationale": "Per D 5.4, 5.6, 5.7 e 6.1–6.4 ho distinto il rischio di ritardo da quello di una falsa accettazione. La ricevuta viene prodotta dopo i comandi Cargo, prima del vault. La verifica congiunta attende il successo dell’intera matrice. Nell’ultima modifica le assegnazioni separate intercettano gli errori di Git e rustc anche con testo plausibile. Ho ripetuto i cinque test dedicati, compresa questa regressione. Ho inoltre verificato sul lettore delle ricevute il rifiuto su entrambi i lati di troncamento, byte aggiunto, file vuoto e identificativo di esecuzione alterato. Un runner compromesso potrebbe forgiare il testo o alterare la cache condivisa."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-c.json",
+        "record_sha256": "cae8559c229d5442149e18586a182dbfa7c1f93b7f30f810e1a14899344183ad",
+        "rationale": "Per D 5.4, 5.6, 5.7, 6.1.3, 6.3 e 6.4 ho attribuito priorità alta alla falsa accettazione e media al ritardo di compilazione. Il filtro finale riconosce pacchetto e versione, esige HTTPS e lo stesso nome autorizzato nell’URL e nel messaggio DNS. Respinge i due casi ambigui osservati durante il riesame, compreso un errore di integrità con suffisso di timeout. Dopo attese di 10 e 20 secondi il terzo errore si propaga. Ho eseguito su Linux 128 test Python in 16 suite con BASH_COMPAT=3.2 e quattro casi ulteriori su collegamento interrotto, diagnostica mista, HTTP e versione diversa. Tutti sono passati. Ho confrontato i due rapporti Linux del tentativo 10 r644, identici e legati alla propria matrice. Nella stessa esecuzione è fallita la build Intel."
       }
     },
     {
@@ -2784,15 +2818,17 @@
         "docs/QUALIFICATION_R644.md",
         "scripts/ci/check-module-schedule.py",
         "tests/test_module_schedule.py",
-        ".github/workflows/module-services.yml"
+        ".github/workflows/module-services.yml",
+        "docs/QUALIFICATION_R645.md",
+        "tests/test_dmg_retry.py"
       ],
       "review": {
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "reviewer": "review_c",
-        "source_sha256": "13835acba2555a5fd2f662e695d72e78cba86b46e3a0bcafe3eeedbd87a2aaf9",
-        "record": "docs/agid-evidence/r644-c.json",
-        "record_sha256": "46b318e7a2b0b5f7f023801048e655541d1740796cfef841af785368cd1c06ea",
-        "rationale": "Per D 5.8 e 6.5 ho controllato i contenuti prodotti per entrambe le architetture. Il file trasporta solo commit, esecuzione, tentativo e identificativo della piattaforma Rust. Il caricamento seleziona il singolo file temporaneo per 30 giorni. Il controllo usa un confronto esatto senza stampare il testo della ricevuta. La stringa non include nomi di operatori, percorsi locali o dati dei tenant. Gli identificativi possono comunque essere correlati ai log delle esecuzioni. Non cambia la disciplina di conservazione delle copie, protezione delle registrazioni e risposta agli incidenti."
+        "source_sha256": "d04a9990ec82a2dbdfdf2e3d9f20d159b98e1a93afceff00c41e903737ea54b9",
+        "record": "docs/agid-evidence/r645-c.json",
+        "record_sha256": "cae8559c229d5442149e18586a182dbfa7c1f93b7f30f810e1a14899344183ad",
+        "rationale": "Per D 5.8.4, 5.8.5 e 6.5 ho verificato che lo script raccoglie lo standard error di go install nella directory privata e la elimina all’uscita ordinaria. In una prova con percorso riservato simulato ho osservato solo numero del tentativo e codice di errore, senza file residui del verificatore. Il consumatore della ricevuta desktop non ne stampa il contenuto. I dati tecnici di commit ed esecuzione restano collegabili ai registri degli operatori. Il caricamento dei DMG di anteprima in produzione seleziona immagine e impronta per 14 giorni. Ho verificato anche che la correzione di un alias nel modello del cluster preserva i diritti del proprietario dopo la revoca di una delega."
       }
     }
   ]

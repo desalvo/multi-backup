@@ -12,6 +12,10 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
+      require_vault_desktop:
+        description: Require the same-attempt Apple Silicon result in the policy job
+        type: boolean
+        default: false
       apple_desktop:
         description: Same-attempt result from the mandatory vault matrix
         type: string
@@ -27,6 +31,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Require this attempt's ARM desktop tests before accepting the vault result
+        if: inputs.require_vault_desktop
+        shell: bash
+        env:
+          VAULT_DESKTOP: ${{ inputs.apple_desktop }}
+        run: |
+          set -euo pipefail
+          test "$VAULT_DESKTOP" = "${GITHUB_SHA}:${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}:desktop-arm64"
       - run: 'cargo test --locked --manifest-path rust/Cargo.toml updater::'
       - run: node --check rust-server/public/app.js
       - run: cargo test --locked --manifest-path rust-server/Cargo.toml
@@ -34,9 +46,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Run the standalone Apple job unless the upstream test ran in this attempt.
+        # On the RC branch release-policy requires the vault proof. Re-evaluating
+        # run_attempt here must not schedule another Mac on a packaging-only retry.
+        # Other callers retain the standalone Apple job on any mismatched proof.
         runner: >-
-          ${{ fromJSON(inputs.apple_desktop == format('{0}:{1}:{2}:desktop-arm64', github.sha, github.run_id, github.run_attempt)
+          ${{ fromJSON((inputs.require_vault_desktop || inputs.apple_desktop == format('{0}:{1}:{2}:desktop-arm64', github.sha, github.run_id, github.run_attempt))
           && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04","macos-26","windows-2025"]') }}
     # Limit simultaneous macOS ARM requests across callers. Keep every pending
     # job and leave other operating systems and architectures independent.
