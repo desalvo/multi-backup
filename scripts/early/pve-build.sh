@@ -17,7 +17,7 @@ echo "deb [signed-by=$key] http://download.proxmox.com/debian/pve trixie pve-no-
 apt-get -o APT::Update::Error-Mode=any -o Acquire::Retries=4 update
 apt-get install -y --no-install-recommends age jq python3 proxmox-default-kernel \
  pve-manager pve-container lxc-pve pve-cluster apparmor uidmap libpam-systemd zstd \
- procps iproute2 openssl curl kmod xz-utils e2fsprogs fuse3
+ procps iproute2 openssl openssh-client curl kmod xz-utils e2fsprogs fuse3
 test -s /usr/share/doc/pve-manager/aplinfo.dat
 for pkg in pve-manager pve-container pve-cluster lxc-pve; do
  [[ $(dpkg-query -W -f='${Status}' "$pkg") == "install ok installed" ]]

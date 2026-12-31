@@ -12,7 +12,7 @@ jobs:
   source:
     if: >-
       github.repository == 'desalvo/multi-backup' && github.actor == 'desalvo' &&
-      github.event.before == '55e6256166471c89508468d41d1c9cb51748a7b9' &&
+      github.event.before == '9c9758aef52fedfe403a11ae8aa57887ffb3787f' &&
       contains(github.event.head_commit.message, '[full-ci]') &&
       contains(github.event.head_commit.message, '[early-rc3]')
     runs-on: ubuntu-24.04
@@ -31,7 +31,7 @@ jobs:
           import json, runpy, subprocess
           identity = runpy.run_path("scripts/document_build_identity.py")["identity"]()
           checkpoint = json.loads(subprocess.check_output(["git", "show", "HEAD:.handoff/history.jsonl"]).splitlines()[-1])
-          if checkpoint["id"].rsplit("-", 1)[-1] != identity["revision"] or identity["revision"] != "r652":
+          if checkpoint["id"].rsplit("-", 1)[-1] != identity["revision"] or identity["revision"] != "r653":
               raise SystemExit("Committed documentation, handoff and RC3 build differ")
           PY
           python3 scripts/ci/check-agid-security.py --require-complete
@@ -253,7 +253,7 @@ jobs:
           cp images/image-{arm64,amd64}.id stage/assets/
           python3 -I "$GITHUB_WORKSPACE/scripts/early/windows.py" windows stage
           for v in 12 13; do
-            h=$(sha256sum "stage/assets/multi-backup-server_0.1.0-rc3-r652-debian${v}_amd64.tar.zst" | cut -d' ' -f1)
+            h=$(sha256sum "stage/assets/multi-backup-server_0.1.0-rc3-r653-debian${v}_amd64.tar.zst" | cut -d' ' -f1)
             echo "PASS PVE $GITHUB_SHA $v $h create start health age vzdump restore" >> expected-pve
           done
           cmp expected-pve pve/RC3-PVE.txt

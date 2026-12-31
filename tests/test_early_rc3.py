@@ -172,14 +172,14 @@ class Early(unittest.TestCase):
     def test_only_local_rollback_can_select_rc2(self):
         target="debian-13-amd64"
         (self.root / "MB-Early.json").touch()
-        self.assertEqual(U["selection"](self.root,target,True)[2],652)
+        self.assertEqual(U["selection"](self.root,target,True)[2],653)
         (self.root / "repo").mkdir()
-        self.assertEqual(U["selection"](self.root,target)[2],652)
+        self.assertEqual(U["selection"](self.root,target)[2],653)
         legacy=U["selection"](self.root,target,True)
         self.assertEqual(legacy[2:],(649,"0.1.0-rc.2"))
         self.assertEqual(legacy[1].name,"MB-RC2-r649-debian-13-amd64.tar.gz")
         (self.root / "MB-Early-RC3.json").touch()
-        self.assertEqual(U["selection"](self.root,target,True)[2],652)
+        self.assertEqual(U["selection"](self.root,target,True)[2],653)
         release=(EARLY/"publish.sh").read_text()
         self.assertLess(release.index("pending=()"),release.index("docker push"))
         self.assertIn("MB-Early-RC3.json",release)
@@ -343,3 +343,53 @@ class Early(unittest.TestCase):
                       [lo,dict(bond,ifname="eth0")],[lo,dict(bond,operstate="UNKNOWN")],
                       [lo,dict(bond,linkinfo={"info_kind":"veth"})]):
             self.assertFalse(isolated(links))
+
+    def test_pve_first_boot_needs_a_configured_node(self):
+        guest = (EARLY/"pve-guest.sh").read_text()
+        lab = (EARLY/"pve-lab.sh").read_text()
+        self.assertIn("openssh-client", (EARLY/"pve-build.sh").read_text())
+        self.assertIn("ln -s /dev/null root/etc/systemd/system/pveproxy.service",lab)
+        stages = ["product_serial", "ip -j -d link show | isolated_links", "sha256sum -c",
+                  "systemctl start pve-cluster", "mountpoint -q /etc/pve",
+                  "! -e /etc/pve/corosync.conf", "ssh-keygen -A", "pvecm updatecerts",
+                  "-d /etc/pve/priv", "-d /etc/pve/nodes/pvelab/lxc",
+                  "test -s /etc/pve/nodes/pvelab/pve-ssl.pem",
+                  "systemctl is-active --quiet lxcfs", "pvesm add dir", "pct create"]
+        lines = [guest.index(stage) for stage in stages]
+        self.assertEqual(lines,sorted(lines))
+        for forbidden in ("--force", "--silent", "pvecm expected", "pmxcfs -l"):
+            self.assertNotIn(forbidden,guest)
+
+        if not Path("/bin/bash").is_file():
+            self.skipTest("Requires Bash")
+        # Exercise only the isolated startup section with shell functions.
+        # Fail before any storage use on a partially initialized node.
+        block = guest[guest.index("systemctl start pve-cluster"):guest.index("modprobe loop")]
+        stub = """
+set -Eeuo pipefail
+systemctl(){ [[ "$*" != "$failure" ]]; }
+mountpoint(){ true; }
+pveversion(){ true; }
+install(){ true; }
+ssh-keygen(){ true; }
+timeout(){ [[ $* == '100s pvecm updatecerts' && $failure != init ]]; }
+"""
+        for condition, expected in [("init",False),("empty",False),("incomplete",False),
+                                    ("is-active --quiet lxcfs",False),("ok",True),("cluster",False)]:
+            root = self.root/condition
+            root.mkdir()
+            (root/"ssh_host_rsa_key.pub").write_text("fixture")
+            if condition != "empty":
+                (root/"priv").mkdir()
+            if condition != "incomplete":
+                (root/"nodes/pvelab/lxc").mkdir(parents=True)
+                (root/"nodes/pvelab/pve-ssl.pem").write_text("fixture")
+            if condition == "cluster":
+                (root/"corosync.conf").touch()
+            sample = (block.replace("/etc/pve",'"$base"').replace("/etc/ssh",'"$base"')
+                      .replace("/srv/isolated",'"$base"/storage'))
+            result = subprocess.run(["bash","-c",stub+sample],
+                                    env=dict(base=str(root),failure=condition,PATH="/nonexistent"),
+                                    capture_output=True,text=True,executable="/bin/bash")
+            self.assertEqual(result.returncode == 0,expected,(condition,result.stderr))
+            self.assertEqual("standalone node initialized" in result.stdout,expected)

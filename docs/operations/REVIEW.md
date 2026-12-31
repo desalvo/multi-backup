@@ -1,5 +1,11 @@
 # r256 documentation review
 
+## r653 · [RC3 Early](../EARLY_RC3.md)
+
+The [r652 lab](https://github.com/desalvo/multi-backup/actions/runs/52895654130/job/163760908146) confirmed KVM and loopback isolation and verified both archive hashes. An uninitialized pmxcfs rejected the storage lock. Initialize the disposable standalone node with pvecm, check the certificate, private hierarchy and LXC service, then use normal storage locking. The VM console needs no web proxy or SSH daemon.
+
+La VM ha verificato KVM, loopback e i due archivi. La richiesta del blocco per lo storage è fallita prima dei CT. Completare il primo avvio del nodo isolato e controllare certificato e directory. Rifiutare nodi già associati a un cluster, inizializzazioni incomplete e servizi inattivi. Nessun cambio del quorum. Restano obbligatori i due ripristini sui file candidati.
+
 ## r652 · [RC3 Early](../EARLY_RC3.md)
 
 The [r651 lab](https://github.com/desalvo/multi-backup/actions/runs/52891975796/job/163752814403) booted the PVE kernel and stopped at a combined VM and interface check. Check the QEMU identity and commit in both SMBIOS and the command line. Inspect actual kernel links. Reject hardware interfaces, unexpected links and off-loopback addresses or routes before storage operations. Repeat both restores before publication.

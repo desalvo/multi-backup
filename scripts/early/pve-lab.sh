@@ -42,7 +42,7 @@ sudo install -d -m 0700 "$dir"
 sudo cp "$scripts/pve-guest.sh" "$scripts/pve-ct.sh" "$dir/"
 python3 -I -c 'import secrets, argon2;print(argon2.PasswordHasher().hash(secrets.token_hex(32)))' | sudo tee "$dir/mb-test.hash" >/dev/null
 for v in 12 13; do
- file="multi-backup-server_0.1.0-rc3-r652-debian${v}_amd64.tar.zst"
+ file="multi-backup-server_0.1.0-rc3-r653-debian${v}_amd64.tar.zst"
  sudo cp "$assets/$file" "$dir/"
  digest=$(sha256sum "$assets/$file" | cut -d' ' -f1)
  echo "$digest  $file" | sudo tee -a "$dir/checksums" >/dev/null
@@ -74,6 +74,10 @@ StandardError=tty
 TTYPath=/dev/ttyS0
 TimeoutStartSec=22min
 UNIT
+# The disposable CLI node initializes pmxcfs explicitly. Prevent pveproxy
+# from racing this first-run setup or opening a web service in the VM.
+sudo ln -s /dev/null root/etc/systemd/system/pveproxy.service
+sudo ln -s /dev/null root/etc/systemd/system/spiceproxy.service
 # Keep the console reserved for the guest proof.
 sudo ln -s /dev/null root/etc/systemd/system/serial-getty@ttyS0.service
 sudo mkdir -p root/etc/systemd/system/multi-user.target.wants

@@ -66,7 +66,7 @@ def publish(work, key, sequence):
     now = int(time.time())
     for arch, rows in inventory.items():
         require(len(rows) == 90 and rows.keys() == scope.keys() and sum(len(r["roles"]) for r in rows.values()) == 284)
-        target = work / "assets" / f"multi-backup-plugins-0.1.0-rc3-r652-linux-{arch}.zip"
+        target = work / "assets" / f"multi-backup-plugins-0.1.0-rc3-r653-linux-{arch}.zip"
         releases = []
         with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
             for name, binding in sorted(rows.items()):

@@ -191,7 +191,7 @@ cargo() { return "$CARGO_EXIT"; }
         code = step["run"].split("<<'PYTHON'\n", 1)[1].split("\nPYTHON")[0]
         scope = dict(os.environ, GITHUB_SHA="a"*40, GITHUB_RUN_ID="11", GITHUB_RUN_ATTEMPT="2")
         report = dict(source_commit="a"*40, run_id="11", run_attempt="2", platform="macos-arm64",
-                      artifacts={"multi-backup-0.1.0-rc3-r652-macos-arm64.dmg": "e"*64})
+                      artifacts={"multi-backup-0.1.0-rc3-r653-macos-arm64.dmg": "e"*64})
         with tempfile.TemporaryDirectory() as folder:
             p = Path(folder) / "apple-inventory/native-payload.json"
             p.parent.mkdir()
@@ -208,7 +208,7 @@ cargo() { return "$CARGO_EXIT"; }
         for state in ("missing", "empty", "linked", "stale", "dangling", "fresh"):
             with self.subTest(state=state), tempfile.TemporaryDirectory() as folder:
                 old = Path(folder) / "multi-backup-rust-preview-macos-arm64.dmg"
-                new = Path(folder) / "multi-backup-0.1.0-rc3-r652-macos-arm64.dmg"
+                new = Path(folder) / "multi-backup-0.1.0-rc3-r653-macos-arm64.dmg"
                 original = Path(folder) / "original"
                 original.write_bytes(b"untouched")
                 if state == "linked":

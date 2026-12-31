@@ -145,10 +145,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r652-a.json",
-        "record_sha256": "47e15e3d0bdba3a2a41d8462c963bb71fed5f72297df971309222d2149be7f0e",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Ho confrontato il resoconto della fermata r651, i requisiti bilingui e il percorso dal gestore della VM al servizio nei due container. Il manutentore deve identificare la VM temporanea e verificarne l’isolamento prima delle operazioni sui dati. Chi prepara la distribuzione deve controllare le ricevute finali. Le istruzioni per l’operatore distinguono registro locale privato e archivio cifrato. Nessuna modifica amplia i permessi dei moduli, del servizio o degli utenti dei 118 ruoli di laboratorio. Ho eseguito con esito positivo i 19 test mappati."
+        "record": "docs/agid-evidence/r653-a.json",
+        "record_sha256": "69506cf98416d50048a146af67a2229b5d29438589c63f97ef01264bce6a006d",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Ho confrontato la descrizione bilingue dell’arresto r652 con l’ordine dei controlli. Il manutentore del laboratorio deve verificare macchina, isolamento e archivi prima di inizializzare il nodo temporaneo. Lo script rifiuta una configurazione Corosync esistente e uno storage di prova già presente. Il responsabile della distribuzione deve controllare i risultati sui due template candidati. Le autorizzazioni di client, servizio e moduli e i limiti dei 118 ruoli di laboratorio restano invariati. Sono riusciti i 19 test mappati."
       }
     },
     {
@@ -338,10 +338,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r652-a.json",
-        "record_sha256": "47e15e3d0bdba3a2a41d8462c963bb71fed5f72297df971309222d2149be7f0e",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Ho verificato il commit di partenza, il numero r652 nei file indicizzati e il grafo dei lavori. Il commit del candidato è riportato sia nel seriale SMBIOS sia negli argomenti del kernel e viene controllato di nuovo nei container. Il primo laboratorio precede la riconciliazione. Solo quello sugli archivi riconciliati fornisce le due righe confrontate prima della firma, con commit e impronta calcolata per ciascun template. Il solo lavoro di pubblicazione riceve il permesso di scrittura. I 21 test associati sono riusciti, inclusi i controlli sulla provenienza."
+        "record": "docs/agid-evidence/r653-a.json",
+        "record_sha256": "69506cf98416d50048a146af67a2229b5d29438589c63f97ef01264bce6a006d",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Ho verificato la base indicizzata, l’identità r653 nei documenti e le dipendenze del flusso. Il controllo di archivi e rete riferito a r652 termina prima della creazione dei container. Il candidato deve ripetere il laboratorio preliminare, riconciliare gli artefatti ed eseguire il secondo laboratorio sullo stesso archivio destinato alla firma. Il marcatore di inizializzazione del nodo resta distinto dalle due ricevute di ripristino confrontate per commit e digest. I 21 test associati sono riusciti."
       }
     },
     {
@@ -591,10 +591,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r652-a.json",
-        "record_sha256": "47e15e3d0bdba3a2a41d8462c963bb71fed5f72297df971309222d2149be7f0e",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Ho riesaminato i rapporti specialistici su recupero protetto del client, revoca tra repliche del servizio e dinieghi prima dell’avvio dei moduli firmati. Il codice Rust resta invariato. Ho eseguito con successo i 96 test mappati e i 17 test RC3. Con dati sintetici ho provato il filtro reale sulle 13 coppie ammesse di nome e tipo virtuale a collegamento inattivo. Ha respinto 78 variazioni e altri otto ingressi errati o duplicati. Ho verificato anche cinque casi per indirizzi e rotte e la corrispondenza fra i 32 byte dell’identificatore di backup e la nuova verifica dei 64 caratteri esadecimali. Ho rieseguito i tre casi aggiunti al controllo delle interfacce. Sono stati respinti il campo flags testuale sul loopback, il secondo loopback inattivo e il nome duplicato bond0."
+        "record": "docs/agid-evidence/r653-a.json",
+        "record_sha256": "69506cf98416d50048a146af67a2229b5d29438589c63f97ef01264bce6a006d",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Ho riesaminato i tre rapporti su recupero protetto del client, revoca tra repliche e rifiuto dei moduli prima dell’esecuzione. Il codice Rust non cambia. Ho eseguito con esito positivo i 96 test mappati e i 18 test RC3. Ho anche isolato il blocco Bash con comandi simulati. Un caso completo è passato e 16 casi negativi si sono fermati, inclusi perdita del mount, certificato vuoto, chiave pubblica assente, errore di inizializzazione, servizi inattivi e storage preesistente. Lo script richiede pvecm updatecerts entro 100 secondi, verifica le directory e il file del certificato e mantiene il blocco ordinario di pvesm senza ridurre il quorum."
       }
     },
     {
@@ -729,10 +729,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r652-a.json",
-        "record_sha256": "47e15e3d0bdba3a2a41d8462c963bb71fed5f72297df971309222d2149be7f0e",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Ho verificato che il delta conservi entrambi i manifesti Python, le nove coppie di impronte Pillow, l’avviso e l’obbligo del doppio audit prima della firma. Il controllo sull’uso diretto e i 18 test mappati sono riusciti. La deroga riguarda la sola copia offline inattiva di Pillow 13.0.0 per CVE-2026-137940. L’attivazione manuale di copie già distribuite resta un rischio da segnalare. Il nuovo controllo di rete del laboratorio non cambia il perimetro di questa decisione."
+        "record": "docs/agid-evidence/r653-a.json",
+        "record_sha256": "69506cf98416d50048a146af67a2229b5d29438589c63f97ef01264bce6a006d",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Ho verificato la dichiarazione di openssh-client nella preparazione del nodo temporaneo, l’invarianza dei due manifesti Python, delle nove coppie di impronte Pillow e dell’avviso allegato. Il controllo locale dell’uso diretto e i 18 test associati sono riusciti. La deroga riguarda solo Pillow 13.0.0 inattivo nei pacchetti offline per CVE-2026-137940. L’attivazione manuale rimane un rischio anche per copie già distribuite. Il doppio audit precede la firma."
       }
     },
     {
@@ -934,10 +934,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r652-a.json",
-        "record_sha256": "47e15e3d0bdba3a2a41d8462c963bb71fed5f72297df971309222d2149be7f0e",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Ho riconciliato 555 riferimenti dei tre lockfile Rust con le impronte degli archivi. Ho confrontato la revisione negli inventari dei pacchetti, nei nomi dei template, nel laboratorio e nel confronto prima della firma. Il controllo del portachiavi Proxmox precede l’installazione nella VM. La verifica degli strumenti age rimane separata nella costruzione dei template. La prova finale ricalcola l’impronta di ciascun archivio nel guest prima di usarlo e la confronta con il valore atteso sul runner. Sono riusciti i 112 test previsti."
+        "record": "docs/agid-evidence/r653-a.json",
+        "record_sha256": "69506cf98416d50048a146af67a2229b5d29438589c63f97ef01264bce6a006d",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Ho riconciliato 555 riferimenti dei tre lockfile Rust con gli hash degli archivi e verificato la revisione nei pacchetti, negli inventari e nelle ricevute attese. La modifica che rende esplicito il client OpenSSH riguarda la costruzione della VM. Le chiavi host sono predisposte al suo interno, con i due proxy mascherati. Restano distinti i controlli del portachiavi Proxmox, degli strumenti age nei template e delle impronte dei file usati per i ripristini. Sono riusciti i 112 test previsti."
       }
     },
     {
@@ -1151,10 +1151,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r652-b.json",
-        "record_sha256": "2a4621a7785eca271acf37c35704ab890db08866360cd4a37f46beab4b18cd0a",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Per 6.1, 6.1.6 e 7.5 ho eseguito il filtro delle interfacce sui tredici abbinamenti previsti tra nome e tipo. Ha respinto 78 variazioni non ammesse e gli ingressi vuoti o composti da più documenti. Dopo la correzione ho verificato altri quattro rifiuti per nomi ripetuti o flag di loopback forniti come stringa. La shell accetta per il recupero solo un identificatore esadecimale minuscolo di 64 caratteri. Ho provato la selezione sul formato corrente con un identificatore distinto nei blocchi annidati. Per 6.1.7 ho rieseguito i venti casi Proxmox, inclusi i valori separati dai comandi e il rifiuto delle richieste sconosciute. Per 6.1.3 e 7.5.9 sono riusciti i quattro casi XML con defusedxml in ambiente isolato. Restano invariati mappa e digest delle clausole già esaminate."
+        "record": "docs/agid-evidence/r653-b.json",
+        "record_sha256": "a075c8b38778b106873ea5fe71c0a988410609eb7b694b56eb4d5318c7d96218",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Per 6.1, 6.1.6 e 7.5 ho isolato il blocco Bash di inizializzazione con percorsi temporanei e comandi di sistema simulati. Su 17 scenari, solo il nodo completo è arrivato al messaggio di successo. Fra i rifiuti ho verificato directory mancanti, file pubblici vuoti, perdita del mount e storage già presente. Per 6.1.7 ho rieseguito i venti casi Proxmox, inclusi i parametri separati dalle istruzioni SQL e le richieste sconosciute. Per 6.1.3 e 7.5.9 sono riusciti i quattro casi XML con defusedxml in ambiente isolato. Restano invariati mappa e digest delle clausole già esaminate."
       }
     },
     {
@@ -1367,10 +1367,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r652-b.json",
-        "record_sha256": "2a4621a7785eca271acf37c35704ab890db08866360cd4a37f46beab4b18cd0a",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Per 5.7, 5.7.1 e 5.7.5 la modalità di test del solo filtro termina prima di qualsiasi operazione PVE e non produce ricevute. Ho verificato la richiesta di privilegi nella sola VM attesa, il controllo dell’identità della build e la distinzione fra tentativo di diagnosi e job che fornisce la prova finale. Per 6.2 e 6.2.1.3 ho ricontrollato autorizzazione al ripristino, sessione, origine, controllo CSRF e regressione Rust sulla revoca di un amministratore di sito. I sedici test Python PVE e PBS sono riusciti."
+        "record": "docs/agid-evidence/r653-b.json",
+        "record_sha256": "a075c8b38778b106873ea5fe71c0a988410609eb7b694b56eb4d5318c7d96218",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Per 5.7, 5.7.1 e 5.7.5 ho controllato che la configurazione sia confinata al guest identificato e segua le verifiche di sorgente, rete e archivi. La presenza simulata di corosync.conf interrompe il percorso prima della generazione delle chiavi. Il comando pvecm non modifica i voti attesi e la registrazione dello storage continua a richiedere il blocco ordinario. Per 6.2 e 6.2.1.3 rimangono in vigore i controlli di sessione, origine, CSRF, permesso di recupero e revoca delle autorizzazioni di sito esaminati nella r652. Ho ripetuto i sedici test Python PVE e PBS."
       }
     },
     {
@@ -1583,10 +1583,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r652-b.json",
-        "record_sha256": "2a4621a7785eca271acf37c35704ab890db08866360cd4a37f46beab4b18cd0a",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Per 5.2.3 e 5.7 SMBIOS e argomenti del kernel trasportano lo SHA pubblico del sorgente. Nessuna chiave di distribuzione entra nella VM. La verifica del registro rimane sotto l’utente del servizio. Per 5.8, 5.8.1 e 6.3.4 ho ricontrollato i permessi 0600 per registro e identità, il caricamento privato e la chiave privata non esportabile del certificato Windows temporaneo. I cambiamenti ai nomi di versione non alterano la durata delle credenziali. Il profilo pubblico GitHub limita il token al programma gh. Ho rieseguito i sei casi Python di recupero GitHub."
+        "record": "docs/agid-evidence/r653-b.json",
+        "record_sha256": "a075c8b38778b106873ea5fe71c0a988410609eb7b694b56eb4d5318c7d96218",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Per 5.2.3 e 5.7 ho verificato che il nuovo pacchetto esplicito sia il client OpenSSH. Il guest usa ssh-keygen per le chiavi host dopo la verifica di isolamento e crea la directory SSH di root con permessi 0700. Per 5.8, 5.8.1 e 6.3.4 la chiave pubblica host e il certificato del nodo vengono controllati localmente senza trasferimento ai job di firma. Il disco temporaneo resta escluso dagli asset. Non cambia la durata delle credenziali Early. Il controllo GitHub sul profilo pubblico mantiene il token confinato a gh e i sei test Python di recupero GitHub sono riusciti."
       }
     },
     {
@@ -1800,10 +1800,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r652-b.json",
-        "record_sha256": "2a4621a7785eca271acf37c35704ab890db08866360cd4a37f46beab4b18cd0a",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Per 5.8, 5.8.6 e 6.3 ho seguito lo SHA dalla verifica di HEAD alla seriale SMBIOS e alla riga di comando del kernel. Queste verifiche limitano gli errori di contesto. L’integrità degli archivi dipende dal confronto dei digest. Con dati sintetici ho verificato il rifiuto di coppie incomplete, invertite, duplicate o relative a uno SHA diverso e di un archivio modificato dopo il collaudo. Per 6.3.1 ho rieseguito i due casi TLS Patroni e ricontrollato i test di rifiuto del replay prima di avanzare la sequenza. La firma Windows della r652 conserva i controlli sulla copia alterata."
+        "record": "docs/agid-evidence/r653-b.json",
+        "record_sha256": "a075c8b38778b106873ea5fe71c0a988410609eb7b694b56eb4d5318c7d96218",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Per 5.8 e 6.3 il percorso richiede il successo di pvecm updatecerts e la presenza di un certificato non vuoto. Ho simulato sia il certificato mancante sia quello vuoto ottenendo due arresti. Questo controllo dimostra un prerequisito locale e non attesta la catena TLS del nodo. Per 5.8.6 ho provato sui nomi r653 il confronto finale delle impronte, che rifiuta l’archivio modificato e la ricevuta riferita a un’altra sorgente. Per 6.3.1 ho ripetuto i due casi TLS Patroni. Il controllo del replay dell’agente è invariato."
       }
     },
     {
@@ -1998,10 +1998,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r652-b.json",
-        "record_sha256": "2a4621a7785eca271acf37c35704ab890db08866360cd4a37f46beab4b18cd0a",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Per 5.6 e 6.4.6 QEMU parte senza NIC. Prima delle operazioni sullo storage il guest controlla tipo di virtualizzazione, esclusione dei container, identificatori DMI, assenza di dispositivi fisici e stato dei collegamenti. Ho verificato sui filtri di indirizzi e rotte il rifiuto di interfacce con indirizzi fuori dal loopback e rotte dirette altrove. Le prove sono sintetiche perché il sistema locale non consente l’accesso netlink. Per 6.1, 6.4 e 6.4.5 ho ricontrollato la protezione dai collegamenti, l’arresto su errore e la pulizia dell’area temporanea. Sono riuscite le regressioni portabili Windows e Unix e quelle sulla commutazione locale."
+        "record": "docs/agid-evidence/r653-b.json",
+        "record_sha256": "a075c8b38778b106873ea5fe71c0a988410609eb7b694b56eb4d5318c7d96218",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Per 5.6 e 6.4.6 i collegamenti a /dev/null per pveproxy e spiceproxy sono creati nel filesystem destinato alla VM offline prima della costruzione del disco. Per 6.1, 6.4 e 6.4.5 l’inizializzazione esplicita rimuove la concorrenza con l’avvio dei proxy, verifica di nuovo il mount, controlla i due servizi e precede pvesm add. Ho simulato separatamente l’assenza del mount iniziale e la perdita successiva, entrambe bloccanti. Rimangono attivi i controlli di integrità dei percorsi applicativi. Sono riusciti i test portabili Windows e Unix e quelli sulla ripresa della commutazione locale."
       }
     },
     {
@@ -2188,10 +2188,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r652-b.json",
-        "record_sha256": "2a4621a7785eca271acf37c35704ab890db08866360cd4a37f46beab4b18cd0a",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 ho distinto le nuove righe sulla VM, le interfacce, lo stato dello storage, il CT e la fase di verifica del registro. La console può includere nomi e indirizzi hardware delle interfacce virtuali. La ricerca del registro sopprime l’uscita ordinaria. Per 6.6, 6.6.1 e 6.6.2 ho provato che una riga di diagnostica aggiuntiva resta esclusa dalla ricevuta e che la mancanza del marcatore finale interrompe il controllo. Ho rieseguito i due casi Python sugli allegati riservati e ricontrollato la protezione delle metriche."
+        "record": "docs/agid-evidence/r653-b.json",
+        "record_sha256": "a075c8b38778b106873ea5fe71c0a988410609eb7b694b56eb4d5318c7d96218",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 ho osservato che i sedici casi simulati di arresto non emettono il messaggio di nodo inizializzato. Il percorso positivo emette unicamente quel messaggio nella simulazione. La shell sopprime l’uscita ordinaria di ssh-keygen e pvecm. Resta separata la diagnostica di errore. Per 6.6, 6.6.1 e 6.6.2 ho rieseguito il filtro della console con una riga estranea, che non è entrata nelle due righe di prova. Sono riusciti i due casi sugli allegati riservati. Il filtro dei dati nelle metriche resta invariato."
       }
     },
     {
@@ -2374,10 +2374,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r652-b.json",
-        "record_sha256": "2a4621a7785eca271acf37c35704ab890db08866360cd4a37f46beab4b18cd0a",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Per 5.3.5, 6.4.4 e 6.5.5 ho confrontato la nuova condizione della shell con la generazione Rust da 32 byte e il controllo safe_hash. Ho provato il valore ammesso e sette rifiuti per formato, caratteri o lunghezza. L’elenco elaborato da jq proviene dal kernel della VM isolata. Rimangono i limiti di 30 tentativi per lo storage, 90 per l’avvio dei CT e 28 minuti per QEMU con terminazione forzata. Per 5.5 e 6.5 ho ricontrollato i due limiti ABI di 64 KiB, la lettura non bloccante e la terminazione del processo figlio. I sette casi della matrice e i dodici del laboratorio di produzione sono riusciti."
+        "record": "docs/agid-evidence/r653-b.json",
+        "record_sha256": "a075c8b38778b106873ea5fe71c0a988410609eb7b694b56eb4d5318c7d96218",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Per 5.3.5, 6.4.4 e 6.5.5 ho verificato che il limite di 100 secondi sia associato al comando esatto pvecm updatecerts. Nella simulazione il codice 124 è propagato senza raggiungere la configurazione dello storage. Restano i limiti esterni di 22 minuti per il servizio e 28 minuti per QEMU con terminazione forzata dopo altri 20 secondi. Per 5.5 e 6.5 il delta non tocca il codice unsafe, i limiti ABI di 64 KiB o la supervisione non bloccante del processo figlio. Ho rieseguito i sette test di matrice e i dodici del laboratorio di produzione."
       }
     },
     {
@@ -2672,10 +2672,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r652-b.json",
-        "record_sha256": "2a4621a7785eca271acf37c35704ab890db08866360cd4a37f46beab4b18cd0a",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Per 5.1, 5.2.6 e 5.8.6 ho verificato l’ordine fra identificazione della VM, verifica delle impronte, creazione di CT non privilegiati, backup e ripristino su ID nuovi. Per 6.1, 6.3, 6.4 e 6.4.5 il clone controlla il formato dell’identificatore prima della verifica dello snapshot e del recupero. Restano il confronto dei byte con il riferimento, il rifiuto del duplicato, il nuovo confronto, la ricerca del registro e la prova di disponibilità del server. Ho ripetuto i casi Python per age privato LXC, archivio nativo e candidato tecnico. Il percorso di prova del parser non può soddisfare il controllo finale sulle due ricevute."
+        "record": "docs/agid-evidence/r653-b.json",
+        "record_sha256": "a075c8b38778b106873ea5fe71c0a988410609eb7b694b56eb4d5318c7d96218",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Per 5.1, 5.2.6 e 5.8.6 ho verificato che il messaggio di completamento del nodo non costituisca una prova di recupero. Le verifiche di sorgente e archivio precedono la configurazione. Il contenitore e il clone devono poi superare i controlli applicativi. Per 6.1, 6.3, 6.4 e 6.4.5 restano la verifica dello snapshot, il recupero su destinazione nuova e il doppio confronto dei dati prima e dopo il rifiuto del duplicato. Ho provato che ricevute sintetiche incomplete, invertite o duplicate bloccano la firma. Sono riusciti i casi Python per age privato LXC, archivio nativo e candidato tecnico."
       }
     },
     {
@@ -2850,10 +2850,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r652-c.json",
-        "record_sha256": "b8eb74614cfbaf1dc896f2b7d680ae40bd5de5b52bac3050e9a2764312e3292e",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Ho verificato il delta da 55e6256166471c89508468d41d1c9cb51748a7b9 e la corrispondenza delle sezioni e delle impronte con le fonti C e D già esaminate. Per C 5.2 e 5.2.2 il comando QEMU disabilita le schede di rete e specifica produttore, modello e commit in SMBIOS. Il guest verifica separatamente virtualizzazione, identità, riga di comando e interfacce prima dello storage. Esaminare i link del kernel evita di confondere i file di controllo in sysfs con le schede. Per C 5.5 il CT verifica registro, servizio e accessi negati anche dopo il recupero. Per C 5.6.1 e 5.6.2 il delta non modifica la delimitazione del catalogo, TLS e i vincoli di replica. I cinque test sulle politiche di rete sono riusciti."
+        "record": "docs/agid-evidence/r653-c.json",
+        "record_sha256": "fe78afcafb9584c25e141d564e1494fbfb5479cd41d5495c6945294217f2aa69",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Ho esaminato la modifica rispetto a 9c9758aef52fedfe403a11ae8aa57887ffb3787f e verificato la continuità di fonti e sezioni. Per C 5.2 e 5.2.2 il guest controlla il montaggio di pmxcfs prima e dopo pvecm updatecerts, limita il comando a 100 secondi, richiede le directory priv e lxc, un certificato non vuoto e i servizi pve-cluster e lxcfs attivi. Per C 5.5 la VM maschera pveproxy e spiceproxy, mentre i CT verificano ancora il servizio applicativo al primo avvio e al ripristino. Per C 5.6.1 e 5.6.2 restano invariati isolamento del catalogo e vincoli di replica. I cinque test delle politiche di rete sono riusciti."
       }
     },
     {
@@ -3000,10 +3000,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r652-c.json",
-        "record_sha256": "b8eb74614cfbaf1dc896f2b7d680ae40bd5de5b52bac3050e9a2764312e3292e",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Per C 5.1.3 il percorso di sola analisi termina prima dei comandi PVE. Per creare i CT il guest richiede root, directory, hostname, identità della VM e commit previsti. Ho provato il rifiuto degli avvii fuori contesto. Per C 5.5.1, 5.5.2 e 5.6 ho eseguito 98 casi sintetici del filtro di rete, inclusi i rifiuti dei nomi duplicati e degli indicatori di loopback in formato errato. Ho verificato le 13 coppie ammesse di nome e tipo e il rifiuto di link attivi, associati a un master, collegati ad altra interfaccia o con nome o tipo estraneo. Otto casi aggiuntivi hanno verificato indirizzi e rotte per IPv4 e IPv6. Rimangono obbligatori CT non privilegiati, servizio dedicato e separazione dei segreti di firma."
+        "record": "docs/agid-evidence/r653-c.json",
+        "record_sha256": "fe78afcafb9584c25e141d564e1494fbfb5479cd41d5495c6945294217f2aa69",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Per C 5.1.3 il guest entra nella fase privilegiata solo dopo i controlli di identità, rete e integrità dei template. Rifiuta una configurazione corosync esistente o uno storage già presente nel percorso di prova. Ho esercitato il blocco Bash con servizi simulati in 15 scenari. Solo il caso completo arriva alla conferma, anche simulando in altri casi perdita del mount, errori di generazione delle chiavi e indisponibilità dei servizi. Per C 5.5.1, 5.5.2 e 5.6 rimangono la VM senza schede esterne, i CT non privilegiati e la separazione del job di firma. Ho rieseguito 95 casi sui link e otto su indirizzi e rotte con input sintetici."
       }
     },
     {
@@ -3178,10 +3178,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r652-c.json",
-        "record_sha256": "b8eb74614cfbaf1dc896f2b7d680ae40bd5de5b52bac3050e9a2764312e3292e",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Per C 5.1.4 e 5.2 ho confrontato i nomi r652 fra inventari, assemblaggio, template e distribuzione. Il CT esige ora un identificativo di 64 cifre esadecimali minuscole, coerente con il controllo del motore di storage. La verifica del contenuto e il confronto dei byte restano obbligatori. Per C 5.4 e 5.4.9 il selettore richiede la revisione 652 e ammette la RC2 r649 solo nel percorso locale già previsto. Ho verificato 99 casi dei metadati con GPG simulato sulle 11 piattaforme, inclusi il rifiuto di r651, sequenza ripetuta, archivio alterato, canale stabile e indice scaduto."
+        "record": "docs/agid-evidence/r653-c.json",
+        "record_sha256": "fe78afcafb9584c25e141d564e1494fbfb5479cd41d5495c6945294217f2aa69",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Per C 5.1.4 e 5.2 openssh-client fornisce ssh-keygen nella VM e il guest verifica la presenza della chiave host RSA pubblica prima di inizializzare il nodo. Queste chiavi hanno un ambito distinto dalla firma dei pacchetti. I digest dei due template sono calcolati sui file r653. Per C 5.4 e 5.4.9 ho confrontato i riferimenti negli inventari, nei pacchetti e nella selezione degli aggiornamenti. In 99 prove su 11 piattaforme con GPG simulato il selettore ha escluso tra gli altri la r652, gli indici scaduti e gli archivi alterati. La RC2 r649 rimane selezionabile per il ritorno locale previsto."
       }
     },
     {
@@ -3447,10 +3447,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r652-c.json",
-        "record_sha256": "b8eb74614cfbaf1dc896f2b7d680ae40bd5de5b52bac3050e9a2764312e3292e",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Per D 5.4, 5.6 e 6.1.3 ho distinto la VM diagnostica, la riconciliazione dei file e il collaudo di quelli destinati alla firma. Per D 5.7, 6.3 e 6.4 assegno priorità alta alla sostituzione delle prove o alla conferma di un recupero incompleto. SMBIOS e riga di comando identificano il laboratorio ma dipendono entrambi dal runner. Il confronto prima della firma ricalcola le impronte dai template finali. In sette simulazioni della verifica della seriale ho osservato l’accettazione della coppia completa e il rifiuto di un marcatore mancante o estraneo, riga assente, ordine inverso, duplicato e impronta alterata. Sono riusciti 185 test Python in 19 suite."
+        "record": "docs/agid-evidence/r653-c.json",
+        "record_sha256": "fe78afcafb9584c25e141d564e1494fbfb5479cd41d5495c6945294217f2aa69",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Per D 5.4, 5.6 e 6.1.3 ho distinto le fasi di generazione delle chiavi, configurazione del nodo, accesso allo storage e verifica del recupero. Mascherare i proxy riduce le inizializzazioni concorrenti. Per D 5.7, 6.3 e 6.4 assegno priorità alta al rischio di convalidare un recupero mai completato se il lock resta indisponibile. Il messaggio di nodo inizializzato non produce la ricevuta. In sette simulazioni della seriale il confronto ha accettato la coppia prevista e respinto prove incomplete, duplicate, invertite o alterate. Ho eseguito con esito positivo 186 test Python in 19 suite, inclusi i 18 test Early RC3."
       }
     },
     {
@@ -3572,10 +3572,10 @@
       "review": {
         "date": "2026-12-31",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r652-c.json",
-        "record_sha256": "b8eb74614cfbaf1dc896f2b7d680ae40bd5de5b52bac3050e9a2764312e3292e",
-        "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
-        "rationale": "Per D 5.8, 5.8.4 e 5.8.5 ho seguito i nuovi messaggi del guest e del CT. Il tipo di VM, il riepilogo delle interfacce, lo stato dello storage e l’eventuale stato del CT rimangono nella console del runner. Il filtro conserva per la ricevuta solo le due righe previste e ne confronta il contenuto integrale. Il registro privato, le chiavi e i dati sintetici del CT restano nel disco temporaneo. Per D 6.5 la diagnostica dei link può riportare indirizzi hardware correlabili, soprattutto in caso di rifiuto iniziale. Commit e digest pubblicati identificano la build."
+        "record": "docs/agid-evidence/r653-c.json",
+        "record_sha256": "fe78afcafb9584c25e141d564e1494fbfb5479cd41d5495c6945294217f2aa69",
+        "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+        "rationale": "Per D 5.8, 5.8.4 e 5.8.5 ho seguito il percorso delle chiavi SSH e del materiale locale di pmxcfs. Il guest prepara /root/.ssh con permessi 0700, sopprime lo standard output di ssh-keygen e pvecm e segnala il completamento con un testo costante. I file del nodo restano nella VM. La prova esportata con permessi 0600 contiene solo le due righe confrontate con quelle attese. Per D 6.5 commit e impronte permettono di collegare la ricevuta alla build. La console e gli errori dei comandi possono riportare identificativi tecnici ulteriori."
       }
     }
   ]

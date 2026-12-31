@@ -1,0 +1,212 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-31",
+  "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Convalida dei prerequisiti locali di pmxcfs prima della registrazione dello storage sulla r653.",
+      "rationale": "Per 6.1, 6.1.6 e 7.5 ho isolato il blocco Bash di inizializzazione con percorsi temporanei e comandi di sistema simulati. Su 17 scenari, solo il nodo completo è arrivato al messaggio di successo. Fra i rifiuti ho verificato directory mancanti, file pubblici vuoti, perdita del mount e storage già presente. Per 6.1.7 ho rieseguito i venti casi Proxmox, inclusi i parametri separati dalle istruzioni SQL e le richieste sconosciute. Per 6.1.3 e 7.5.9 sono riusciti i quattro casi XML con defusedxml in ambiente isolato. Restano invariati mappa e digest delle clausole già esaminate.",
+      "required": "Verificare il contenuto della gerarchia e il funzionamento del blocco con i pacchetti PVE effettivi. Le simulazioni hanno verificato il flusso di controllo della shell.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-build.sh",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi per l’inizializzazione di un nodo PVE autonomo e separazione dagli accessi applicativi.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 ho controllato che la configurazione sia confinata al guest identificato e segua le verifiche di sorgente, rete e archivi. La presenza simulata di corosync.conf interrompe il percorso prima della generazione delle chiavi. Il comando pvecm non modifica i voti attesi e la registrazione dello storage continua a richiedere il blocco ordinario. Per 6.2 e 6.2.1.3 rimangono in vigore i controlli di sessione, origine, CSRF, permesso di recupero e revoca delle autorizzazioni di sito esaminati nella r652. Ho ripetuto i sedici test Python PVE e PBS.",
+      "required": "Richiedere in CI il nodo autonomo e le verifiche dei privilegi sul CT e sul clone. Confermare la revoca fra repliche e il rifiuto di scritture da parte di profili di sola lettura.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Creazione e separazione delle identità di laboratorio SSH e PVE rispetto alle chiavi Early.",
+      "rationale": "Per 5.2.3 e 5.7 ho verificato che il nuovo pacchetto esplicito sia il client OpenSSH. Il guest usa ssh-keygen per le chiavi host dopo la verifica di isolamento e crea la directory SSH di root con permessi 0700. Per 5.8, 5.8.1 e 6.3.4 la chiave pubblica host e il certificato del nodo vengono controllati localmente senza trasferimento ai job di firma. Il disco temporaneo resta escluso dagli asset. Non cambia la durata delle credenziali Early. Il controllo GitHub sul profilo pubblico mantiene il token confinato a gh e i sei test Python di recupero GitHub sono riusciti.",
+      "required": "Verificare il ciclo di vita delle chiavi generate dal sistema nella VM reale, inclusa la distruzione del disco a fine job. Ripetere la verifica nativa dell’ambiente Git e LFS.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-build.sh",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/repos.sh",
+        "rust/plugins/github/src/github_native.rs",
+        "tests/test_github_recovery_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Ruolo del certificato PVE nel primo avvio e integrità della coppia di ricevute di ripristino.",
+      "rationale": "Per 5.8 e 6.3 il percorso richiede il successo di pvecm updatecerts e la presenza di un certificato non vuoto. Ho simulato sia il certificato mancante sia quello vuoto ottenendo due arresti. Questo controllo dimostra un prerequisito locale e non attesta la catena TLS del nodo. Per 5.8.6 ho provato sui nomi r653 il confronto finale delle impronte, che rifiuta l’archivio modificato e la ricevuta riferita a un’altra sorgente. Per 6.3.1 ho ripetuto i due casi TLS Patroni. Il controllo del replay dell’agente è invariato.",
+      "required": "Confermare sul runner l’inizializzazione reale del nodo e la corrispondenza delle due impronte. Ripetere i casi nativi di CA non attendibile, replay e identità age errata, oltre alle verifiche Windows della r653.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/windows.py",
+        "rust/src/agent_protocol.rs",
+        "tests/test_ha_patrontls_config.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Concorrenza al primo avvio e separazione della configurazione PVE dall’host del runner.",
+      "rationale": "Per 5.6 e 6.4.6 i collegamenti a /dev/null per pveproxy e spiceproxy sono creati nel filesystem destinato alla VM offline prima della costruzione del disco. Per 6.1, 6.4 e 6.4.5 l’inizializzazione esplicita rimuove la concorrenza con l’avvio dei proxy, verifica di nuovo il mount, controlla i due servizi e precede pvesm add. Ho simulato separatamente l’assenza del mount iniziale e la perdita successiva, entrambe bloccanti. Rimangono attivi i controlli di integrità dei percorsi applicativi. Sono riusciti i test portabili Windows e Unix e quelli sulla ripresa della commutazione locale.",
+      "required": "Dimostrare l’acquisizione del blocco pmxcfs e l’assenza di interferenze nella VM della CI. Ripetere le prove di cancellazione e pubblicazione atomica su NTFS e la pulizia dopo interruzione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/mb-early.py",
+        "rust/src/protected_config.rs",
+        "tests/test_windows_unix.py",
+        "tests/test_verify_lab_pair.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Diagnostica dell’inizializzazione e separazione dalle ricevute destinate alla firma.",
+      "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 ho osservato che i sedici casi simulati di arresto non emettono il messaggio di nodo inizializzato. Il percorso positivo emette unicamente quel messaggio nella simulazione. La shell sopprime l’uscita ordinaria di ssh-keygen e pvecm. Resta separata la diagnostica di errore. Per 6.6, 6.6.1 e 6.6.2 ho rieseguito il filtro della console con una riga estranea, che non è entrata nelle due righe di prova. Sono riusciti i due casi sugli allegati riservati. Il filtro dei dati nelle metriche resta invariato.",
+      "required": "Controllare la diagnostica reale dei comandi riservata al laboratorio e tenere fuori dalla distribuzione la console, i materiali SSH, il registro locale e le chiavi del nodo.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "rust-server/src/monitoring.rs",
+        "tests/test_confidential_artifacts.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti dell’inizializzazione del nodo e gestione dei processi quando la configurazione si interrompe.",
+      "rationale": "Per 5.3.5, 6.4.4 e 6.5.5 ho verificato che il limite di 100 secondi sia associato al comando esatto pvecm updatecerts. Nella simulazione il codice 124 è propagato senza raggiungere la configurazione dello storage. Restano i limiti esterni di 22 minuti per il servizio e 28 minuti per QEMU con terminazione forzata dopo altri 20 secondi. Per 5.5 e 6.5 il delta non tocca il codice unsafe, i limiti ABI di 64 KiB o la supervisione non bloccante del processo figlio. Ho rieseguito i sette test di matrice e i dodici del laboratorio di produzione.",
+      "required": "Confermare la durata del primo avvio e la terminazione dei processi nella VM reale. Ripetere i casi nativi di interruzione durante un trasferimento e impedire il riuso di risultati parziali.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "rust/src/dynamic_task.rs",
+        "rust/src/operation_timeout.rs",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Condizioni per iniziare i due cicli di backup e ripristino sui template della r653.",
+      "rationale": "Per 5.1, 5.2.6 e 5.8.6 ho verificato che il messaggio di completamento del nodo non costituisca una prova di recupero. Le verifiche di sorgente e archivio precedono la configurazione. Il contenitore e il clone devono poi superare i controlli applicativi. Per 6.1, 6.3, 6.4 e 6.4.5 restano la verifica dello snapshot, il recupero su destinazione nuova e il doppio confronto dei dati prima e dopo il rifiuto del duplicato. Ho provato che ricevute sintetiche incomplete, invertite o duplicate bloccano la firma. Sono riusciti i casi Python per age privato LXC, archivio nativo e candidato tecnico.",
+      "required": "Richiedere entrambi i ripristini reali da vzdump sui file candidati r653, con servizio pronto e identità dello storage verificata. Le prove del nodo non promuovono i 118 ruoli oltre il laboratorio.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        ".github/workflows/lxc-templates-r221.yml",
+        "deploy/lxc/test-recovery.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-lab.sh",
+        "tests/test_lxc_private_age.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

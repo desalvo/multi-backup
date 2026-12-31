@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [55e6256166471c89508468d41d1c9cb51748a7b9](https://github.com/desalvo/multi-backup/commit/55e6256166471c89508468d41d1c9cb51748a7b9).
+Baseline source commit: [9c9758aef52fedfe403a11ae8aa57887ffb3787f](https://github.com/desalvo/multi-backup/commit/9c9758aef52fedfe403a11ae8aa57887ffb3787f).
 
-r652 checks the source-bound QEMU identity, interfaces, addresses and routing in the offline PVE lab before any CT operation.
+r653 initializes the fresh standalone pmxcfs node in the offline guest before requesting storage locks. Disable competing proxy startup and verify LXC readiness.
 
-r651 installed pve-manager and booted the VM. The combined VM and network guard stopped the trial before container creation. No publication. Verify all r652 results before advancing Early. No merge, stable release or operator deployment.
+r652 passed VM identification, isolation and template digest checks. The storage lock failed before CT creation. No publication. Verify all r653 results before advancing Early. No merge, stable release or operator deployment.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -45,7 +45,7 @@ r651 installed pve-manager and booted the VM. The combined VM and network guard 
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r652-a.json) · [B](docs/agid-evidence/r652-b.json) · [C and D](docs/agid-evidence/r652-c.json)
+- [A](docs/agid-evidence/r653-a.json) · [B](docs/agid-evidence/r653-b.json) · [C and D](docs/agid-evidence/r653-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)

@@ -151,7 +151,7 @@ def measure_lxc(folder, source):
     require((folder / "SOURCE_SHA").read_text().strip() == source, "Foreign LXC source")
     result = {}
     for version in (12, 13):
-        name = f"multi-backup-server_0.1.0-rc3-r652-debian{version}_amd64.tar.zst"
+        name = f"multi-backup-server_0.1.0-rc3-r653-debian{version}_amd64.tar.zst"
         path = folder / name
         require(not path.is_symlink() and path.is_file(), "Missing LXC archive")
         digest = checksum(path)

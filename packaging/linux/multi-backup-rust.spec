@@ -1,6 +1,6 @@
 Name:           multi-backup-rust
 Version:        0.1.0
-Release:        652.rc3%{?dist}
+Release:        653.rc3%{?dist}
 Summary:        Native Rust encrypted multi-provider backup desktop (preview)
 License:        EUPL-1.2
 URL:            https://github.com/desalvo/multi-backup

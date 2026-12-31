@@ -114,8 +114,8 @@ jobs:
         with:
           name: ${{ inputs.isolate_attempt && format('try-{0}-', github.run_attempt) || '' }}rc217-macos-${{ matrix.arch }}-adhoc-dmg
           path: |
-            multi-backup-0.1.0-rc3-r652-macos-${{ matrix.arch }}.dmg
-            multi-backup-0.1.0-rc3-r652-macos-${{ matrix.arch }}.dmg.sha256
+            multi-backup-0.1.0-rc3-r653-macos-${{ matrix.arch }}.dmg
+            multi-backup-0.1.0-rc3-r653-macos-${{ matrix.arch }}.dmg.sha256
             SOURCE_SHA-mac-${{ matrix.arch }}.txt
           retention-days: 21
           if-no-files-found: error
@@ -278,7 +278,7 @@ jobs:
           d = json.loads(p.read_bytes())
           if (d.get('source_commit'), d.get('run_id'), d.get('run_attempt'), d.get('platform')) != (
               os.environ['GITHUB_SHA'], os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_RUN_ATTEMPT'], 'macos-arm64'
-          ) or set(d.get('artifacts', {})) != {'multi-backup-0.1.0-rc3-r652-macos-arm64.dmg'}:
+          ) or set(d.get('artifacts', {})) != {'multi-backup-0.1.0-rc3-r653-macos-arm64.dmg'}:
               raise SystemExit('Missing same-attempt ARM installation evidence')
           PYTHON
       - name: Require every real installation job successful

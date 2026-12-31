@@ -13,7 +13,7 @@ command -v age-keygen
 tmp="$(mktemp -d)"
 stage="$tmp/root"
 package=multi-backup-rust-rc
-version=0.1.0~rc3.r652+ubuntu24.04
+version=0.1.0~rc3.r653+ubuntu24.04
 cleanup(){ sudo dpkg --purge "$package" >/dev/null 2>&1 || true;rm -rf "$tmp"; }
 trap cleanup EXIT
 python3 scripts/early/pillow_rc.py linux-amd64 "$stage/usr/share/multi-backup-rust-rc/offline"

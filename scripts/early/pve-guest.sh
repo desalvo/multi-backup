@@ -46,6 +46,20 @@ getent -s files hosts pvelab | grep -F '192.0.2.10'
 systemctl start pve-cluster
 mountpoint -q /etc/pve
 pveversion
+# A fresh pmxcfs mount is not a configured node. The normal proxy startup
+# generates these files, but no web proxy runs on this offline console lab.
+[[ ! -e /etc/pve/corosync.conf && ! -e /srv/isolated ]]
+install -d -m 0700 /root/.ssh
+ssh-keygen -A >/dev/null
+test -s /etc/ssh/ssh_host_rsa_key.pub
+timeout 100s pvecm updatecerts >/dev/null
+mountpoint -q /etc/pve
+[[ -d /etc/pve/priv && -d /etc/pve/nodes/pvelab/lxc ]]
+test -s /etc/pve/nodes/pvelab/pve-ssl.pem
+systemctl start lxcfs
+systemctl is-active --quiet pve-cluster
+systemctl is-active --quiet lxcfs
+echo "PVE standalone node initialized"
 modprobe loop
 install -d -m 0711 /srv/isolated
 pvesm add dir mblab --path /srv/isolated --content rootdir,vztmpl,backup
@@ -73,7 +87,7 @@ boot(){
 for v in 12 13; do
  id=$((800+v))
  clone=$((900+v))
- file="multi-backup-server_0.1.0-rc3-r652-debian${v}_amd64.tar.zst"
+ file="multi-backup-server_0.1.0-rc3-r653-debian${v}_amd64.tar.zst"
  digest=$(sha256sum "$file" | cut -d' ' -f1)
  mv "$file" /srv/isolated/template/cache/
  pct create "$id" "mblab:vztmpl/$file" --ostype debian --unprivileged 1 --rootfs mblab:3 \

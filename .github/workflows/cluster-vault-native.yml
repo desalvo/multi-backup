@@ -179,8 +179,8 @@ jobs:
         with:
           name: try-${{ github.run_attempt }}-rc217-macos-arm64-adhoc-dmg
           path: |
-            multi-backup-0.1.0-rc3-r652-macos-arm64.dmg
-            multi-backup-0.1.0-rc3-r652-macos-arm64.dmg.sha256
+            multi-backup-0.1.0-rc3-r653-macos-arm64.dmg
+            multi-backup-0.1.0-rc3-r653-macos-arm64.dmg.sha256
             SOURCE_SHA-mac-arm64.txt
           retention-days: 21
           if-no-files-found: error

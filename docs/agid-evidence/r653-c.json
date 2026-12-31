@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-31",
+  "source_sha256": "731dcb29abc511e7f10f3534cd21fc60927db1fa9111780b2e623ab0b9b853b7",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Inizializzazione del nodo PVE autonomo e verifiche prima della creazione dello storage in r653.",
+      "rationale": "Ho esaminato la modifica rispetto a 9c9758aef52fedfe403a11ae8aa57887ffb3787f e verificato la continuità di fonti e sezioni. Per C 5.2 e 5.2.2 il guest controlla il montaggio di pmxcfs prima e dopo pvecm updatecerts, limita il comando a 100 secondi, richiede le directory priv e lxc, un certificato non vuoto e i servizi pve-cluster e lxcfs attivi. Per C 5.5 la VM maschera pveproxy e spiceproxy, mentre i CT verificano ancora il servizio applicativo al primo avvio e al ripristino. Per C 5.6.1 e 5.6.2 restano invariati isolamento del catalogo e vincoli di replica. I cinque test delle politiche di rete sono riusciti.",
+      "required": "Verificare nel runner il completamento di pvecm e l’acquisizione effettiva del lock con pvesm add. Un certificato non vuoto e le directory attese da soli non dimostrano che pmxcfs sia scrivibile. Non ho avviato PVE localmente.",
+      "evidence": [
+        "scripts/early/pve-build.sh",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "deploy/replica-network.yaml",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_replica_network.py",
+        "rust-server/src/cluster_durability.rs",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi del primo avvio, separazione dal cluster e accesso ai contenitori di prova.",
+      "rationale": "Per C 5.1.3 il guest entra nella fase privilegiata solo dopo i controlli di identità, rete e integrità dei template. Rifiuta una configurazione corosync esistente o uno storage già presente nel percorso di prova. Ho esercitato il blocco Bash con servizi simulati in 15 scenari. Solo il caso completo arriva alla conferma, anche simulando in altri casi perdita del mount, errori di generazione delle chiavi e indisponibilità dei servizi. Per C 5.5.1, 5.5.2 e 5.6 rimangono la VM senza schede esterne, i CT non privilegiati e la separazione del job di firma. Ho rieseguito 95 casi sui link e otto su indirizzi e rotte con input sintetici.",
+      "required": "Conservare il vincolo di VM nuova e isolata. Verificare che gli avvii di entrambi i CT e dei rispettivi ripristini mantengano il vincolo unprivileged. Non forzare quorum o lock in caso di errore.",
+      "evidence": [
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "deploy/replica-network.yaml",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Chiavi temporanee del nodo e coerenza dei riferimenti di distribuzione per la revisione 653.",
+      "rationale": "Per C 5.1.4 e 5.2 openssh-client fornisce ssh-keygen nella VM e il guest verifica la presenza della chiave host RSA pubblica prima di inizializzare il nodo. Queste chiavi hanno un ambito distinto dalla firma dei pacchetti. I digest dei due template sono calcolati sui file r653. Per C 5.4 e 5.4.9 ho confrontato i riferimenti negli inventari, nei pacchetti e nella selezione degli aggiornamenti. In 99 prove su 11 piattaforme con GPG simulato il selettore ha escluso tra gli altri la r652, gli indici scaduti e gli archivi alterati. La RC2 r649 rimane selezionabile per il ritorno locale previsto.",
+      "required": "Verificare le firme reali delle risorse finali e le impronte autorizzate, compresa la firma Windows di laboratorio. Controllare sulle distribuzioni destinatarie la selezione DNF e APT e mantenere le condizioni di revoca di MB-58.",
+      "evidence": [
+        "scripts/early/pve-build.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/assemble.py",
+        "scripts/early/catalog.py",
+        "scripts/early/mb-early.py",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "scripts/early/windows.py",
+        "scripts/early/windows.ps1",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/verify-technical-rc.py",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Minacce al primo avvio di pmxcfs e validità delle prove di ripristino della candidata.",
+      "rationale": "Per D 5.4, 5.6 e 6.1.3 ho distinto le fasi di generazione delle chiavi, configurazione del nodo, accesso allo storage e verifica del recupero. Mascherare i proxy riduce le inizializzazioni concorrenti. Per D 5.7, 6.3 e 6.4 assegno priorità alta al rischio di convalidare un recupero mai completato se il lock resta indisponibile. Il messaggio di nodo inizializzato non produce la ricevuta. In sette simulazioni della seriale il confronto ha accettato la coppia prevista e respinto prove incomplete, duplicate, invertite o alterate. Ho eseguito con esito positivo 186 test Python in 19 suite, inclusi i 18 test Early RC3.",
+      "required": "Subordinare la pubblicazione Early alle due prove complete degli archivi candidati Debian 12 e 13, con avvio, backup, vzdump, restore in CT distinti, riavvio e confronto del contenuto. Se pvesm fallisce di nuovo, esaminare la diagnostica del nodo prima di ripetere i test.",
+      "evidence": [
+        "scripts/early/assemble.py",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/publish.sh",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Protezione delle chiavi generate dal laboratorio e minimizzazione delle ricevute PVE.",
+      "rationale": "Per D 5.8, 5.8.4 e 5.8.5 ho seguito il percorso delle chiavi SSH e del materiale locale di pmxcfs. Il guest prepara /root/.ssh con permessi 0700, sopprime lo standard output di ssh-keygen e pvecm e segnala il completamento con un testo costante. I file del nodo restano nella VM. La prova esportata con permessi 0600 contiene solo le due righe confrontate con quelle attese. Per D 6.5 commit e impronte permettono di collegare la ricevuta alla build. La console e gli errori dei comandi possono riportare identificativi tecnici ulteriori.",
+      "required": "Limitare accesso e conservazione dei log del runner, verificare la rimozione del disco temporaneo anche dopo errori e tenere fuori dagli asset chiavi del nodo, dump, console completa e registro privato.",
+      "evidence": [
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

@@ -1,10 +1,10 @@
-# Multi Backup 0.1.0 RC3 · Early Release · r652
+# Multi Backup 0.1.0 RC3 · Early Release · r653
 
 Solo laboratorio con dati sacrificabili. Usare esclusivamente i file elencati nel manifesto firmato della RC3. Gli asset storici sul canale possono appartenere ad altre build. Nessun aggiornamento automatico della stabile.
 
-La versione dei pacchetti è RC3 r652. I comandi interni possono ancora mostrare le revisioni storiche r057 e r066. Verificare lo SHA della build nel manifesto.
+La versione dei pacchetti è RC3 r653. I comandi interni possono ancora mostrare le revisioni storiche r057 e r066. Verificare lo SHA della build nel manifesto.
 
-Internal version output can still display historical r057 and r066 identifiers. Identify RC3 r652 by the signed build manifest.
+Internal version output can still display historical r057 and r066 identifiers. Identify RC3 r653 by the signed build manifest.
 
 For isolated testing with disposable data. Select only files from the signed RC3 index. Other assets on the rolling channel may belong to older builds. Stable upgrades remain disabled.
 
@@ -84,7 +84,7 @@ Verify the signed checksums first. Compare the public certificate and each appli
 ```powershell
 $expected = (Get-Content -Raw .\RC3-Windows.json | ConvertFrom-Json).cert_sha256
 if ((Get-FileHash .\RC3-Windows-LAB.cer -Algorithm SHA256).Hash -ne $expected) { throw 'Certificate mismatch' }
-$path = '.\multi-backup-0.1.0-rc3-r652-windows-x64.exe'
+$path = '.\multi-backup-0.1.0-rc3-r653-windows-x64.exe'
 $signature = Get-AuthenticodeSignature -LiteralPath $path
 if (!$signature.SignerCertificate -or $signature.SignerCertificate.GetCertHashString('SHA256') -ne $expected) { throw 'Signer mismatch' }
 $signature.Status
