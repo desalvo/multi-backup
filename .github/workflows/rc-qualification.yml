@@ -9,7 +9,7 @@ permissions:
 jobs:
   # Retry this parent after a runner cancellation to regenerate all receipts
   # together. Retrying just the final job cannot mix evidence across attempts.
-  # Early RC3 r653 consumes this read-only run only after independent verification.
+  # Early RC3 r654 consumes this read-only run only after independent verification.
   source:
     if: github.repository == 'desalvo/multi-backup' && contains(github.event.head_commit.message, '[full-ci]')
     runs-on: ubuntu-24.04

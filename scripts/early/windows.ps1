@@ -30,8 +30,8 @@ foreach ($part in $folders.Keys) {
 $certFile = Join-Path $dest 'RC3-Windows-LAB.cer'
 $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Multi Backup RC3 LAB ONLY' -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My -NotAfter ([datetime]::UtcNow.AddDays(10))
 $pin = $cert.Thumbprint
-$gui = 'multi-backup-0.1.0-rc3-r653-windows-x64'
-$agent = 'multi-backup-agent-0.1.0-rc3-r653-windows-x64'
+$gui = 'multi-backup-0.1.0-rc3-r654-windows-x64'
+$agent = 'multi-backup-agent-0.1.0-rc3-r654-windows-x64'
 $files = @{}
 try {
     Export-Certificate -Cert $cert -FilePath $certFile -Type CERT | Out-Null

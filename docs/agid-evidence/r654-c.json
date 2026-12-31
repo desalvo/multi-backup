@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-31",
+  "source_sha256": "8509636b672cd23b352c0fcd46ba04902b45b4e111504128e690a8d4d585a5e7",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione dei percorsi temporanei del nodo PVE per l’estrazione rimappata nella revisione 654.",
+      "rationale": "Ho esaminato la modifica rispetto a d03cefa7d224674df8b6ace7c3c00b1ac6347f01 e confermato le impronte delle fonti e le sezioni già valutate. Per C 5.2 e 5.2.2 il guest imposta 0711 su /var/lib/lxc, verifica la traversabilità della directory come UID e GID rimappati e riserva una directory di lavoro a vzdump. La maschera ordinaria del guest rimane 077. Ho verificato venti permessi POSIX in una struttura temporanea con comandi PVE simulati. Per C 5.5 il servizio resta soggetto ai controlli di accesso anche dopo il recupero. Per C 5.6.1 e 5.6.2 restano invariati i confini di rete del catalogo e delle repliche. I cinque test di isolamento sono riusciti.",
+      "required": "Verificare sul runner l’accesso del processo tar alle effettive directory dei CT e al percorso temporaneo di vzdump. Il controllo iniziale copre solo la directory superiore. Non ho avviato PVE né eseguito una rimappatura UID reale.",
+      "evidence": [
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "deploy/replica-network.yaml",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_replica_network.py",
+        "rust-server/src/cluster_durability.rs",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi e durata della maschera 022 durante le operazioni di laboratorio.",
+      "rationale": "Per C 5.1.3 ho esercitato la funzione pve_stage in 28 casi con comandi simulati. Il sottoprocesso consente pct create, start e restore e i dump di 812 e 813. Respinge push, exec, shutdown, config, altri dump e argomenti incompleti. Ho verificato il ritorno degli errori e il mantenimento della maschera 077 nel chiamante. Gli identificativi di creazione e ripristino derivano dal ciclo fisso sui due template. Per C 5.5.1, 5.5.2 e 5.6 restano obbligatori l’isolamento della VM, i CT non privilegiati, il servizio dedicato e la separazione dalle credenziali di firma. Sono riusciti 95 casi sintetici sui link e otto su indirizzi e rotte.",
+      "required": "Limitare gli argomenti della funzione ai comandi interni già previsti. Verificare che PVE usi la mappatura attesa per i CT creati e ripristinati e che l’accesso ai segreti sia escluso dal percorso con maschera 022.",
+      "evidence": [
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "deploy/replica-network.yaml",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Identificazione degli archivi r654 e protezione degli aggiornamenti Early.",
+      "rationale": "Per C 5.1.4 e 5.2 ho confrontato i nomi dei template con le ricevute richieste prima della firma. Il guest mantiene i controlli SHA256 e il confronto dei dati ripristinati. Per C 5.4 e 5.4.9 i riferimenti di pacchetti, inventari e selettore passano alla r654. In 99 prove sui metadati di undici piattaforme con GPG simulato ho verificato il rifiuto di r653, canale stabile, sequenza ripetuta, scadenze non valide e digest errato. Resta distinto il ritorno locale alla RC2 r649.",
+      "required": "Controllare le firme reali e le impronte autorizzate dei pacchetti r654, incluse le prove Windows di laboratorio e gli indici DNF e APT. Mantenere i termini di validità e revoca di MB-58.",
+      "evidence": [
+        "scripts/early/pve-guest.sh",
+        "scripts/early/assemble.py",
+        "scripts/early/catalog.py",
+        "scripts/early/mb-early.py",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "scripts/early/windows.py",
+        "scripts/early/windows.ps1",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/verify-technical-rc.py",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di fallimento del recupero per permessi incompatibili fra namespace e host.",
+      "rationale": "Per D 5.4, 5.6 e 6.1.3 ho seguito i confini fra runner, guest, processo rimappato e CT. Per D 5.7, 6.3 e 6.4 assegno priorità alta sia all’indisponibilità del recupero sia alla divulgazione dei dump per permessi troppo estesi. Il guest separa l’area di lavoro dagli archivi, verifica che esista un solo dump non vuoto per CT e limita la modifica dei permessi a quel file. La ricevuta richiede l’esito di entrambi i ripristini. In sette simulazioni della seriale il confronto ha respinto prove incomplete, duplicate, invertite o alterate. Ho eseguito con esito positivo 187 test Python in 19 suite, inclusi 19 test Early RC3.",
+      "required": "Prima della pubblicazione Early esigere per Debian 12 e 13 creazione, avvio, backup, vzdump, ripristino in CT distinti, riavvio e confronto dei dati sui template candidati. Verificare in particolare la lettura del dump privato durante il restore e bloccare la firma in assenza delle due prove.",
+      "evidence": [
+        "scripts/early/assemble.py",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/publish.sh",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Riservatezza dei dump contenenti chiavi temporanee e dati di prova.",
+      "rationale": "Per D 5.8, 5.8.4 e 5.8.5 ho verificato che il guest prepara la directory dump con modo 0700 prima di vzdump e imposta 0600 sull’archivio selezionato. Il percorso di lavoro 0711 consente il passaggio a chi conosce i nomi e richiede pertanto la VM isolata e sacrificabile prevista. Le operazioni di trasferimento della credenziale sintetica e la creazione delle chiavi applicative mantengono le protezioni dedicate. Per D 6.5 la ricevuta conserva commit, versione Debian, digest ed esiti e consente di identificare la build senza allegare dump o registro privato.",
+      "required": "Verificare permessi e pulizia dei file temporanei effettivamente creati da vzdump, anche in caso di errore. Eliminare il disco di laboratorio alla fine del job e limitare la conservazione dei log tecnici del runner.",
+      "evidence": [
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

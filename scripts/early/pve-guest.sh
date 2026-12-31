@@ -64,8 +64,9 @@ modprobe loop
 install -d -m 0711 /srv/isolated
 pvesm add dir mblab --path /srv/isolated --content rootdir,vztmpl,backup
 # Traverse the local directory storage from the unprivileged tar namespace.
-# Keep the dump files private and use local, sticky temporary storage.
-for path in /srv/isolated/{template,template/cache,dump,images}; do
+# Keep the dump files private and use a dedicated local staging directory.
+install -d -m 0700 /srv/isolated/dump
+for path in /srv/isolated/{template,template/cache,images,work}; do
  install -d -m 0711 "$path"
 done
 for attempt in $(seq 1 30); do
@@ -74,9 +75,22 @@ for attempt in $(seq 1 30); do
 done
 pvesm status --storage mblab
 pvesm status --storage mblab | grep -Eq '^[[:space:]]*mblab[[:space:]]+dir[[:space:]]+active[[:space:]]'
+# PVE creates /var/lib/lxc/<id>/rootfs and vzdump staging directories
+# with the caller's umask. The mapped tar process must traverse their
+# parents. Keep the fixture, archive and credentials private.
+install -d -m 0711 /var/lib/lxc
+lxc-usernsexec -m u:0:100000:65536 -m g:0:100000:65536 -- /usr/bin/test -x /var/lib/lxc
+pve_stage() (
+ case "$1 $2" in
+  'pct create'|'pct restore'|'pct start'|'vzdump 812'|'vzdump 813') ;;
+  *) exit 1 ;;
+ esac
+ umask 022
+ "$@"
+)
 boot(){
  pct config "$1" | grep -Fx 'unprivileged: 1'
- pct start "$1"
+ pve_stage pct start "$1"
  for attempt in $(seq 1 90); do
   if pct exec "$1" -- systemctl is-active --quiet multi-user.target; then return; fi
   sleep 1
@@ -87,20 +101,21 @@ boot(){
 for v in 12 13; do
  id=$((800+v))
  clone=$((900+v))
- file="multi-backup-server_0.1.0-rc3-r653-debian${v}_amd64.tar.zst"
+ file="multi-backup-server_0.1.0-rc3-r654-debian${v}_amd64.tar.zst"
  digest=$(sha256sum "$file" | cut -d' ' -f1)
  mv "$file" /srv/isolated/template/cache/
- pct create "$id" "mblab:vztmpl/$file" --ostype debian --unprivileged 1 --rootfs mblab:3 \
+ pve_stage pct create "$id" "mblab:vztmpl/$file" --ostype debian --unprivileged 1 --rootfs mblab:3 \
   --hostname "mb$v" --cores 2 --memory 1024 --swap 0 --features nesting=1 --tags mb-field-fixture
  boot "$id"
  pct push "$id" pve-ct.sh /root/check.sh --perms 0700
  pct push "$id" mb-test.hash /root/mb-test.hash --perms 0600
  pct exec "$id" -- bash /root/check.sh new "$sha" "$v"
  pct shutdown "$id" --timeout 90
- vzdump "$id" --mode stop --storage mblab --compress zstd --tmpdir /var/tmp --quiet 1
+ pve_stage vzdump "$id" --mode stop --storage mblab --compress zstd --tmpdir /srv/isolated/work --quiet 1
  dumps=(/srv/isolated/dump/vzdump-lxc-"$id"-*.tar.zst)
  [[ ${#dumps[@]} == 1 && -s ${dumps[0]} ]]
- pct restore "$clone" "${dumps[0]}" --hostname "mb$v" --storage mblab --unprivileged 1
+ chmod 0600 "${dumps[0]}"
+ pve_stage pct restore "$clone" "${dumps[0]}" --hostname "mb$v" --storage mblab --unprivileged 1
  boot "$clone"
  pct exec "$clone" -- bash /root/check.sh restored "$sha" "$v"
  pct shutdown "$clone" --timeout 90

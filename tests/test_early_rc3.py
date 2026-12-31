@@ -172,14 +172,14 @@ class Early(unittest.TestCase):
     def test_only_local_rollback_can_select_rc2(self):
         target="debian-13-amd64"
         (self.root / "MB-Early.json").touch()
-        self.assertEqual(U["selection"](self.root,target,True)[2],653)
+        self.assertEqual(U["selection"](self.root,target,True)[2],654)
         (self.root / "repo").mkdir()
-        self.assertEqual(U["selection"](self.root,target)[2],653)
+        self.assertEqual(U["selection"](self.root,target)[2],654)
         legacy=U["selection"](self.root,target,True)
         self.assertEqual(legacy[2:],(649,"0.1.0-rc.2"))
         self.assertEqual(legacy[1].name,"MB-RC2-r649-debian-13-amd64.tar.gz")
         (self.root / "MB-Early-RC3.json").touch()
-        self.assertEqual(U["selection"](self.root,target,True)[2],653)
+        self.assertEqual(U["selection"](self.root,target,True)[2],654)
         release=(EARLY/"publish.sh").read_text()
         self.assertLess(release.index("pending=()"),release.index("docker push"))
         self.assertIn("MB-Early-RC3.json",release)
@@ -393,3 +393,34 @@ timeout(){ [[ $* == '100s pvecm updatecerts' && $failure != init ]]; }
                                     capture_output=True,text=True,executable="/bin/bash")
             self.assertEqual(result.returncode == 0,expected,(condition,result.stderr))
             self.assertEqual("standalone node initialized" in result.stdout,expected)
+
+    def test_pve_mapped_tar_parent_traversal(self):
+        guest = (EARLY/"pve-guest.sh").read_text()
+        self.assertIn("install -d -m 0700 /srv/isolated/dump",guest)
+        self.assertIn('chmod 0600 "${dumps[0]}"',guest)
+        self.assertIn("lxc-usernsexec -m u:0:100000:65536 -m g:0:100000:65536",guest)
+        self.assertIn("--tmpdir /srv/isolated/work",guest)
+        for action in ("pct create","pct start","pct restore","vzdump"):
+            self.assertIn("pve_stage "+action+" ",guest)
+        if not Path("/bin/bash").is_file():
+            self.skipTest("Requires Bash")
+        # Model PVE make_path with the real wrapper in a disposable tree.
+        block = guest[guest.index("pve_stage() ("):guest.index("boot(){")]
+        commands = """
+umask 077
+pct(){ mkdir -p "$1/rootfs"; }
+vzdump(){ mkdir -p "$1/etc/vzdump"; }
+pct control
+for action in create start restore; do pve_stage pct "$action"; done
+for id in 812 813; do pve_stage vzdump "$id"; done
+if pve_stage pct push; then exit 1; fi
+if pve_stage vzdump 900; then exit 1; fi
+mkdir secrets
+"""
+        subprocess.run(["/bin/bash","-ec",block+commands],cwd=self.root,check=True)
+        for name in ("control","secrets"):
+            self.assertEqual((self.root/name).stat().st_mode & 0o777,0o700)
+        for name in ("create","start","restore","812","813"):
+            self.assertEqual((self.root/name).stat().st_mode & 0o777,0o755)
+        for name in ("push","900"):
+            self.assertFalse((self.root/name).exists())

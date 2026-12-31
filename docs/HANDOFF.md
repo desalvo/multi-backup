@@ -1,5 +1,11 @@
 # Multi Backup - portable project handoff
 
+## r654 · [RC3 Early](EARLY_RC3.md)
+
+The [r653 lab](https://github.com/desalvo/multi-backup/actions/runs/52897579962/job/163767634274) initialized the PVE node and storage. Extraction into the Debian 12 CT failed when mapped tar could not enter its root directory. Limit the normal PVE umask to CT creation, start, restore and the two dumps. Require mapped traversal, private dump storage and both unprivileged recovery proofs before signing.
+
+La directory del primo CT impediva il passaggio a tar nel namespace non privilegiato. Verificare il passaggio come UID rimappato, separare i percorsi temporanei dagli archivi riservati e mantenere privati credenziali e dump. Il laboratorio usa solo il nodo temporaneo isolato e richiede entrambi i ripristini sui file candidati.
+
 ## r653 · [RC3 Early](EARLY_RC3.md)
 
 The [r652 lab](https://github.com/desalvo/multi-backup/actions/runs/52895654130/job/163760908146) confirmed KVM and loopback isolation and verified both archive hashes. An uninitialized pmxcfs rejected the storage lock. Initialize the disposable standalone node with pvecm, check the certificate, private hierarchy and LXC service, then use normal storage locking. The VM console needs no web proxy or SSH daemon.

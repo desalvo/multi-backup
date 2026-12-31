@@ -25,7 +25,7 @@ cargo build --manifest-path rust/Cargo.toml --release --bin multi-backup-native
 cargo build --manifest-path rust-desktop/Cargo.toml --release --bin multi-backup-desktop
 rust-desktop/target/release/multi-backup-desktop --self-test
 rust/target/release/multi-backup-native --version
-version="0.1.0~rc3.r653+deb$DEBIAN_VERSION"
+version="0.1.0~rc3.r654+deb$DEBIAN_VERSION"
 stage="$(mktemp -d)"
 python3 scripts/early/pillow_rc.py "debian$DEBIAN_VERSION-$DEBIAN_ARCH" "$stage/usr/share/multi-backup-rust/offline"
 chmod 0755 "$stage"
