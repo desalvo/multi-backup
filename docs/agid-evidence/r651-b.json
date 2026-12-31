@@ -1,0 +1,219 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-31",
+  "source_sha256": "407777cf7ae0f85f5bb43fd56cb15327c7096e6b360ea2d2bc065823b779aa20",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Convalida dei file della prova preliminare e configurazione del catalogo PVE nella r651.",
+      "rationale": "Per 6.1, 6.1.6 e 7.5 ho eseguito il frammento di selezione degli archivi su directory temporanee. Una sola sorgente coerente viene accettata. Cartella mancante, doppio tentativo, contenuto modificato e revisione estranea vengono rifiutati. Il test locale dpkg riproduce la perdita di aplinfo.dat e ne dimostra la conservazione con la regola specifica per pve-manager. Per 6.1.7 ho rieseguito i venti casi Proxmox, inclusi i parametri separati dalle istruzioni e le richieste sconosciute. Per 6.1.3 e 7.5.9 sono riusciti i quattro casi XML con defusedxml in ambiente isolato. Restano invariati documento B e mappa delle clausole esaminate.",
+      "required": "Verificare nel container di build il file non vuoto e lo stato installato di tutti e quattro i pacchetti PVE. Il pacchetto sintetico locale verifica soltanto il filtro di dpkg.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-build.sh",
+        "scripts/early/pve-lab.sh",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorità del laboratorio PVE e autorizzazioni richieste per passare alla firma Early.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 ho verificato la dipendenza dalla prova preliminare, il controllo dell’utente e del commit precedente, il successivo collaudo sugli archivi riconciliati e la scrittura limitata alla pubblicazione. Il servizio nei CT opera come multi-backup. Le richieste ai backup senza il segreto di accesso e senza sessione devono dare rispettivamente 404 e 401. Per 6.2 e 6.2.1.3 ho ricontrollato l’ordine dei controlli server su sessione, origine, CSRF e consenso al recupero e il caso Rust di revoca fra siti. Le sedici prove Python sul perimetro PVE e PBS sono riuscite.",
+      "required": "Esigere i riscontri di entrambi i CT prima e dopo il ripristino. Ripetere i test nativi di revoca e accesso in sola lettura. Il privilegio di amministrazione del laboratorio resta confinato alla macchina temporanea.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/pve-guest.sh",
+        "rust-server/src/main.rs",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Protezione del registro locale, delle identità age e delle credenziali durante il doppio collaudo PVE.",
+      "rationale": "Per 5.2.3 e 5.7 i job di prova precedono l’accesso alle chiavi Early e usano credenziali effimere. Per 5.8, 5.8.1 e 6.3.4 ho verificato umask 077, creazione del registro tramite l’utente del servizio, installazione con modalità 0600 e rimozione della copia intermedia. Il JSON contiene metadati privati. Il manuale corretto distingue il registro dallo storage cifrato di cui si verifica l’identità. Il lettore verifica proprietario, collegamenti e stabilità del descrittore. La prova GitHub invariata riserva il token pubblico al processo gh. Ho ripetuto i sei casi Python di recupero GitHub.",
+      "required": "Scartare dischi, dump e credenziali della VM al termine del job. Verificare sul CT ripristinato il proprietario e l’accesso al registro. Confermare in CI l’isolamento dei token da Git e LFS.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-ct.sh",
+        "rust/src/protected_config.rs",
+        "rust/plugins/github/src/github_native.rs",
+        "tests/test_github_recovery_field.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità e provenienza della prova PVE finale e delle immagini Windows della r651.",
+      "rationale": "Per 5.8, 5.8.6 e 6.3 ho eseguito il confronto precedente alla firma con due file sintetici e le rispettive impronte. Il controllo accetta la coppia esatta e rifiuta una sorgente diversa, ordine invertito, riga mancante o ripetuta e file cambiato dopo la prova. Ho verificato la distinzione tra archivio del collaudo iniziale e archivio riconciliato. Su Windows cambiano i nomi della build e rimangono i controlli del certificato temporaneo e della copia alterata. Per 6.3.1 ho rieseguito i due casi TLS Patroni e ricontrollato il rifiuto di replay nell’agente. La chiave del repository PVE viene scaricata con HTTPS e confrontata con il digest fissato prima dell’uso APT.",
+      "required": "Richiedere le due prove PVE della stessa sorgente e le verifiche Authenticode r651 sul runner dedicato. Ripetere anche i rifiuti nativi di CA non attendibile, identificatore già utilizzato e identità age errata.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-build.sh",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/windows.ps1",
+        "scripts/early/windows.py",
+        "rust/src/agent_protocol.rs",
+        "tests/test_ha_patrontls_config.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Separazione tra immagine di preparazione, VM di laboratorio, CT e ambienti di firma.",
+      "rationale": "Per 5.6 e 6.4.6 ho verificato che il filesystem esportato passi a una VM senza schede di rete. Il codice controlla la virtualizzazione, esclude il contesto container nel guest PVE e richiede la sola interfaccia locale. Il nodo viene configurato prima di pve-cluster. I due CT e i rispettivi cloni richiedono modalità non privilegiata. Le directory di storage 0711 consentono attraversamento senza scrittura per gli altri utenti. Per 6.1, 6.4 e 6.4.5 ho esaminato la protezione dai link, l’arresto su errore e la pulizia dell’area temporanea. Sono riusciti i casi portabili Windows e Unix e i test di ripresa e commutazione locale.",
+      "required": "Verificare la segregazione su KVM e LXC, inclusi accessi al volume e pulizia dopo interruzione. Ripetere i casi di concorrenza e cancellazione su NTFS e conservare la separazione fra le due prove PVE.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/mb-early.py",
+        "rust/src/protected_config.rs",
+        "tests/test_windows_unix.py",
+        "tests/test_verify_lab_pair.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Dati di diagnosi della VM e contenuto ammesso nella ricevuta RC3-PVE.txt.",
+      "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 ho verificato che i nuovi gestori di errore segnalino contesto e numero di riga. L’uscita della ricerca del registro è soppressa nel comando di collaudo. Il servizio può registrare percorsi e identificatori nel proprio giornale. Per 6.6, 6.6.1 e 6.6.2 ho provato il filtro della console con una riga estranea simulata. La prova finale conserva solo le due righe previste e rifiuta la mancanza del marcatore di completamento. Il job preliminare non carica la sua ricevuta. Ho rieseguito i due test degli allegati riservati e ricontrollato i filtri delle metriche.",
+      "required": "Limitare l’accesso alla console integrale e al giornale interno dei CT. Verificare che gli asset firmati includano solo la ricevuta finale e che i materiali di diagnosi restino fuori dalla distribuzione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "rust-server/src/main.rs",
+        "rust-server/src/monitoring.rs",
+        "tests/test_confidential_artifacts.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti di tempo, dati e risorse della prova aggiuntiva e ricontrollo del confine ABI.",
+      "rationale": "Per 5.3.5, 6.4.4 e 6.5.5 ho verificato il controllo dello spazio iniziale, il limite di 1 MiB per il portachiavi PVE e la memoria di 4096 MiB della VM. L’attesa dello storage è limitata e seguita da una nuova verifica di disponibilità. Il servizio ha una scadenza di 22 minuti, QEMU di 28 minuti con terminazione forzata dopo altri 20 secondi. Per 5.5 e 6.5 il delta lascia invariati i limiti di 64 KiB per richiesta e ricevuta ABI, la lettura non bloccante e l’arresto del figlio. Ho rieseguito i sette test di matrice e i dodici del laboratorio di produzione.",
+      "required": "Controllare spazio realmente occupato e durata di entrambe le sessioni sul runner. Verificare la terminazione dei processi con trasferimenti in corso e impedire che una scadenza produca un esito positivo parziale.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "rust/src/dynamic_task.rs",
+        "rust/src/operation_timeout.rs",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Recupero dei dati su nuovi CT Debian 12 e 13 e verifica del registro dopo il ripristino.",
+      "rationale": "Per 5.1, 5.2.6 e 5.8.6 ho seguito il percorso dalla creazione del registro, prima dell’avvio del servizio, fino alla ricerca dello storage sia sul CT iniziale sia sul clone. Il ripristino da vzdump usa un ID nuovo. Per 6.1, 6.3, 6.4 e 6.4.5 il campione viene rimosso dalla sorgente e conservato come riferimento separato. Il clone deve verificare lo snapshot, ripristinarlo in una nuova directory, confrontare i byte e ripetere il confronto dopo il rifiuto del duplicato. Ho rieseguito i controlli Python su age privato LXC, archivio nativo e candidato tecnico. Il controllo locale delle ricevute ha respinto una coppia incompleta.",
+      "required": "Attendere i due ripristini reali sui template definitivi, con registro accessibile, servizio pronto ed esito integro dopo il duplicato. La prova preliminare resta diagnostica. Mantenere i 118 ruoli nel perimetro di laboratorio.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        ".github/workflows/lxc-templates-r221.yml",
+        "deploy/lxc/build-template.sh",
+        "deploy/lxc/server.env.example",
+        "deploy/lxc/test-recovery.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/pve-guest.sh",
+        "tests/test_lxc_private_age.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

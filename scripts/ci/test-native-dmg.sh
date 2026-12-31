@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 old="multi-backup-rust-preview-macos-$MAC_ARCH.dmg"
-new="multi-backup-0.1.0-rc3-r650-macos-$MAC_ARCH.dmg"
+new="multi-backup-0.1.0-rc3-r651-macos-$MAC_ARCH.dmg"
 test -f "$old" && test -s "$old" && test ! -L "$old" || exit 1
 test ! -e "$new" && test ! -L "$new" || exit 1
 mv -n "$old" "$new"

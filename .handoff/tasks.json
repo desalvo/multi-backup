@@ -779,9 +779,19 @@
     "status": "in_progress",
     "title": "Verify RC3 Early, including module recovery, Windows laboratory signatures and two PVE CT restores. Retain the 118 lab restrictions without a provider-specific positive trial and authorization boundary.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/33f5e39c94c1a6dc8d10a6506205e8dd01de59af",
+      "https://github.com/desalvo/multi-backup/actions/runs/52863933486/attempts/4",
+      "https://github.com/desalvo/multi-backup/actions/runs/52863933678/attempts/2",
+      "https://github.com/desalvo/multi-backup/actions/runs/52863933348/job/163661798977",
+      "https://github.com/desalvo/multi-backup/actions/runs/52863933348/job/163740894659",
+      "https://github.com/desalvo/multi-backup/actions/runs/52863933348/job/163740894649",
       "docs/EARLY_RC3.md",
       ".github/workflows/early-rc3.yml",
-      "tests/test_early_rc3.py"
+      "tests/test_early_rc3.py",
+      "scripts/early/pve-build.sh",
+      "scripts/early/pve-lab.sh",
+      "scripts/early/pve-guest.sh",
+      "scripts/early/pve-ct.sh"
     ]
   }
 ]

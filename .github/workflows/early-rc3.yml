@@ -12,7 +12,7 @@ jobs:
   source:
     if: >-
       github.repository == 'desalvo/multi-backup' && github.actor == 'desalvo' &&
-      github.event.before == 'a583e6943c5e4f84c0fbf9acbd0c12a3fc124f8d' &&
+      github.event.before == '33f5e39c94c1a6dc8d10a6506205e8dd01de59af' &&
       contains(github.event.head_commit.message, '[full-ci]') &&
       contains(github.event.head_commit.message, '[early-rc3]')
     runs-on: ubuntu-24.04
@@ -31,7 +31,7 @@ jobs:
           import json, runpy, subprocess
           identity = runpy.run_path("scripts/document_build_identity.py")["identity"]()
           checkpoint = json.loads(subprocess.check_output(["git", "show", "HEAD:.handoff/history.jsonl"]).splitlines()[-1])
-          if checkpoint["id"].rsplit("-", 1)[-1] != identity["revision"] or identity["revision"] != "r650":
+          if checkpoint["id"].rsplit("-", 1)[-1] != identity["revision"] or identity["revision"] != "r651":
               raise SystemExit("Committed documentation, handoff and RC3 build differ")
           PY
           python3 scripts/ci/check-agid-security.py --require-complete
@@ -70,8 +70,38 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  reconcile:
+  # Catch VM bootstrap and container failures before the long reconciliation.
+  # These independent trial archives and receipts never enter the signed stage.
+  trial-templates:
     needs: source
+    uses: ./.github/workflows/lxc-templates-r221.yml
+
+  trial-pve:
+    needs: trial-templates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: try-*-multi-backup-lxc-templates-r224
+          path: ${{ runner.temp }}/trial
+      - name: Require a complete disposable PVE trial on the current source
+        run: |
+          set -Eeuo pipefail
+          inputs=("$RUNNER_TEMP"/trial/try-*-multi-backup-lxc-templates-r224)
+          [[ ${#inputs[@]} == 1 && -d ${inputs[0]} ]]
+          (
+            cd "${inputs[0]}"
+            test "$(cat SOURCE_SHA)" = "$GITHUB_SHA"
+            sha256sum --strict -c SHA256SUMS
+          )
+          bash scripts/early/pve-lab.sh "${inputs[0]}"
+
+  reconcile:
+    needs: trial-pve
     runs-on: ubuntu-24.04
     timeout-minutes: 320
     outputs:
@@ -223,7 +253,7 @@ jobs:
           cp images/image-{arm64,amd64}.id stage/assets/
           python3 -I "$GITHUB_WORKSPACE/scripts/early/windows.py" windows stage
           for v in 12 13; do
-            h=$(sha256sum "stage/assets/multi-backup-server_0.1.0-rc3-r650-debian${v}_amd64.tar.zst" | cut -d' ' -f1)
+            h=$(sha256sum "stage/assets/multi-backup-server_0.1.0-rc3-r651-debian${v}_amd64.tar.zst" | cut -d' ' -f1)
             echo "PASS PVE $GITHUB_SHA $v $h create start health age vzdump restore" >> expected-pve
           done
           cmp expected-pve pve/RC3-PVE.txt

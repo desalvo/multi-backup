@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [a583e6943c5e4f84c0fbf9acbd0c12a3fc124f8d](https://github.com/desalvo/multi-backup/commit/a583e6943c5e4f84c0fbf9acbd0c12a3fc124f8d).
+Baseline source commit: [33f5e39c94c1a6dc8d10a6506205e8dd01de59af](https://github.com/desalvo/multi-backup/commit/33f5e39c94c1a6dc8d10a6506205e8dd01de59af).
 
-r650 prepares RC3 Early with signed module recovery for 118 restricted roles, separate provider trials, Windows laboratory signatures and an isolated Proxmox backup and restore gate.
+r651 retains required PVE metadata and checks the lab before reconciling RC3. Repeat both unprivileged CT restores with the exact staged bytes and verify server readiness against the storage registry.
 
-r649 RC2 Early published after verified CI. Require the exact r650 workflows, both PVE template receipts, Authenticode tamper detection and registry readback before claiming RC3 publication. No merge or stable release.
+r650 passed CI, native role recovery and Windows lab signing. PVE configuration failed on missing aplinfo.dat before boot. No publication. Verify all r651 results before advancing Early. No merge, stable release or operator deployment.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -45,7 +45,7 @@ r649 RC2 Early published after verified CI. Require the exact r650 workflows, bo
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r650-a.json) · [B](docs/agid-evidence/r650-b.json) · [C and D](docs/agid-evidence/r650-c.json)
+- [A](docs/agid-evidence/r651-a.json) · [B](docs/agid-evidence/r651-b.json) · [C and D](docs/agid-evidence/r651-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)

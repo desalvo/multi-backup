@@ -172,14 +172,14 @@ class Early(unittest.TestCase):
     def test_only_local_rollback_can_select_rc2(self):
         target="debian-13-amd64"
         (self.root / "MB-Early.json").touch()
-        self.assertEqual(U["selection"](self.root,target,True)[2],650)
+        self.assertEqual(U["selection"](self.root,target,True)[2],651)
         (self.root / "repo").mkdir()
-        self.assertEqual(U["selection"](self.root,target)[2],650)
+        self.assertEqual(U["selection"](self.root,target)[2],651)
         legacy=U["selection"](self.root,target,True)
         self.assertEqual(legacy[2:],(649,"0.1.0-rc.2"))
         self.assertEqual(legacy[1].name,"MB-RC2-r649-debian-13-amd64.tar.gz")
         (self.root / "MB-Early-RC3.json").touch()
-        self.assertEqual(U["selection"](self.root,target,True)[2],650)
+        self.assertEqual(U["selection"](self.root,target,True)[2],651)
         release=(EARLY/"publish.sh").read_text()
         self.assertLess(release.index("pending=()"),release.index("docker push"))
         self.assertIn("MB-Early-RC3.json",release)
@@ -267,3 +267,52 @@ class Early(unittest.TestCase):
         for item in ("NonExportable","-DeleteKey","HashMismatch","unins000.exe","/pa /q","--self-test"):
             self.assertIn(item,windows)
         self.assertNotIn("Export-PfxCertificate",windows)
+
+    def test_pve_bootstrap_precedes_reconciliation_and_signed_trial(self):
+        flow = (ROOT/".github/workflows/early-rc3.yml").read_text()
+        for job, parent in [("trial-templates","source"),("trial-pve","trial-templates"),
+                            ("reconcile","trial-pve"),("proxmox","reconcile")]:
+            self.assertIn(f"  {job}:\n    needs: {parent}\n",flow)
+        self.assertNotIn("upload-artifact", flow.split("  trial-pve:\n")[1].split("  reconcile:\n")[0])
+        self.assertIn("rc3-reviewed", flow.split("  proxmox:\n")[1].split("  sign:\n")[0])
+        self.assertIn("rc3-proxmox", flow.split("  sign:\n")[1])
+        self.assertNotIn("debian:trixie-slim", (EARLY/"pve-lab.sh").read_text())
+        self.assertIn("test -s /usr/share/doc/pve-manager/aplinfo.dat", (EARLY/"pve-build.sh").read_text())
+        ct = (EARLY/"pve-ct.sh").read_text()
+        self.assertLess(ct.index("native recovery create-registry"),ct.index("systemctl enable"))
+        self.assertLess(ct.index("native recovery discover"),ct.index("healthz readyz"))
+        self.assertIn("MULTI_BACKUP_LOCAL_RECOVERY_REGISTRY=",ct)
+
+    def test_dpkg_retains_pve_manager_catalog(self):
+        import shutil
+        if not (shutil.which("dpkg-deb") and shutil.which("dpkg")):
+            self.skipTest("Requires dpkg")
+        # No maintainer scripts or host package state. Reproduce the lost file
+        # on an isolated local package with the same payload path.
+        src = self.root / "pkg"
+        control = src/"DEBIAN"
+        control.mkdir(parents=True)
+        control.chmod(0o755)
+        (control/"control").write_text(
+            "Package: mb-catalog-test\nVersion: 1.0\nArchitecture: all\n"
+            "Maintainer: Test <lab@example.invalid>\nDescription: Disposable local catalog fixture\n")
+        path = "usr/share/doc/pve-manager/aplinfo.dat"
+        (src/path).parent.mkdir(parents=True)
+        (src/path).write_bytes(b"fixture")
+        deb = self.root / "test.deb"
+        subprocess.run(["dpkg-deb","--build",src,deb],check=True,capture_output=True)
+        rules = [s.split("'")[1] for s in (EARLY/"pve-build.sh").read_text().splitlines()
+                 if s.startswith("echo 'path-include=")]
+        self.assertEqual(rules,["path-include=/usr/share/doc/pve-manager/*"])
+        for case, flags in [("filtered",[]),("preserved",["--"+rules[0]])]:
+            target = self.root / case
+            db = target / "var/lib/dpkg"
+            (db/"info").mkdir(parents=True)
+            (db/"updates").mkdir()
+            (db/"status").touch()
+            subprocess.run(["dpkg","--force-not-root","--root="+str(target),"--log="+str(target/"dpkg.log"),"--path-exclude=/usr/share/doc/*",
+                            *flags,"--unpack",deb],check=True,capture_output=True)
+            if flags:
+                self.assertEqual((target/path).read_bytes(),b"fixture")
+            else:
+                self.assertFalse((target/path).exists())

@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-31",
+  "source_sha256": "407777cf7ae0f85f5bb43fd56cb15327c7096e6b360ea2d2bc065823b779aa20",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione di avvio della VM Proxmox e verifica della disponibilità del server nel codice r651.",
+      "rationale": "Ho confrontato il delta con 33f5e39c94c1a6dc8d10a6506205e8dd01de59af e verificato che le sezioni e le impronte delle fonti C e D coincidano con quelle già esaminate. Per C 5.2 e 5.2.2 la build conserva aplinfo.dat su Debian trixie e richiede quattro pacchetti configurati. Ho riprodotto con dpkg in directory temporanee la perdita e la conservazione del catalogo. Il codice elimina i marcatori Docker, prepara l’indirizzo su loopback prima di pmxcfs e attende lo storage attivo. Per C 5.5 il servizio riceve il registro locale e verifica l’identità dello storage anche dopo il ripristino. Per C 5.6.1 e 5.6.2 restano invariati l’isolamento del catalogo e i vincoli TLS e WAL. Sono riusciti i cinque test di rete sulle repliche e sul database.",
+      "required": "Confermare sul runner l’installazione effettiva di pve-manager, il caricamento del kernel PVE e la disponibilità di entrambi i CT ripristinati. Il pacchetto dpkg di prova isola il difetto di estrazione. Non ho avviato la VM in questa sessione.",
+      "evidence": [
+        "scripts/early/pve-build.sh",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "deploy/replica-network.yaml",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_replica_network.py",
+        "rust-server/src/cluster_durability.rs",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi di preparazione, separazione degli ambienti e ammissione delle prove alla firma.",
+      "rationale": "Per C 5.1.3 il percorso riserva i privilegi di sistema alla preparazione dell’ambiente. Nel CT il servizio esegue le operazioni native come multi-backup e il registro viene installato con permessi 0600. I permessi 0711 sulle directory dello storage permettono l’attraversamento per il backup non privilegiato. Per C 5.5.1 e 5.5.2 il guest rifiuta l’esecuzione in un container e richiede il vincolo al commit, la VM senza schede di rete e CT non privilegiati anche alla seconda creazione. Ho riscontrato il rifiuto degli avvii fuori contesto dei due script di ingresso. Per C 5.6 l’accesso al catalogo resta limitato alle repliche. Il job preliminare non carica la propria ricevuta per la firma.",
+      "required": "Confermare sulla VM isolata i permessi effettivi dello storage e dei dump, le risposte HTTP 404 e 401 e l’assenza di accesso esterno. Conservare la separazione fra privilegi del runner, chiavi Early e credenziali di pubblicazione.",
+      "evidence": [
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "deploy/replica-network.yaml",
+        "tests/test_replica_network.py",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Provenienza e coerenza di versione dei template, degli installer e degli indici Early r651.",
+      "rationale": "Per C 5.1.4 e 5.2 ho confrontato i nomi dei file attesi dal collaudo, dall’inventario e dall’assemblaggio con la revisione incorporata negli indici e nella verifica di pubblicazione. Il job finale ricava le impronte SHA-256 dai due template della candidata. Il confronto integrale di RC3-PVE.txt precede l’uso delle chiavi. Per C 5.4 e 5.4.9 il selettore richiede r651 e conserva r649 come opzione locale solo per uno snapshot preesistente. Ho eseguito 99 casi sintetici su 11 piattaforme con GPG simulato, compresi rifiuti per r650, indice scaduto, archivio alterato, sequenza ripetuta e canale stabile.",
+      "required": "Verificare con le chiavi attese le firme reali degli indici e i pacchetti nativi della nuova build. Confermare separatamente la prova Authenticode di laboratorio. Il ripristino locale seleziona il repository precedente senza ripristinare dati o binari installati.",
+      "evidence": [
+        "scripts/early/assemble.py",
+        "scripts/early/catalog.py",
+        "scripts/early/mb-early.py",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "scripts/early/windows.py",
+        "scripts/early/windows.ps1",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/verify-technical-rc.py",
+        ".github/workflows/lxc-templates-r221.yml",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di scambiare la prova preliminare con quella dei due ripristini richiesti per la distribuzione.",
+      "rationale": "Per D 5.4, 5.6 e 6.1.3 ho distinto costruzione preliminare, riconciliazione, collaudo dei file r651 e firma. Per D 5.7, 6.3 e 6.4 considero alta la priorità di un falso successo di ripristino. La prova finale verifica l’archivio trasferito e richiede per Debian 12 e 13 la creazione, l’avvio, il backup con vzdump, il ripristino su ID distinto, la verifica dei byte e il rifiuto della sovrascrittura. In sette simulazioni della parte finale dello script ho verificato l’accettazione della coppia completa e i rifiuti per marcatore mancante o estraneo, riga assente, ordine inverso, duplicato e digest alterato. Sono riusciti 184 test Python in 19 suite.",
+      "required": "Prima di avanzare Early richiedere entrambi i ripristini sui file effettivi, i relativi log e la ricevuta esatta. Una prova preliminare riuscita non sostituisce la seconda. In caso di risultati ambigui o runner compromesso sospendere la distribuzione e ripetere il collaudo. Mantenere il blocco della stabile e i vincoli MB-58.",
+      "evidence": [
+        "scripts/early/assemble.py",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/publish.sh",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Riservatezza del registro di ripristino e minimizzazione degli artefatti della prova Proxmox.",
+      "rationale": "Per D 5.8, 5.8.4 e 5.8.5 ho verificato che il registro JSON sia privato e distinto dallo storage cifrato di cui identifica il contenuto. Il CT elimina la copia temporanea dopo l’installazione. I dati della prova sono casuali e le chiavi rimangono nel disco di laboratorio. La seriale è riservata alla prova e le nuove segnalazioni di errore indicano il numero di riga senza includere i comandi. L’artefatto finale trasferisce le due righe con revisione, versione Debian, digest ed esito. Per D 6.5 commit e impronte consentono correlazione. I log della console restano distinti dal materiale destinato alla distribuzione.",
+      "required": "Verificare i log effettivi e la rimozione dei dischi del runner dopo interruzioni. Non pubblicare console, registri, dump o credenziali dei CT. I tempi di conservazione degli artefatti di Actions non si applicano automaticamente agli asset Early.",
+      "evidence": [
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "rust-server/src/main.rs",
+        "scripts/early/repos.sh",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

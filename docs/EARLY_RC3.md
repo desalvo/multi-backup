@@ -1,10 +1,10 @@
-# Multi Backup 0.1.0 RC3 · Early Release · r650
+# Multi Backup 0.1.0 RC3 · Early Release · r651
 
 Solo laboratorio con dati sacrificabili. Usare esclusivamente i file elencati nel manifesto firmato della RC3. Gli asset storici sul canale possono appartenere ad altre build. Nessun aggiornamento automatico della stabile.
 
-La versione dei pacchetti è RC3 r650. I comandi interni possono ancora mostrare le revisioni storiche r057 e r066. Verificare lo SHA della build nel manifesto.
+La versione dei pacchetti è RC3 r651. I comandi interni possono ancora mostrare le revisioni storiche r057 e r066. Verificare lo SHA della build nel manifesto.
 
-Internal version output can still display historical r057 and r066 identifiers. Identify RC3 r650 by the signed build manifest.
+Internal version output can still display historical r057 and r066 identifiers. Identify RC3 r651 by the signed build manifest.
 
 For isolated testing with disposable data. Select only files from the signed RC3 index. Other assets on the rolling channel may belong to older builds. Stable upgrades remain disabled.
 
@@ -84,7 +84,7 @@ Verify the signed checksums first. Compare the public certificate and each appli
 ```powershell
 $expected = (Get-Content -Raw .\RC3-Windows.json | ConvertFrom-Json).cert_sha256
 if ((Get-FileHash .\RC3-Windows-LAB.cer -Algorithm SHA256).Hash -ne $expected) { throw 'Certificate mismatch' }
-$path = '.\multi-backup-0.1.0-rc3-r650-windows-x64.exe'
+$path = '.\multi-backup-0.1.0-rc3-r651-windows-x64.exe'
 $signature = Get-AuthenticodeSignature -LiteralPath $path
 if (!$signature.SignerCertificate -or $signature.SignerCertificate.GetCertHashString('SHA256') -ne $expected) { throw 'Signer mismatch' }
 $signature.Status
@@ -95,3 +95,9 @@ $signature.Status
 Il manifesto `MB-Early-RC3.json` e la firma `.asc` identificano la build. La ricevuta `RC3-roles.json` associa 118 ruoli a rifiuti amministrativi, revoca, due copie cifrate dei moduli e del registro SQLite, ripristino e reinstallazione. `RC3-operations.txt` distingue 28 operazioni positive su archivi, immagini offline, Git isolato e protocolli HTTPS locali. AFS e iCloud mantengono quattro divieti di scrittura sul server. L'ambiente PVE avvia i due template in una VM senza rete, verifica il server e recupera i dati dopo il ripristino del CT. Queste prove non attestano account esterni, dispositivi fisici o cluster di produzione.
 
 The signed index records the source and build. The recovery evidence covers signed binaries and lab records for every restricted role, including refusal of the wrong identity and duplicate destination. Only the listed operations exercised a positive provider data path. Seafile, Sia and oVirt use local protocol fixtures. PVE tests the appliance and its backup in an isolated VM. Live provider access, physical devices, public trust, external cluster fencing and stable promotion require separate evidence.
+
+## Verifica Proxmox / Proxmox verification
+
+Il laboratorio avvia una VM PVE senza schede di rete. Una prima coppia di template serve alla diagnosi. Prima della firma la CI ripete creazione, avvio, verifica dell’identità dello storage cifrato tramite il registro locale protetto, backup e ripristino su due nuovi CT usando i file destinati alla distribuzione. Solo queste ultime impronte possono figurare in `RC3-PVE.txt`. Verificare anche la corrispondenza con `SHA256SUMS-RC3`. Non eseguire gli script di laboratorio sul proprio nodo.
+
+The offline PVE VM tests two unprivileged containers. Initial trial archives are disposable. The final job repeats both recoveries on the actual candidate files and checks the encrypted store identity against its protected local registry. Only these final hashes enter the signed receipt. Compare them with the signed checksums before importing a template. Never run the lab scripts on an operator node.

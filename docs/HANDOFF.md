@@ -1,5 +1,11 @@
 # Multi Backup - portable project handoff
 
+## r651 · [RC3 Early](EARLY_RC3.md)
+
+The [r650 lab](https://github.com/desalvo/multi-backup/actions/runs/52863933348/job/163740894649) stopped while configuring pve-manager 9.3.1 because the slim image filtered its appliance catalog. The Windows installation and tamper checks passed on r650. Nothing was published. Use Debian trixie with the catalog retained and tested, then exercise the networkless VM before reconciliation. Repeat the two CT restores on the actual staged templates. Reject stale, unsigned or partial evidence.
+
+Il laboratorio isola la VM e i container, riserva la seriale alle verifiche e configura il nodo su loopback prima di pmxcfs. Controllare le autorizzazioni dello storage e la disponibilità del registro anche dopo il ripristino. Nessun accesso agli host del titolare. Le prove degli archivi preliminari sono separate dalla firma. La RC2 rimane il riferimento fino alla verifica di entrambi i canali.
+
 ## r650 · [RC3 Early](EARLY_RC3.md)
 
 The r649 Early run published the signed RC2 assets. Require a new source-bound run before advancing. RC3 exercises 118 restricted roles with full and incremental recovery of signed modules and lab observations. It separately records 28 provider operations, including local HTTPS emulation. No change to live grants, native plugin dispatch, public trust or production scope.
