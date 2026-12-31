@@ -21,7 +21,7 @@ AGENT = {
     "age.exe",
     "age-keygen.exe",
 }
-GUI = "multi-backup-0.1.0-rc3-r651-windows-x64"
+GUI = "multi-backup-0.1.0-rc3-r652-windows-x64"
 AG = GUI.replace("multi-backup-", "multi-backup-agent-")
 PORTABLE = GUI + ".zip"
 PE = {"MultiBackupRust.exe", "bin/multi-backup-native.exe"}

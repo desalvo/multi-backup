@@ -1,0 +1,216 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-31",
+  "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Convalida dell’inventario di rete e dell’identificatore di backup prima del recupero sulla r652.",
+      "rationale": "Per 6.1, 6.1.6 e 7.5 ho eseguito il filtro delle interfacce sui tredici abbinamenti previsti tra nome e tipo. Ha respinto 78 variazioni non ammesse e gli ingressi vuoti o composti da più documenti. Dopo la correzione ho verificato altri quattro rifiuti per nomi ripetuti o flag di loopback forniti come stringa. La shell accetta per il recupero solo un identificatore esadecimale minuscolo di 64 caratteri. Ho provato la selezione sul formato corrente con un identificatore distinto nei blocchi annidati. Per 6.1.7 ho rieseguito i venti casi Proxmox, inclusi i valori separati dai comandi e il rifiuto delle richieste sconosciute. Per 6.1.3 e 7.5.9 sono riusciti i quattro casi XML con defusedxml in ambiente isolato. Restano invariati mappa e digest delle clausole già esaminate.",
+      "required": "Mantenere il filtro sui dati prodotti direttamente da iproute2 e confermare il formato effettivo nella VM.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorizzazione del percorso di prova e separazione dagli accessi del servizio.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 la modalità di test del solo filtro termina prima di qualsiasi operazione PVE e non produce ricevute. Ho verificato la richiesta di privilegi nella sola VM attesa, il controllo dell’identità della build e la distinzione fra tentativo di diagnosi e job che fornisce la prova finale. Per 6.2 e 6.2.1.3 ho ricontrollato autorizzazione al ripristino, sessione, origine, controllo CSRF e regressione Rust sulla revoca di un amministratore di sito. I sedici test Python PVE e PBS sono riusciti.",
+      "required": "Richiedere i rifiuti 404 e 401 nel CT originale e nel clone. Ripetere i casi nativi di revoca e accesso in sola lettura. Non attribuire autorità sui dati ai privilegi della VM.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Flussi di credenziali tra laboratorio, ambiente di firma e pubblicazione Early.",
+      "rationale": "Per 5.2.3 e 5.7 SMBIOS e argomenti del kernel trasportano lo SHA pubblico del sorgente. Nessuna chiave di distribuzione entra nella VM. La verifica del registro rimane sotto l’utente del servizio. Per 5.8, 5.8.1 e 6.3.4 ho ricontrollato i permessi 0600 per registro e identità, il caricamento privato e la chiave privata non esportabile del certificato Windows temporaneo. I cambiamenti ai nomi di versione non alterano la durata delle credenziali. Il profilo pubblico GitHub limita il token al programma gh. Ho rieseguito i sei casi Python di recupero GitHub.",
+      "required": "Conservare la separazione fra le chiavi e distruggere il runner effimero con dischi e backup locali. Ripetere la verifica nativa delle variabili ricevute da Git e LFS.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/windows.ps1",
+        "scripts/early/repos.sh",
+        "rust/src/protected_config.rs",
+        "rust/plugins/github/src/github_native.rs",
+        "tests/test_github_recovery_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Associazione della VM e delle ricevute PVE alla sorgente e agli archivi candidati.",
+      "rationale": "Per 5.8, 5.8.6 e 6.3 ho seguito lo SHA dalla verifica di HEAD alla seriale SMBIOS e alla riga di comando del kernel. Queste verifiche limitano gli errori di contesto. L’integrità degli archivi dipende dal confronto dei digest. Con dati sintetici ho verificato il rifiuto di coppie incomplete, invertite, duplicate o relative a uno SHA diverso e di un archivio modificato dopo il collaudo. Per 6.3.1 ho rieseguito i due casi TLS Patroni e ricontrollato i test di rifiuto del replay prima di avanzare la sequenza. La firma Windows della r652 conserva i controlli sulla copia alterata.",
+      "required": "Verificare entrambe le impronte dei template reali prima della firma. Ripetere i controlli nativi con CA non attendibile, identificatore riutilizzato e identità age errata. Richiedere le firme Windows della nuova build.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/windows.py",
+        "scripts/early/windows.ps1",
+        "rust/src/agent_protocol.rs",
+        "tests/test_ha_patrontls_config.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Isolamento della VM senza schede di rete e verifica delle condizioni del guest prima dell’accesso allo storage.",
+      "rationale": "Per 5.6 e 6.4.6 QEMU parte senza NIC. Prima delle operazioni sullo storage il guest controlla tipo di virtualizzazione, esclusione dei container, identificatori DMI, assenza di dispositivi fisici e stato dei collegamenti. Ho verificato sui filtri di indirizzi e rotte il rifiuto di interfacce con indirizzi fuori dal loopback e rotte dirette altrove. Le prove sono sintetiche perché il sistema locale non consente l’accesso netlink. Per 6.1, 6.4 e 6.4.5 ho ricontrollato la protezione dai collegamenti, l’arresto su errore e la pulizia dell’area temporanea. Sono riuscite le regressioni portabili Windows e Unix e quelle sulla commutazione locale.",
+      "required": "Confermare le risposte reali del kernel e di iproute2 sulla VM ospitata prima di procedere con i CT. Richiedere le prove native su NTFS e la pulizia in caso di interruzione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/mb-early.py",
+        "rust/src/protected_config.rs",
+        "tests/test_windows_unix.py",
+        "tests/test_verify_lab_pair.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Diagnostica aggiunta alla seriale e perimetro di esportazione della prova finale.",
+      "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 ho distinto le nuove righe sulla VM, le interfacce, lo stato dello storage, il CT e la fase di verifica del registro. La console può includere nomi e indirizzi hardware delle interfacce virtuali. La ricerca del registro sopprime l’uscita ordinaria. Per 6.6, 6.6.1 e 6.6.2 ho provato che una riga di diagnostica aggiuntiva resta esclusa dalla ricevuta e che la mancanza del marcatore finale interrompe il controllo. Ho rieseguito i due casi Python sugli allegati riservati e ricontrollato la protezione delle metriche.",
+      "required": "Limitare l’uso della diagnostica alle VM di laboratorio sacrificabili. Controllare che la distribuzione riceva solo la coppia finale delle righe di esito, senza log completi, segreti o dati di backup.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "rust-server/src/monitoring.rs",
+        "tests/test_confidential_artifacts.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti degli identificatori, delle letture di stato e dei processi della prova PVE.",
+      "rationale": "Per 5.3.5, 6.4.4 e 6.5.5 ho confrontato la nuova condizione della shell con la generazione Rust da 32 byte e il controllo safe_hash. Ho provato il valore ammesso e sette rifiuti per formato, caratteri o lunghezza. L’elenco elaborato da jq proviene dal kernel della VM isolata. Rimangono i limiti di 30 tentativi per lo storage, 90 per l’avvio dei CT e 28 minuti per QEMU con terminazione forzata. Per 5.5 e 6.5 ho ricontrollato i due limiti ABI di 64 KiB, la lettura non bloccante e la terminazione del processo figlio. I sette casi della matrice e i dodici del laboratorio di produzione sono riusciti.",
+      "required": "Confermare la durata sul runner, inclusi i nuovi comandi di diagnosi. Ripetere le prove native di cancellazione durante un trasferimento e mantenere il filtro riservato agli inventari locali.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "rust/src/chunk_store.rs",
+        "rust/src/dynamic_task.rs",
+        "rust/src/operation_timeout.rs",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Integrità del recupero dei CT Debian 12 e 13 dopo la modifica alla verifica iniziale.",
+      "rationale": "Per 5.1, 5.2.6 e 5.8.6 ho verificato l’ordine fra identificazione della VM, verifica delle impronte, creazione di CT non privilegiati, backup e ripristino su ID nuovi. Per 6.1, 6.3, 6.4 e 6.4.5 il clone controlla il formato dell’identificatore prima della verifica dello snapshot e del recupero. Restano il confronto dei byte con il riferimento, il rifiuto del duplicato, il nuovo confronto, la ricerca del registro e la prova di disponibilità del server. Ho ripetuto i casi Python per age privato LXC, archivio nativo e candidato tecnico. Il percorso di prova del parser non può soddisfare il controllo finale sulle due ricevute.",
+      "required": "Confermare in CI i due cicli completi sui file candidati r652 dopo il collaudo preliminare. Nessuna prova sintetica sostituisce il ripristino reale. Mantenere il perimetro di laboratorio dei 118 ruoli.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/EARLY_RC3.md",
+        "tests/test_early_rc3.py",
+        ".github/workflows/early-rc3.yml",
+        ".github/workflows/lxc-templates-r221.yml",
+        "deploy/lxc/test-recovery.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-lab.sh",
+        "tests/test_lxc_private_age.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

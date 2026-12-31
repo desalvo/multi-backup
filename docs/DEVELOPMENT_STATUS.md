@@ -1,3 +1,9 @@
+## r652 · [RC3 Early](EARLY_RC3.md)
+
+The [r651 lab](https://github.com/desalvo/multi-backup/actions/runs/52891975796/job/163752814403) booted the PVE kernel and stopped at a combined VM and interface check. Check the QEMU identity and commit in both SMBIOS and the command line. Inspect actual kernel links. Reject hardware interfaces, unexpected links and off-loopback addresses or routes before storage operations. Repeat both restores before publication.
+
+Il kernel Proxmox si è avviato. La prova si è fermata prima della creazione dei CT. Verificare separatamente identità della VM, commit e isolamento di rete. Una voce di controllo in sysfs non identifica una scheda di rete. La prova ammette solo loopback e dispositivi virtuali predefiniti inattivi e scollegati, senza indirizzi né rotte esterne. Ripetere i due ripristini sui file candidati prima della firma.
+
 ## r651 · [RC3 Early](EARLY_RC3.md)
 
 The [r650 lab](https://github.com/desalvo/multi-backup/actions/runs/52863933348/job/163740894649) stopped while configuring pve-manager 9.3.1 because the slim image filtered its appliance catalog. The Windows installation and tamper checks passed on r650. Nothing was published. Use Debian trixie with the catalog retained and tested, then exercise the networkless VM before reconciliation. Repeat the two CT restores on the actual staged templates. Reject stale, unsigned or partial evidence.

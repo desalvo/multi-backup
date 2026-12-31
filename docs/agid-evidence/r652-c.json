@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-31",
+  "source_sha256": "3a4857a426b8f7431f0c8ba8f81cf78834434ec5325482e72ea66718f40ebe1c",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione della VM, isolamento della rete e verifica del ripristino nei sorgenti r652.",
+      "rationale": "Ho verificato il delta da 55e6256166471c89508468d41d1c9cb51748a7b9 e la corrispondenza delle sezioni e delle impronte con le fonti C e D già esaminate. Per C 5.2 e 5.2.2 il comando QEMU disabilita le schede di rete e specifica produttore, modello e commit in SMBIOS. Il guest verifica separatamente virtualizzazione, identità, riga di comando e interfacce prima dello storage. Esaminare i link del kernel evita di confondere i file di controllo in sysfs con le schede. Per C 5.5 il CT verifica registro, servizio e accessi negati anche dopo il recupero. Per C 5.6.1 e 5.6.2 il delta non modifica la delimitazione del catalogo, TLS e i vincoli di replica. I cinque test sulle politiche di rete sono riusciti.",
+      "required": "Confermare sul runner l’identificazione effettiva di KVM e SMBIOS e il comportamento del kernel PVE. Il vecchio controllo combinato non consente di attribuire con certezza il fallimento a una specifica voce di sysfs. Qui non ho avviato la VM.",
+      "evidence": [
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "deploy/replica-network.yaml",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_replica_network.py",
+        "rust-server/src/cluster_durability.rs",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Separazione fra verifica del formato dei link e operazioni privilegiate di laboratorio.",
+      "rationale": "Per C 5.1.3 il percorso di sola analisi termina prima dei comandi PVE. Per creare i CT il guest richiede root, directory, hostname, identità della VM e commit previsti. Ho provato il rifiuto degli avvii fuori contesto. Per C 5.5.1, 5.5.2 e 5.6 ho eseguito 98 casi sintetici del filtro di rete, inclusi i rifiuti dei nomi duplicati e degli indicatori di loopback in formato errato. Ho verificato le 13 coppie ammesse di nome e tipo e il rifiuto di link attivi, associati a un master, collegati ad altra interfaccia o con nome o tipo estraneo. Otto casi aggiuntivi hanno verificato indirizzi e rotte per IPv4 e IPv6. Rimangono obbligatori CT non privilegiati, servizio dedicato e separazione dei segreti di firma.",
+      "required": "Accertare l’assenza di dispositivi fisici e collegamenti esterni nella VM reale. Le prove del filtro impiegano JSON sintetico. La lettura diretta dei link tramite netlink è bloccata nell’ambiente locale. Non estendere i permessi di laboratorio agli host o ai fornitori del titolare.",
+      "evidence": [
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "deploy/replica-network.yaml",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Coerenza fra revisione distribuita, identificazione dello snapshot e ritorno al repository precedente.",
+      "rationale": "Per C 5.1.4 e 5.2 ho confrontato i nomi r652 fra inventari, assemblaggio, template e distribuzione. Il CT esige ora un identificativo di 64 cifre esadecimali minuscole, coerente con il controllo del motore di storage. La verifica del contenuto e il confronto dei byte restano obbligatori. Per C 5.4 e 5.4.9 il selettore richiede la revisione 652 e ammette la RC2 r649 solo nel percorso locale già previsto. Ho verificato 99 casi dei metadati con GPG simulato sulle 11 piattaforme, inclusi il rifiuto di r651, sequenza ripetuta, archivio alterato, canale stabile e indice scaduto.",
+      "required": "Richiedere gli indici realmente firmati e le impronte indipendenti di chiavi e pacchetti. Verificare su sistemi isolati gli aggiornamenti DNF e APT. Controllare nuovamente la prova della firma Windows sulla build r652 e conservare i vincoli di revoca di MB-58.",
+      "evidence": [
+        "scripts/early/pve-ct.sh",
+        "scripts/early/assemble.py",
+        "scripts/early/catalog.py",
+        "scripts/early/mb-early.py",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "scripts/early/windows.py",
+        "scripts/early/windows.ps1",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/verify-technical-rc.py",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di scambiare un controllo preliminare o una ricevuta incompleta con la prova dei due ripristini.",
+      "rationale": "Per D 5.4, 5.6 e 6.1.3 ho distinto la VM diagnostica, la riconciliazione dei file e il collaudo di quelli destinati alla firma. Per D 5.7, 6.3 e 6.4 assegno priorità alta alla sostituzione delle prove o alla conferma di un recupero incompleto. SMBIOS e riga di comando identificano il laboratorio ma dipendono entrambi dal runner. Il confronto prima della firma ricalcola le impronte dai template finali. In sette simulazioni della verifica della seriale ho osservato l’accettazione della coppia completa e il rifiuto di un marcatore mancante o estraneo, riga assente, ordine inverso, duplicato e impronta alterata. Sono riusciti 185 test Python in 19 suite.",
+      "required": "Prima della pubblicazione Early esigere per Debian 12 e 13 le prove di creazione, avvio, backup con vzdump, ripristino in CT distinti e confronto dei dati sugli archivi della candidata. Esaminare anche i log del runner. In caso di discordanza bloccare la firma e ripetere il collaudo.",
+      "evidence": [
+        "scripts/early/assemble.py",
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/publish.sh",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Diagnostica di rete e separazione dei log rispetto alle ricevute pubblicabili.",
+      "rationale": "Per D 5.8, 5.8.4 e 5.8.5 ho seguito i nuovi messaggi del guest e del CT. Il tipo di VM, il riepilogo delle interfacce, lo stato dello storage e l’eventuale stato del CT rimangono nella console del runner. Il filtro conserva per la ricevuta solo le due righe previste e ne confronta il contenuto integrale. Il registro privato, le chiavi e i dati sintetici del CT restano nel disco temporaneo. Per D 6.5 la diagnostica dei link può riportare indirizzi hardware correlabili, soprattutto in caso di rifiuto iniziale. Commit e digest pubblicati identificano la build.",
+      "required": "Controllare l’accesso e la durata dei log diagnostici, specialmente in caso di esito negativo. Verificare la rimozione del disco temporaneo dopo arresti anomali. Escludere dai file di distribuzione la console integrale, i dump, le credenziali e il registro locale.",
+      "evidence": [
+        "scripts/early/pve-lab.sh",
+        "scripts/early/pve-guest.sh",
+        "scripts/early/pve-ct.sh",
+        "scripts/early/repos.sh",
+        "scripts/early/publish.sh",
+        "docs/EARLY_RC3.md",
+        ".github/workflows/early-rc3.yml",
+        "tests/test_early_rc3.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

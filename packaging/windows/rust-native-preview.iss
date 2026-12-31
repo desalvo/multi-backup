@@ -1,5 +1,5 @@
 #define MyAppName "Multi Backup Rust Preview"
-#define MyAppVersion "0.1.0-rc3-r651"
+#define MyAppVersion "0.1.0-rc3-r652"
 #define MyAppPublisher "Alessandro De Salvo"
 #define MyAppExeName "MultiBackupRust.exe"
 
@@ -27,7 +27,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 DisableProgramGroupPage=yes
 LicenseFile=..\..\LICENSE
-VersionInfoVersion=0.1.0.651
+VersionInfoVersion=0.1.0.652
 VersionInfoDescription=Multi Backup Rust native preview
 AppMutex=MultiBackupRustPreview
 

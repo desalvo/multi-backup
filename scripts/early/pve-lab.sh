@@ -42,7 +42,7 @@ sudo install -d -m 0700 "$dir"
 sudo cp "$scripts/pve-guest.sh" "$scripts/pve-ct.sh" "$dir/"
 python3 -I -c 'import secrets, argon2;print(argon2.PasswordHasher().hash(secrets.token_hex(32)))' | sudo tee "$dir/mb-test.hash" >/dev/null
 for v in 12 13; do
- file="multi-backup-server_0.1.0-rc3-r651-debian${v}_amd64.tar.zst"
+ file="multi-backup-server_0.1.0-rc3-r652-debian${v}_amd64.tar.zst"
  sudo cp "$assets/$file" "$dir/"
  digest=$(sha256sum "$assets/$file" | cut -d' ' -f1)
  echo "$digest  $file" | sudo tee -a "$dir/checksums" >/dev/null
@@ -88,7 +88,8 @@ truncate -s 14G disk
 sudo mkfs.ext4 -q -F -d root disk
 sudo rm -rf -- "$work/root"
 [[ -r kernel && -r initrd && -w disk ]]
-timeout --kill-after=20s 28m qemu-system-x86_64 -no-user-config -nodefaults -enable-kvm -cpu host \
+timeout --kill-after=20s 28m qemu-system-x86_64 -no-user-config -nodefaults -enable-kvm -cpu host,kvm=on,hypervisor=on \
+ -smbios "type=1,manufacturer=QEMU,product=MB-PVE-LAB,serial=$GITHUB_SHA" \
  -smp 2 -m 4096 -device virtio-rng-pci -nic none -display none -monitor none -no-reboot -kernel kernel -initrd initrd \
  -drive file=disk,format=raw,if=virtio -append "root=/dev/vda rw console=ttyS0 panic=1 quiet systemd.show_status=false mb.lab=$GITHUB_SHA" \
  -serial stdio </dev/null | tr -d '\r' | tee console

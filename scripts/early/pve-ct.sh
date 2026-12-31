@@ -41,13 +41,14 @@ if [[ $1 == new ]]; then
 else
  [[ $1 == restored && ! -e fixture/proof ]]
  id=$(sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' snapshot | head -1)
- [[ -n $id ]]
+ [[ $id =~ ^[0-9a-f]{64}$ ]]
  storage verify --identity "$key" --id "$id" | grep -E '"healthy"[[:space:]]*:[[:space:]]*true'
  storage restore --identity "$key" --id "$id" --destination "$PWD/recovered" >/dev/null
  cmp /root/reference recovered/fixture/proof
  if storage restore --identity "$key" --id "$id" --destination "$PWD/recovered" >/dev/null 2>&1; then exit 1; fi
  cmp /root/reference recovered/fixture/proof
 fi
+echo "PVE Debian $3 $1 registry and server checks"
 native recovery discover --registry "$registry" --identity "$key" >/dev/null
 url=http://127.0.0.1:8080
 for route in healthz readyz; do

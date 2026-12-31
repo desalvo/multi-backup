@@ -16,13 +16,13 @@ import zlib
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 ASSETS = frozenset({
-    "multi-backup-rust-rc-0.1.0~rc3.r651+ubuntu24.04-amd64.deb",
-    "multi-backup-0.1.0-rc3-r651-macos-arm64.dmg",
-    "multi-backup-0.1.0-rc3-r651-macos-x86_64.dmg",
+    "multi-backup-rust-rc-0.1.0~rc3.r652+ubuntu24.04-amd64.deb",
+    "multi-backup-0.1.0-rc3-r652-macos-arm64.dmg",
+    "multi-backup-0.1.0-rc3-r652-macos-x86_64.dmg",
     "multi-backup-rust-preview-windows-x64.exe",
     "multi-backup-rust-preview-windows-x64.zip",
-    "multi-backup-server_0.1.0-rc3-r651-debian12_amd64.tar.zst",
-    "multi-backup-server_0.1.0-rc3-r651-debian13_amd64.tar.zst",
+    "multi-backup-server_0.1.0-rc3-r652-debian12_amd64.tar.zst",
+    "multi-backup-server_0.1.0-rc3-r652-debian13_amd64.tar.zst",
 })
 METADATA = frozenset({
     "RC-MANIFEST.json", "GATE-EVIDENCE.json", "TECHNICAL-SCOPE.json", "TECHNICAL_RC.md",

@@ -172,14 +172,14 @@ class Early(unittest.TestCase):
     def test_only_local_rollback_can_select_rc2(self):
         target="debian-13-amd64"
         (self.root / "MB-Early.json").touch()
-        self.assertEqual(U["selection"](self.root,target,True)[2],651)
+        self.assertEqual(U["selection"](self.root,target,True)[2],652)
         (self.root / "repo").mkdir()
-        self.assertEqual(U["selection"](self.root,target)[2],651)
+        self.assertEqual(U["selection"](self.root,target)[2],652)
         legacy=U["selection"](self.root,target,True)
         self.assertEqual(legacy[2:],(649,"0.1.0-rc.2"))
         self.assertEqual(legacy[1].name,"MB-RC2-r649-debian-13-amd64.tar.gz")
         (self.root / "MB-Early-RC3.json").touch()
-        self.assertEqual(U["selection"](self.root,target,True)[2],651)
+        self.assertEqual(U["selection"](self.root,target,True)[2],652)
         release=(EARLY/"publish.sh").read_text()
         self.assertLess(release.index("pending=()"),release.index("docker push"))
         self.assertIn("MB-Early-RC3.json",release)
@@ -316,3 +316,30 @@ class Early(unittest.TestCase):
                 self.assertEqual((target/path).read_bytes(),b"fixture")
             else:
                 self.assertFalse((target/path).exists())
+
+    def test_pve_network_and_guest_identity(self):
+        import shutil
+        script = EARLY/"pve-guest.sh"
+        guest = script.read_text().split("systemctl start pve-cluster")[0]
+        self.assertIn("product=MB-PVE-LAB,serial=$GITHUB_SHA", (EARLY/"pve-lab.sh").read_text())
+        for check in ("product_serial", "MB-PVE-LAB", "mb.lab=$1", "--container",
+                      "/sys/class/net/*/device", "ip -j -d link show | isolated_links",
+                      'ip "$family" -j route show table all', "ip -j address show"):
+            self.assertIn(check,guest)
+        self.assertNotIn("ls /sys/class/net",guest)
+        if not (shutil.which("jq") and shutil.which("bash")):
+            self.skipTest("Requires jq and bash")
+        def isolated(links):
+            return subprocess.run(["bash",script,"--check-links"],input=json.dumps(links),
+                                  text=True,capture_output=True).returncode == 0
+        lo = dict(ifname="lo",link_type="loopback",flags=["LOOPBACK","UP"])
+        bond = dict(ifname="bond0",link_type="ether",linkinfo={"info_kind":"bond"},
+                    flags=["BROADCAST","MULTICAST","MASTER"],operstate="DOWN")
+        self.assertTrue(isolated([lo]))
+        self.assertTrue(isolated([lo,bond]))
+        for links in ([],[bond],[lo,lo],[dict(lo,flags=[])],[lo,{}],
+                      [dict(lo,flags="NOT_UP")],[lo,dict(lo,flags=[])],[lo,bond,bond],
+                      [lo,dict(bond,flags=["UP"])],[lo,dict(bond,master="br0")],
+                      [lo,dict(bond,ifname="eth0")],[lo,dict(bond,operstate="UNKNOWN")],
+                      [lo,dict(bond,linkinfo={"info_kind":"veth"})]):
+            self.assertFalse(isolated(links))

@@ -46,9 +46,9 @@ XZ_INPUTS = {
     },
 }
 PLATFORMS = {
-    "ubuntu-amd64": "multi-backup-rust-rc-0.1.0~rc3.r651+ubuntu24.04-amd64.deb",
-    "macos-arm64": "multi-backup-0.1.0-rc3-r651-macos-arm64.dmg",
-    "macos-x86_64": "multi-backup-0.1.0-rc3-r651-macos-x86_64.dmg",
+    "ubuntu-amd64": "multi-backup-rust-rc-0.1.0~rc3.r652+ubuntu24.04-amd64.deb",
+    "macos-arm64": "multi-backup-0.1.0-rc3-r652-macos-arm64.dmg",
+    "macos-x86_64": "multi-backup-0.1.0-rc3-r652-macos-x86_64.dmg",
     "windows-x64": "multi-backup-rust-preview-windows-x64.exe",
 }
 NOTICES = {

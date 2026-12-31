@@ -26,7 +26,7 @@ case "$AGENT_FORMAT" in
     install -m0644 docs/AGENTS_AFS_R039_EN.md "$stage/usr/local/share/multi-backup-agent/AGENT-README-EN.md"
     install -m0644 packaging/macos/multi-backup-agent.plist.example "$stage/usr/local/share/multi-backup-agent/launchagent.plist.example"
     out="packages/multi-backup-agent-preview-macos-$arch.pkg"
-    pkgbuild --root "$stage" --identifier eu.adsnet.multi-backup-agent.preview --version 0.1.0.651 --install-location / "$out"
+    pkgbuild --root "$stage" --identifier eu.adsnet.multi-backup-agent.preview --version 0.1.0.652 --install-location / "$out"
     test -s "$out"
     ;;
   deb)
@@ -43,7 +43,7 @@ case "$AGENT_FORMAT" in
     install -dm0755 "$stage/DEBIAN"
     cat > "$stage/DEBIAN/control" <<EOF
 Package: multi-backup-agent
-Version: 0.1.0~rc3.r651+deb$DEBIAN_VERSION
+Version: 0.1.0~rc3.r652+deb$DEBIAN_VERSION
 Section: admin
 Priority: optional
 Architecture: $DEBIAN_ARCH
@@ -53,7 +53,7 @@ Homepage: https://github.com/desalvo/multi-backup
 Description: Multi Backup native Rust agent development preview
  Agent disabled by default until TLS enrollment and admin approval.
 EOF
-    out="packages/multi-backup-agent_0.1.0~rc3.r651+deb$DEBIAN_VERSION"_"$DEBIAN_ARCH.deb"
+    out="packages/multi-backup-agent_0.1.0~rc3.r652+deb$DEBIAN_VERSION"_"$DEBIAN_ARCH.deb"
     dpkg-deb --build --root-owner-group "$stage" "$out"
     test "$(dpkg-deb --field "$out" Package)" = multi-backup-agent
     ! dpkg-deb --contents "$out" | grep -Ei 'python|pyinstaller|tkinter'

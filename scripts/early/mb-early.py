@@ -56,7 +56,7 @@ def selection(home, target, previous=False):
     current = home / "MB-Early-RC3.json"
     if previous and (home / "repo").is_dir() and legacy.is_file() and not current.exists():
         return legacy, home / ("MB-RC2-r649-" + target + ".tar.gz"), 649, "0.1.0-rc.2"
-    return current, home / ("MB-RC3-r651-" + target + ".tar.gz"), 651, "0.1.0-rc.3"
+    return current, home / ("MB-RC3-r652-" + target + ".tar.gz"), 652, "0.1.0-rc.3"
 
 
 def verify(home, bundle, fingerprint, target, floor=0):
@@ -156,7 +156,7 @@ def activate(fingerprint, target, rollback):
         stage = Path(temp)
         for name in ("MB-Early.gpg", "MB-Early-RC3.json", "MB-Early-RC3.json.asc"):
             download(stage, name, 1048576)
-        name = "MB-RC3-r651-" + target + ".tar.gz"
+        name = "MB-RC3-r652-" + target + ".tar.gz"
         archive = download(stage, name, 512*1024*1024)
         number = verify(stage, archive, fingerprint, target, floor)
         repo = stage / "repo"
