@@ -795,10 +795,14 @@ jobs:
           AGENT_EL: ${{ matrix.el }}
         run: |
           set -euo pipefail
-          dnf install -y dnf-plugins-core
-          dnf config-manager --set-enabled crb || dnf config-manager --set-enabled powertools || true
-          dnf install -y python3 rpm-build gcc gcc-c++ make findutils tar gzip git pkgconf-pkg-config systemd-rpm-macros openssl-devel cmake clang perl
-          command -v curl >/dev/null || dnf install -y curl-minimal
+          if [[ "$AGENT_DISTRO:$AGENT_EL" == rocky:10 ]]; then
+            bash scripts/ci/rocky10-build-deps.sh agent
+          else
+            dnf install -y dnf-plugins-core
+            dnf config-manager --set-enabled crb || dnf config-manager --set-enabled powertools || true
+            dnf install -y python3 rpm-build gcc gcc-c++ make findutils tar gzip git pkgconf-pkg-config systemd-rpm-macros openssl-devel cmake clang perl
+            command -v curl >/dev/null || dnf install -y curl-minimal
+          fi
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           source "$HOME/.cargo/env"
           bash scripts/package-rust-agent-unix.sh

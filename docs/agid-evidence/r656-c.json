@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-01",
+  "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione dei container di compilazione Rocky Linux 10 nella modifica rispetto a 0ca82f9a6fc3fd2f404584a389058fa022683c7f.",
+      "rationale": "Per C 5.2 e 5.2.2 la procedura verifica sistema, versione principale, architettura, utente e contesto del container. Nelle mie simulazioni la directory temporanea aveva modo 0700 e il file dei repository 0600. Il parametro reposdir vale per la singola invocazione di DNF. Per C 5.5, 5.6, 5.6.1 e 5.6.2 il nuovo profilo non avvia servizi né cambia le regole fra API e catalogo o la soglia di replica sincrona. I test delle regole di rete sono riusciti.",
+      "required": "Verificare il comportamento di DNF e la disponibilità dei quattro repository nei due container ospitati. Ripetere le verifiche di replica e isolamento previste dalla CI. Nessuna installazione Rocky è stata eseguita in questa revisione locale.",
+      "evidence": [
+        "deploy/replica-network.yaml",
+        "tests/test_replica_network.py",
+        "rust-server/src/cluster_durability.rs",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi per installare le dipendenze dei due profili desktop e agente.",
+      "rationale": "Per C 5.1 e 5.1.3 il processo privilegiato accetta un solo profilo fra due nomi fissi e compone gli argomenti da elenchi interni. I casi negativi respingono profili con opzioni aggiunte, utente ordinario, immagine o CPU diversa e runner non ammesso. Entrambi i job dipendono dal controllo di produzione e mantengono il permesso di lettura sui contenuti. Per C 5.5.1, 5.5.2 e 5.6 non cambia la separazione fra gateway, lettore e database. Restano limitate alla CLI isolata le quattro scritture AFS e iCloud.",
+      "required": "Consentire la fase amministrativa solo nei container monouso. Le variabili del job e il marcatore del container rilevano errori di contesto ma non autenticano immagine o runner. Ricontrollare la provenienza del job e le autorizzazioni prima di usare i risultati.",
+      "evidence": [
+        "deploy/replica-network.yaml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "scripts/qualification/evidence.py",
+        "tests/test_qualification_evidence.py",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Origine delle dipendenze, verifica TLS e firme dei pacchetti di compilazione.",
+      "rationale": "Per C 5.1, 5.1.4 e 5.2 ogni sezione impone HTTPS con verifica TLS, gpgcheck attivo, chiave locale e arresto per archivio indisponibile. Ho confrontato le impronte dei quattro indici primari locali con i rispettivi metadati e quelle dei due RPM rocky-repos e rocky-gpg-keys con gli indici. Vi compaiono tutti i 27 nomi di pacchetto richiesti, incluso curl. Per C 5.4 e 5.4.9 resta separata la procedura di aggiornamento Early con verifica della sequenza e ritorno esplicito alla revisione autorizzata.",
+      "required": "Verificare origine e impronta della chiave nell’immagine effettiva. La domanda di proprietà al database RPM non convalida i byte della chiave. Controllare le firme durante l’installazione e ispezionare i due RPM prodotti. I metadati locali non provano la risoluzione delle dipendenze né la fiducia per la stabile.",
+      "evidence": [
+        "scripts/early/mb-early.py",
+        "docs/EARLY_RC3.md",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di indisponibilità e sostituzione delle dipendenze fra immagine di base, archivio e compilatore.",
+      "rationale": "Per D 5.4, 5.6, 6.1 e 6.1.3 ho seguito i due percorsi dal job al processo DNF e ai controlli degli RPM. Per D 5.7, 6.3 e 6.4 considero alta la gravità di una dipendenza sostituita perché il pacchetto viene installato con privilegi amministrativi. Una mancata risposta blocca la compilazione e conserva la precedente versione. Ho verificato la propagazione di sei codici di uscita per ciascun profilo simulato. Ho eseguito 164 test Python in 21 suite senza errori o esclusioni. Dai due ZIP della r655 ho ricalcolato 118 operazioni per architettura, di cui 31 su modelli. Le 236 impronte di osservazione sono distinte e le 70 impronte originali coincidono con la matrice locale di produzione.",
+      "required": "Ripetere le prove su entrambi i target e i flussi completi sulla stessa revisione r656. L’immagine di base e il servizio HTTPS restano fonti fidate. Un indice compromesso o obsoleto richiede la sospensione della build e un nuovo controllo di provenienza. Il successo delle prove r655 non qualifica i nuovi RPM.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R655.md",
+        "scripts/qualification/evidence.py",
+        "tests/test_qualification_evidence.py",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Dati temporanei di DNF e pubblicazione dei soli risultati tecnici.",
+      "rationale": "Per D 5.8, 5.8.4 e 5.8.5 il file generato contiene nomi di repository, percorsi pubblici e riferimento alla chiave pubblica dell’immagine. I dodici casi simulati hanno eliminato la directory di lavoro anche dopo errori di installazione. I percorsi di caricamento dei pacchetti restano separati dalla configurazione temporanea. Per D 6.5 le osservazioni dei ruoli possono essere correlate tramite ciclo e impronte. I due rapporti esaminati mantengono fuori dai dati di ruolo profili privati, credenziali e contenuti recuperati. Il cambiamento non attribuisce diritti sui dati degli utenti.",
+      "required": "Limitare l’accesso ai log tecnici e scartare il container con cache e cronologia DNF anche se l’interruzione impedisce la pulizia ordinaria. Mantenere separati i tempi di conservazione dei risultati di laboratorio e degli archivi degli utenti.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "scripts/qualification/evidence.py",
+        "tests/test_qualification_evidence.py",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

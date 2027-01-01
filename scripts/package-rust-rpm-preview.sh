@@ -9,12 +9,16 @@ test "${VERSION_ID%%.*}" = "$RPM_EL"
 case "$RPM_DISTRO:$ID" in rocky:rocky|alma:almalinux) ;; *) exit 2 ;; esac
 root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 cd "$root"
-dnf install -y dnf-plugins-core
-dnf config-manager --set-enabled crb || dnf config-manager --set-enabled powertools || true
-# Minimal EL9 images include curl-minimal; installing the full curl
-# package conflicts with it and fails the otherwise valid RPM job.
-dnf install -y python3 rpm-build cpio gcc gcc-c++ make findutils tar gzip git pkgconf-pkg-config             libX11-devel libXi-devel libXcursor-devel libXrandr-devel libXinerama-devel             libxkbcommon-devel wayland-devel mesa-libGL-devel fuse3-devel fuse3
-command -v curl >/dev/null || dnf install -y curl-minimal
+if [[ "$RPM_DISTRO:$RPM_EL" == rocky:10 && ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+  bash scripts/ci/rocky10-build-deps.sh desktop
+else
+  dnf install -y dnf-plugins-core
+  dnf config-manager --set-enabled crb || dnf config-manager --set-enabled powertools || true
+  # Minimal EL9 images include curl-minimal; installing the full curl
+  # package conflicts with it and fails the otherwise valid RPM job.
+  dnf install -y python3 rpm-build cpio gcc gcc-c++ make findutils tar gzip git pkgconf-pkg-config             libX11-devel libXi-devel libXcursor-devel libXrandr-devel libXinerama-devel             libxkbcommon-devel wayland-devel mesa-libGL-devel fuse3-devel fuse3
+  command -v curl >/dev/null || dnf install -y curl-minimal
+fi
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
 source "$HOME/.cargo/env"
 cargo test --locked --manifest-path rust/Cargo.toml --lib

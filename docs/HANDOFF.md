@@ -1,5 +1,11 @@
 # Multi Backup - portable project handoff
 
+## r656 · [Rocky Linux 10 and role evidence / Rocky Linux 10 e prove dei ruoli](QUALIFICATION_R656.md)
+
+Both native Linux reports passed on r655. All 70 original module hashes matched the production matrix. Two later Rocky 10 installer jobs failed to obtain a BaseOS mirror. Test direct HTTPS repository access with the image signing key in disposable build containers. Recheck every required workflow from the same commit.
+
+Su r655 i 118 ruoli hanno superato le prove isolate su entrambe le architetture. Per ciascuna, 31 prove positive usano modelli di laboratorio. Nei container temporanei Rocky 10 verificare la compilazione dei due RPM con gli archivi HTTPS ufficiali e la chiave della distribuzione. Ripetere tutti i controlli sulla stessa revisione. Restano invariati i permessi sui servizi.
+
 ## r655 · [Offline qualification / Qualifica isolata](QUALIFICATION_R655.md)
 
 The r654 RC3 Early release passed both container restores. Local x86-64 trials now require positive data operations and refusals for all 118 restricted roles. Separate 87 original module operations from 31 modeled positives. Keep full CI, signed Linux evidence, service scope and stable release trust independent.

@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [5e3d610a839c2cca847d42dbb72c0fbddf8eed8f](https://github.com/desalvo/multi-backup/commit/5e3d610a839c2cca847d42dbb72c0fbddf8eed8f).
+Baseline source commit: [0ca82f9a6fc3fd2f404584a389058fa022683c7f](https://github.com/desalvo/multi-backup/commit/0ca82f9a6fc3fd2f404584a389058fa022683c7f).
 
-r655 adds per-role offline operations for all 118 restricted roles. Local x86-64 results cover 87 positives on published RC3 modules and 31 on separately built test models. Preserve all service restrictions.
+r656 uses the official HTTPS repositories directly in hosted Rocky 10 desktop and agent builds. Require the distribution signing key and a private, temporary DNF configuration.
 
-r654 passed Production CI, the integrated RC workflow, both PVE template restores and the laboratory Windows checks. RC3 was published on Early. Require fresh full CI and both native Linux reports on the new revision. No merge, service promotion, stable release or operator deployment.
+r655 passed the 118 offline operations on x86-64 and ARM64, including 31 modeled positives per target. Both Rocky 10 installers encountered unusable mirror lists after the production gate. Recheck full CI and all source-bound proofs. Preserve service limits, stable signing requirements and MB-58. No release or merge.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [Role results and Rocky Linux build verification](docs/QUALIFICATION_R656.md)
 
 - [Offline provider operations and scope](docs/QUALIFICATION_R655.md)
 

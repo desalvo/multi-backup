@@ -1,0 +1,209 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-01",
+  "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Argomenti e percorsi passati a DNF nelle due build Rocky 10.",
+      "rationale": "Per 6.1, 6.1.6 e 7.5 ho controllato la selezione del profilo, gli array di pacchetti, il percorso assoluto della chiave e i quattro URL costanti. Il nuovo script accetta un solo argomento, agent o desktop. Le prove Bash con DNF simulato hanno respinto il profilo con opzione aggiunta e confermato che nessun nome di pacchetto diventa un’opzione. La modifica non introduce input XML o SQL. Per 6.1.3, 7.5.9 e 6.1.7 ho rieseguito i controlli XML di libvirt e quelli Proxmox sulla separazione fra valori e istruzioni.",
+      "required": "Mantenere profili, canali e nomi dei pacchetti definiti nel repository. Verificare che entrambe le immagini di build accettino gli argomenti previsti.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorità per l’installazione delle dipendenze in CI e limiti di servizio conservati.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 ho verificato il vincolo al container Rocky 10 x86-64 dopo il controllo di produzione. Le prove escludono utente senza privilegi, sistema o architettura diversi, runner autogestito e marcatore del container assente. I controlli di ambiente riducono gli errori operativi, senza autenticare la macchina. Per 6.2 e 6.2.1.3 ho verificato che il trattamento delle sessioni e i permessi amministrativi restino invariati. Entrambi i rapporti r655 conservano le quattro scritture isolate di AFS e iCloud e zero promozioni.",
+      "required": "Riservare l’esecuzione privilegiata a immagini temporanee attendibili. Ripetere i dinieghi server e le prove di revoca tra repliche sul commit integrato.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/evidence.py",
+        "rust-server/src/dynamic_inventory.rs",
+        "tests/test_qualification_evidence.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi e materiale di fiducia del processo di installazione.",
+      "rationale": "Per 5.2.3 e 5.7 il nuovo uso dei privilegi è limitato alla preparazione del container. Le autorizzazioni della CI restano in lettura. Per 5.8, 5.8.1 e 6.3.4 lo script usa una chiave pubblica locale non vuota e richiede rocky-gpg-keys come pacchetto proprietario. Ho provato rifiuto per file mancante o vuoto, proprietario inatteso ed errore della query RPM. Il cambiamento non fornisce chiavi private o credenziali di pubblicazione. Il profilo GitHub pubblico conserva la separazione fra token e processi Git e LFS.",
+      "required": "Verificare la provenienza dell’immagine e il materiale di fiducia al suo interno. La proprietà rilevata tramite RPM non verifica autonomamente il contenuto della chiave. Tenere i segreti di rilascio fuori dal container.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py",
+        "rust/plugins/github/src/github_native.rs",
+        "tests/test_github_recovery_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Trasporto e verifica dei pacchetti nella configurazione temporanea Rocky.",
+      "rationale": "Per 5.8, 5.8.6, 6.3 e 6.3.1 ho ispezionato le quattro sezioni prodotte dal simulatore per ciascun profilo. Usano HTTPS con sslverify=1, gpgcheck=1 e la chiave locale, con errore obbligatorio per un archivio non disponibile. Ho confrontato le impronte dei quattro indici primari compressi disponibili localmente con i metadati corrispondenti. Il controllo riguarda la coerenza dei file. Il nuovo codice non aggiunge una firma indipendente dei metadati. I test su TLS e sulle ricevute di ciclo sono passati.",
+      "required": "Confermare in CI l’installazione con TLS verificato e le firme dei pacchetti. Verificare separatamente provenienza dell’immagine e fiducia per la stabile. Nessun errore di rete autorizza ad attenuare i controlli.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py",
+        "tests/test_ha_patrontls_config.py",
+        "tests/test_qualification_evidence.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Creazione e rimozione della configurazione DNF a uso esclusivo della singola invocazione.",
+      "rationale": "Per 5.6 e 6.4.6 il processo genera una directory privata con mktemp e passa reposdir solo al comando di installazione. Il codice non riscrive i file dei repository in /etc. Per 6.1, 6.4 e 6.4.5 ho misurato nel simulatore i permessi 0700 della directory e 0600 del file rocky.repo per entrambi i profili. Forzando l’uscita 42 di DNF, la shell ha restituito 42 e rimosso la directory in entrambi i casi. Anche il test con uscita 22 è riuscito. Il percorso di recupero degli archivi resta invariato.",
+      "required": "Eliminare comunque il container al termine del job. Il gestore EXIT non dimostra la pulizia dopo arresto forzato. Mantenere le prove di pubblicazione concorrente e ripresa su NTFS nei controlli nativi.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py",
+        "tests/test_windows_unix.py",
+        "tests/test_native_recovery_archive.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Errori osservabili e contenuto degli artefatti di compilazione e di laboratorio.",
+      "rationale": "Per 5.4 e 5.4.4 la procedura conserva il codice di uscita di DNF. La documentazione separa i due arresti Rocky r655 dai controlli precedenti riusciti. Per 6.4, 6.4.2, 6.6, 6.6.1 e 6.6.2 i nuovi URL non incorporano identità o token, il profilo non attiva la traccia dei comandi e le regole di caricamento non includono la directory DNF. Nei due ZIP dei ruoli r655 ho trovato soltanto verified.json. Ho rieseguito i controlli sugli artefatti riservati e sui campi inattesi.",
+      "required": "Controllare i registri effettivi dei due job RPM prima di riutilizzarli come evidenza. Conservare solo i risultati necessari e proteggere separatamente i registri privati.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py",
+        "scripts/qualification/evidence.py",
+        "tests/test_confidential_artifacts.py",
+        "tests/test_qualification_evidence.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti operativi dei job RPM e confini binari invariati.",
+      "rationale": "Per 5.3.5, 6.5 e 6.5.5 ho verificato che la versione principale e l’architettura siano confrontate con valori fissi, senza conversioni numeriche o nuove chiamate FFI. Per 5.5 ho verificato nei quattro indici locali la presenza di tutti i nomi richiesti, includendo curl fra le possibilità, 16 per agente e 22 per desktop. Questo non prova la risoluzione delle dipendenze. Per 6.4.4 il nuovo percorso usa una sola invocazione DNF, senza ciclo di tentativi dello script. Restano i limiti di 65 minuti per il desktop e 85 per l’agente. I limiti del broker ABI non cambiano.",
+      "required": "Confermare risoluzione, compilazione, tempi e ispezione dei due RPM nei container effettivi. Conservare le prove native sui limiti delle ricevute e sulla terminazione dei processi.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py",
+        "rust/src/dynamic_task.rs",
+        "rust/src/dynamic_plugins.rs",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Continuità dei controlli di recupero e attribuzione dei risultati alla revisione corretta.",
+      "rationale": "Per 5.1, 5.2.6 e 5.8.6 ho ricalcolato i risultati dei due ZIP Linux r655, tentativo 1, con le impronte originali tratte dalla matrice di produzione dello stesso commit. Ho verificato 70 corrispondenze e 236 osservazioni distinte. Per architettura risultano 87 esiti positivi originali, 31 su modelli, 443 rifiuti e 31 ulteriori dinieghi dei moduli originali. Per 6.1, 6.3, 6.4 e 6.4.5 restano invariati i controlli di integrità, consenso e mancata sostituzione. Ho rieseguito 152 prove Python distinte comprese le sette simulazioni Rocky. Questi risultati non attestano una build Rocky r656.",
+      "required": "Ripetere i due rapporti Linux, il recupero su due generazioni, le build RPM e i flussi completi sulla stessa revisione. Mantenere le 118 restrizioni, i requisiti di firma stabile e la gestione separata di MB-58. Nessuna autorizzazione alla pubblicazione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R656.md",
+        ".github/workflows/ci.yml",
+        "scripts/ci/rocky10-build-deps.sh",
+        "scripts/package-rust-rpm-preview.sh",
+        "tests/test_rocky10_build_deps.py",
+        "scripts/qualification/evidence.py",
+        "tests/test_qualification_evidence.py",
+        "tests/test_qualification_storage.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_verify_lab_pair.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

@@ -2,15 +2,25 @@
   "schema_version": "1.0",
   "repository": "desalvo/multi-backup",
   "work_branch": "feature/r423-independent-virtual-storage",
-  "baseline_source_commit": "5e3d610a839c2cca847d42dbb72c0fbddf8eed8f",
+  "baseline_source_commit": "0ca82f9a6fc3fd2f404584a389058fa022683c7f",
   "status": "active",
   "updated_at": "2027-01-01",
   "last_agent": "ChatGPT",
-  "summary": "r655 adds per-role offline operations for all 118 restricted roles. Local x86-64 results cover 87 positives on published RC3 modules and 31 on separately built test models. Preserve all service restrictions.",
+  "summary": "r656 uses the official HTTPS repositories directly in hosted Rocky 10 desktop and agent builds. Require the distribution signing key and a private, temporary DNF configuration.",
   "progress_percent": null,
   "progress_basis": "Use project role and evidence matrices; do not aggregate different denominators.",
-  "ci_status": "r654 passed Production CI, the integrated RC workflow, both PVE template restores and the laboratory Windows checks. RC3 was published on Early. Require fresh full CI and both native Linux reports on the new revision. No merge, service promotion, stable release or operator deployment.",
+  "ci_status": "r655 passed the 118 offline operations on x86-64 and ARM64, including 31 modeled positives per target. Both Rocky 10 installers encountered unusable mirror lists after the production gate. Recheck full CI and all source-bound proofs. Preserve service limits, stable signing requirements and MB-58. No release or merge.",
   "evidence": [
+    "https://github.com/desalvo/multi-backup/commit/0ca82f9a6fc3fd2f404584a389058fa022683c7f",
+    "https://github.com/desalvo/multi-backup/actions/runs/53132129712",
+    "https://github.com/desalvo/multi-backup/actions/runs/53132129764",
+    "https://github.com/desalvo/multi-backup/actions/runs/53132129876",
+    "https://github.com/desalvo/multi-backup/actions/runs/53132129764/job/164545926492",
+    "https://github.com/desalvo/multi-backup/actions/runs/53132129764/job/164545926501",
+    "https://github.com/desalvo/multi-backup/actions/runs/53132129764/job/164543894854",
+    "https://github.com/desalvo/multi-backup/actions/runs/53132129764/job/164543894913",
+    "docs/QUALIFICATION_R656.md",
+    "scripts/ci/rocky10-build-deps.sh",
     "https://github.com/desalvo/multi-backup/commit/5e3d610a839c2cca847d42dbb72c0fbddf8eed8f",
     "https://github.com/desalvo/multi-backup/actions/runs/52899735887",
     "https://github.com/desalvo/multi-backup/actions/runs/52899735996",
@@ -488,7 +498,8 @@
     "docs/QUALIFICATION_R646.md",
     "docs/QUALIFICATION_R647.md",
     "docs/EARLY_RC3.md",
-    "docs/QUALIFICATION_R655.md"
+    "docs/QUALIFICATION_R655.md",
+    "docs/QUALIFICATION_R656.md"
   ],
   "library_backup_filename": "Multi-Backup-HANDOFF-GitHub.md"
 }

@@ -815,13 +815,33 @@
   },
   {
     "id": "MB-11",
-    "status": "in_progress",
-    "title": "Review offline operations across all 118 restricted roles on both Linux architectures and recheck full CI, stable trust and MB-58. Keep service grants separate.",
+    "status": "done",
+    "title": "r655 passed offline operations for all 118 restricted roles on two native Linux architectures. Full CI and stable trust tracked by MB-12.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/0ca82f9a6fc3fd2f404584a389058fa022683c7f",
+      "https://github.com/desalvo/multi-backup/actions/runs/53132129712",
+      "docs/QUALIFICATION_R656.md",
       "docs/QUALIFICATION_R655.md",
       ".github/workflows/qualification-roles.yml",
       "scripts/qualification/evidence.py",
       "tests/test_qualification_evidence.py"
+    ]
+  },
+  {
+    "id": "MB-12",
+    "status": "in_progress",
+    "title": "Verify both Rocky Linux 10 installers, full CI and signed laboratory evidence on one revision. Resolve MB-58 and stable signing independently. Keep service scope unchanged.",
+    "evidence": [
+      "docs/QUALIFICATION_R656.md",
+      ".github/workflows/ci.yml",
+      "scripts/ci/rocky10-build-deps.sh",
+      "tests/test_rocky10_build_deps.py",
+      "https://github.com/desalvo/multi-backup/actions/runs/53132129764",
+      "https://github.com/desalvo/multi-backup/actions/runs/53132129876",
+      "https://github.com/desalvo/multi-backup/actions/runs/53132129764/job/164545926492",
+      "https://github.com/desalvo/multi-backup/actions/runs/53132129764/job/164545926501",
+      "https://github.com/desalvo/multi-backup/actions/runs/53132129764/job/164543894854",
+      "https://github.com/desalvo/multi-backup/actions/runs/53132129764/job/164543894913"
     ]
   }
 ]
