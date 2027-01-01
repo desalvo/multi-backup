@@ -8,6 +8,16 @@ Development preparation only. No application, subscription, public certificate, 
 
 Predisposizione sul ramo di sviluppo. Nessuna candidatura, firma pubblica, modifica alla RC3 già distribuita o pubblicazione stabile. La ricevuta collega commit, esecuzione, tentativo e impronte. Provare gli installer solo su macchine temporanee.
 
+## r659 · CI
+
+r659 corrects the r658 Windows lab metadata check. Accept only the exact Rust fields or Inno 6.7.1 space padding and require the four matching numeric product fields. The package under test stays at 0.1.0.658. No public signing or publication.
+
+La prima prova Windows si è fermata prima della firma. Il nuovo controllo ammette solo i campi esatti o il riempimento di Inno e richiede anche la versione numerica completa. Versione del pacchetto invariata. Nessuna candidatura o pubblicazione.
+
+See the [failed trial](https://github.com/desalvo/multi-backup/actions/runs/53181944109/job/164687450724), [engine fields](https://github.com/jrsoftware/issrc/blob/is-6_7_1/Projects/Res/Setup.version.rc), [loader fields](https://github.com/jrsoftware/issrc/blob/is-6_7_1/Projects/Res/SetupLdr.version.rc) and [in-place writes](https://github.com/jrsoftware/issrc/blob/is-6_7_1/Projects/Src/Compiler.ExeUpdateFunc.pas). Verify handling of the fixed-width fields with SignPath before activation. Keep the product restrictions in both configurations.
+
+Verificare anche la lettura dei campi a larghezza fissa con SignPath prima di abilitare la firma pubblica. Mantenere i vincoli sul prodotto nei due XML.
+
 ## Before onboarding / Prima dell’attivazione
 
 1. Review the [application](https://signpath.org/apply) with the repository owner. Supply the public repository, EUPL-1.2, release page, externally verifiable adoption, roles and MFA. Do not claim existing sponsorship. Obtain explicit Foundation acceptance for both project-specific Inno Setup engines. If excluded, redesign packaging before enabling signatures.

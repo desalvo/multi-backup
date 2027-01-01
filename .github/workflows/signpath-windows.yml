@@ -34,6 +34,7 @@ jobs:
       - name: Compile desktop, CLI and agent from this checkout
         shell: pwsh
         run: |
+          ./tests/signpath-version.ps1
           ./scripts/package-rust-windows-preview.ps1
           ./scripts/package-rust-agent-windows.ps1
       - name: Test two signing rounds with a disposable key and remove both installations
@@ -110,6 +111,7 @@ jobs:
       - name: Compile desktop, CLI and agent from this checkout
         shell: pwsh
         run: |
+          ./tests/signpath-version.ps1
           ./scripts/package-rust-windows-preview.ps1
           ./scripts/package-rust-agent-windows.ps1
       - run: ./scripts/ci/signpath.ps1 -Phase Prepare

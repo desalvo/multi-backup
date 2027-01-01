@@ -1,5 +1,11 @@
 # Security decisions for 0.1.0 / Decisioni di sicurezza per la 0.1.0
 
+## r659 · [Windows signing / Firma Windows](SIGNPATH.md)
+
+r659 corrects the r658 Windows lab metadata check. Accept only the exact Rust fields or Inno 6.7.1 space padding and require the four matching numeric product fields. The package under test stays at 0.1.0.658. No public signing or publication.
+
+La prima prova Windows si è fermata prima della firma. Il nuovo controllo ammette solo i campi esatti o il riempimento di Inno e richiede anche la versione numerica completa. Versione del pacchetto invariata. Nessuna candidatura o pubblicazione.
+
 ## r658 · Windows trust boundaries / Confini della firma Windows
 
 Protect signing authority, installer contents and network preferences. Reject unreviewed sources, substituted helpers, new paths, wrong leaf certificate and changed PE contents. Only dedicated submission jobs receive a scoped token. The owner approves each request and handles revocation. Test consent, origin and integrity before use. A matching inventory does not rule out a compromised compiler. Keep independent control over runner images, build inputs and trusted certificates.

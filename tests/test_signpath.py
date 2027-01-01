@@ -55,6 +55,16 @@ class Signing(unittest.TestCase):
             self.assertIn("InfoBeforeFile=", source)
         self.assertIn("PRODUCTVERSION 0,1,0,658", (ROOT / "packaging/windows/product.rc").read_text())
 
+    def test_both_builds_run_windows_version_regressions(self):
+        jobs = yaml.safe_load(FLOW.read_text("utf8"))["jobs"]
+        for job in ("lab", "prepare"):
+            script = jobs[job]["steps"][1]["run"]
+            self.assertLess(script.index("./tests/signpath-version.ps1"), script.index("package-rust-windows-preview"))
+        verifier = (ROOT / "scripts/ci/windows-version.ps1").read_text("utf8")
+        self.assertIn("if (!(Test-ProductMetadata $info))", verifier)
+        self.assertIn("Assert-Product $Path", PS)
+        self.assertIn("Assert-Product $file.FullName", PS)
+
     def test_exact_pe32_and_pe32plus_binding(self):
         for fmt in (0x10b, 0x20b):
             before, after = fixture(fmt, False), fixture(fmt, True)

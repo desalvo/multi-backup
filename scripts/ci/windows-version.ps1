@@ -14,9 +14,22 @@ function Build-VersionedProgram([string]$Manifest, [string]$Program) {
     Assert-Product $file
 }
 
+function Test-ProductMetadata($Info) {
+    # Inno 6.7.1 writes fixed-width ProductName and ProductVersion over ASCII
+    # spaces in Projects/Res/{Setup,SetupLdr}.version.rc. Accept only the
+    # literal pair or those exact fields. Also require the fixed PE version.
+    $name = 'Multi Backup'
+    $version = '0.1.0.658'
+    $exact = $name.Equals($Info.ProductName) -and $version.Equals($Info.ProductVersion)
+    $inno = $name.PadRight(60).Equals($Info.ProductName) -and $version.PadRight(50).Equals($Info.ProductVersion)
+    return ($exact -or $inno) -and $Info.ProductMajorPart -eq 0 -and $Info.ProductMinorPart -eq 1 -and
+        $Info.ProductBuildPart -eq 0 -and $Info.ProductPrivatePart -eq 658
+}
+
 function Assert-Product([string]$Path) {
-    $info = (Get-Item -LiteralPath $Path -ErrorAction Stop).VersionInfo
-    if ($info.ProductName -cne 'Multi Backup' -or $info.ProductVersion -cne '0.1.0.658') {
-        throw 'Unexpected Windows product name or version'
+    $file = Get-Item -LiteralPath $Path -ErrorAction Stop
+    $info = $file.VersionInfo
+    if (!(Test-ProductMetadata $info)) {
+        throw "Unexpected Windows product name or version for $($file.Name) (lengths $(([string]$info.ProductName).Length), $(([string]$info.ProductVersion).Length))"
     }
 }

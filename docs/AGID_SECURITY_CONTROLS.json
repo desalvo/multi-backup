@@ -194,15 +194,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r658-a.json",
-        "record_sha256": "e408d64496ee1ecab5d9ab01b5822c148c90a5f346d900e16bd11328e530f2fd",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Ho confrontato la politica pubblica, gli avvisi di installazione e i controlli operativi con i ruoli di chi realizza, verifica e distribuisce la candidata. Il titolare revisiona le modifiche, autorizza ogni richiesta e gestisce gli incidenti. Il servizio di CI ha il solo compito di invio. Il desktop richiede una preferenza booleana salvata ed esclude il consenso ereditato dalle impostazioni precedenti. Il server conserva la scelta esplicita, parte disattivato in sua assenza e riserva le modifiche a una sessione amministrativa con controlli di origine e CSRF. L’agente non si iscrive automaticamente. La nuova firma riguarda il pacchetto Windows e lascia invariata l’autorità dei moduli. Superate le 27 prove mappate."
+        "record": "docs/agid-evidence/r659-a.json",
+        "record_sha256": "fd6a60b49cd5a3a2a2d195095091e895a74b7e76d53f3f2c1cc69e823f111183",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Ho confrontato la politica pubblica, gli avvisi di installazione e i controlli operativi con i ruoli di chi realizza, verifica e distribuisce la candidata. Il titolare revisiona le modifiche, autorizza ogni richiesta e gestisce gli incidenti. Il servizio di CI ha il solo compito di invio. Il desktop richiede una preferenza booleana salvata ed esclude il consenso ereditato dalle impostazioni precedenti. Il server conserva la scelta esplicita, parte disattivato in sua assenza e riserva le modifiche a una sessione amministrativa con controlli di origine e CSRF. L’agente non si iscrive automaticamente. La nuova firma riguarda il pacchetto Windows e lascia invariata l’autorità dei moduli. Il manutentore deve confrontare nei sette eseguibili il prodotto e la versione numerica completa 0.1.0.658, invariata nella correzione r659. Superate le 28 prove mappate."
       }
     },
     {
@@ -441,15 +442,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r658-a.json",
-        "record_sha256": "e408d64496ee1ecab5d9ab01b5822c148c90a5f346d900e16bd11328e530f2fd",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Ho ricalcolato il digest, controllato le sezioni del PDF A verificato e riesaminato la provenienza delle CI 53159372704 e 53159372972, entrambe riuscite al primo tentativo sulla r657. Il resoconto integrato esclude esplicitamente la certificazione stabile e la verifica della firma pubblica. Il nuovo percorso manuale richiede lo stesso commit approvato su ramo protetto e controlla evento, ramo, percorso, SHA ed esito delle tre esecuzioni. Il segreto è confinato alle due richieste in ambiente protetto senza checkout. Le prove respingono anche rapporti con sorgente diversa. Superati i 41 test mappati."
+        "record": "docs/agid-evidence/r659-a.json",
+        "record_sha256": "fd6a60b49cd5a3a2a2d195095091e895a74b7e76d53f3f2c1cc69e823f111183",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Ho ricalcolato il digest, controllato le sezioni del PDF A verificato e letto il log del job 164687450724. L’esecuzione 53181944109 ha compilato con Inno Setup 6.7.1 e si è fermata al controllo del prodotto, prima di emettere la ricevuta. I due invii esterni sono stati saltati. Le altre CI r658, 53181944113 e 53181944227, risultavano ancora in attesa al controllo. Il nuovo percorso manuale richiede lo stesso commit approvato su ramo protetto e controlla evento, ramo, percorso, SHA ed esito delle tre esecuzioni. Il segreto è confinato alle due richieste in ambiente protetto senza checkout. Le prove respingono anche rapporti con sorgente diversa. Superati i 42 test mappati."
       }
     },
     {
@@ -746,15 +748,16 @@
         "scripts/ci/windows-version.ps1",
         "scripts/package-rust-agent-windows.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r658-a.json",
-        "record_sha256": "e408d64496ee1ecab5d9ab01b5822c148c90a5f346d900e16bd11328e530f2fd",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Ho riesaminato i tre rapporti r632 sulla conservazione delle copie nel client, sulla revoca delle sessioni tra repliche e sui dinieghi prima dell’avvio dei moduli. Il nuovo consenso riguarda le richieste di versione. Il percorso di firma controlla i nomi ammessi, confronta il contenuto PE e verifica separatamente identità e fiducia con Windows. Ho controllato il lettore PE32 e PE32+ su quattro eseguibili storici RC3 con impronte riscontrate su GitHub, senza eseguirli. Le prove locali respingono sostituzioni, firme strutturalmente incomplete, file aggiunti o mancanti e cambi nelle dipendenze. Superate le 96 prove mappate, le otto dedicate a SignPath e la verifica del workflow con actionlint."
+        "record": "docs/agid-evidence/r659-a.json",
+        "record_sha256": "fd6a60b49cd5a3a2a2d195095091e895a74b7e76d53f3f2c1cc69e823f111183",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Ho riesaminato i tre rapporti r632 sulla conservazione delle copie nel client, sulla revoca delle sessioni tra repliche e sui dinieghi prima dell’avvio dei moduli. Gli stessi confini e le scelte di rete restano invariati. Nei sorgenti is-6_7_1 ho verificato i due modelli di risorse e la scrittura in loco dei valori di prodotto. Il riempimento con spazi spiega il possibile rifiuto della r658, il cui log non mostra i campi effettivi. Su PowerShell in Linux ho eseguito le regressioni e verificato separatamente 25 combinazioni di lunghezze. Passano soltanto la coppia letterale e quella di 60 e 50 caratteri con parti numeriche corrette. Restano distinti il confronto dei byte PE e la fiducia Authenticode. Superate le 96 prove mappate, le nove dedicate a SignPath e la verifica con actionlint."
       }
     },
     {
@@ -938,15 +941,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r658-a.json",
-        "record_sha256": "e408d64496ee1ecab5d9ab01b5822c148c90a5f346d900e16bd11328e530f2fd",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Ho controllato entrambi i manifesti Python, il controllo dell’uso diretto e i riscontri pubblici di PyPI e GitHub per GHSA-rr9w-vmjp-9cg9. Alla verifica Pillow 13.0.0 rimane interessato e manca una versione corretta. L’analisi locale non ha trovato uso diretto. Il contenitore Windows riproducibile, la wheel e la licenza coincidono con le impronte esaminate. Il percorso manuale blocca la wheel prima delle richieste. I due audit devono concordare sull’unico avviso ammesso. Le 18 prove mappate coprono anche nuova versione, avviso aggiuntivo, correzione e scadenza."
+        "record": "docs/agid-evidence/r659-a.json",
+        "record_sha256": "fd6a60b49cd5a3a2a2d195095091e895a74b7e76d53f3f2c1cc69e823f111183",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Ho controllato entrambi i manifesti Python, il controllo dell’uso diretto e i riscontri pubblici di PyPI e GitHub per GHSA-rr9w-vmjp-9cg9. Alla verifica Pillow 13.0.0 rimane interessato e manca una versione corretta. L’analisi locale non ha trovato uso diretto. Il contenitore Windows riproducibile, la wheel e la licenza coincidono con le impronte esaminate. Il percorso manuale blocca la wheel prima delle richieste. I due audit devono concordare sull’unico avviso ammesso. La correzione r659 non modifica audit o condizioni di arresto. Le 18 prove mappate coprono anche nuova versione, avviso aggiuntivo, correzione e scadenza."
       }
     },
     {
@@ -1192,15 +1196,16 @@
         "scripts/ci/windows-version.ps1",
         "scripts/package-rust-agent-windows.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r658-a.json",
-        "record_sha256": "e408d64496ee1ecab5d9ab01b5822c148c90a5f346d900e16bd11328e530f2fd",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Ho verificato le impronte dei cinque ZIP di Actions della prova 53159372972 usati per confrontare la distinta con inventari Windows, OCI, LXC e matrice Linux. Concordano 180 moduli, i 16 file Windows e tre font, 97 elementi OCI e 168 e 160 voci dei due sistemi LXC, inclusi age e age-keygen. Le 555 dipendenze Rust dei tre lockfile e le 16 wheel corrispondono alle dichiarazioni e impronte registrate. Le 434 dipendenze di desktop e core comprendono altri sistemi. Per il grafo Windows ho riscontrato separatamente 269 archivi Rust e i relativi avvisi. Ho verificato anche gli archivi di age, gh e Git LFS, i quattro programmi, le copie delle licenze e la DLL estratta da Mesa 26.3.0. Il nuovo confronto ammette nel pacchetto le sole sostituzioni previste dei tre programmi firmati. Superate le 135 prove mappate."
+        "record": "docs/agid-evidence/r659-a.json",
+        "record_sha256": "fd6a60b49cd5a3a2a2d195095091e895a74b7e76d53f3f2c1cc69e823f111183",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Ho verificato le impronte dei cinque ZIP di Actions della prova 53159372972 usati per confrontare la distinta con inventari Windows, OCI, LXC e matrice Linux. Concordano 180 moduli, i 16 file Windows e tre font, 97 elementi OCI e 168 e 160 voci dei due sistemi LXC, inclusi age e age-keygen. Le 555 dipendenze Rust dei tre lockfile e le 16 wheel corrispondono alle dichiarazioni e impronte registrate. Le 434 dipendenze di desktop e core comprendono altri sistemi. Per il grafo Windows ho riscontrato separatamente 269 archivi Rust e i relativi avvisi. Ho verificato anche gli archivi di age, gh e Git LFS, i quattro programmi, le copie delle licenze e la DLL estratta da Mesa 26.3.0. Il nuovo confronto ammette nel pacchetto le sole sostituzioni previste dei tre programmi firmati. Il nuovo controllo r659 delle risorse non modifica dipendenze o XML e non accetta una versione numerica diversa. Superate le 136 prove mappate."
       }
     },
     {
@@ -1462,15 +1467,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r658-b.json",
-        "record_sha256": "f74a9ae6566da47c1f81c1dd0d29467f2fbc66fe4c17041d3aa7b3dc74e7e044",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Per 6.1, 6.1.6 e 7.5 ho confrontato i due elenchi XML con i cinque eseguibili interni e i due installer. L’inventario rifiuta membri aggiunti o mancanti, percorsi imprevisti e sostituzioni. Ho eseguito il controllo Bash e jq con risposte locali. Un insieme coerente ha superato la verifica di origine e quattordici varianti di parametri e risposte sono state respinte. Gli ID sono numerici e i valori passano tramite ambiente e argomenti distinti. Per 6.1.3 e 7.5.9 ho controllato la lettura delle configurazioni con defusedxml e rieseguito i casi libvirt contro DTD ed entità. Per 6.1.7 le prove Proxmox separano il valore testimone dalle due query previste e rifiutano testo SQL estraneo prima di SSH."
+        "record": "docs/agid-evidence/r659-b.json",
+        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Per 6.1, 6.1.6 e 7.5 ho verificato i modelli di Setup e SetupLdr e la sovrascrittura dei campi in Inno 6.7.1. I campi di 60 e 50 caratteri conservano gli spazi ASCII finali. La funzione confronta le coppie per intero ed esige anche le quattro componenti numeriche 0, 1, 0 e 658. Oltre allo script di regressione ho provato altre combinazioni di lunghezze e caratteri di riempimento. Solo le due coppie attese sono state accettate e 32 varianti respinte. Restano fissi i cinque nomi interni e i due installer. Per 6.1.3 e 7.5.9 ho ricontrollato la lettura XML con defusedxml e i casi libvirt contro DTD ed entità. Per 6.1.7 ho rieseguito i test Proxmox che separano le due query dal valore testimone e respingono SQL estraneo."
       }
     },
     {
@@ -1731,15 +1737,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r658-b.json",
-        "record_sha256": "f74a9ae6566da47c1f81c1dd0d29467f2fbc66fe4c17041d3aa7b3dc74e7e044",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Per 5.7, 5.7.1 e 5.7.5 il push completo conduce al laboratorio. L’invio richiede attore e promotore previsti, primo tentativo, ramo protetto, revisione esatta, opzioni esplicite e tre esecuzioni riuscite sulla medesima origine. Ho verificato il rifiuto della wheel MB-58 presente. Il flusso non dispone di permessi di pubblicazione. Per 6.2 e 6.2.1.3 ho esaminato la revoca condivisa fra repliche con cache residua, la separazione fra siti, il divieto di ripristino per il lettore e la verifica di sessione amministrativa, origine e token CSRF per modificare gli avvisi. La prova locale di revoca del permesso conserva la titolarità dei dati."
+        "record": "docs/agid-evidence/r659-b.json",
+        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Per 5.7, 5.7.1 e 5.7.5 le nuove prove precedono entrambe le compilazioni e non entrano nei job di invio. La r658 si è fermata prima della firma, quindi non può soddisfare il controllo delle tre esecuzioni riuscite sulla medesima revisione. Ho rieseguito il controllo Bash e jq su dati locali. Una terna coerente ha superato la verifica di origine, quattordici varianti sono state respinte e MB-58 continua a bloccare la procedura. Restano obbligatori attori previsti, primo tentativo, ramo protetto e opzioni esplicite. Per 6.2 e 6.2.1.3 ho ricontrollato separazione dei siti, revoca condivisa fra repliche, limitazioni del lettore e controllo di sessione amministrativa, origine e token CSRF per gli avvisi."
       }
     },
     {
@@ -2001,15 +2008,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r658-b.json",
-        "record_sha256": "f74a9ae6566da47c1f81c1dd0d29467f2fbc66fe4c17041d3aa7b3dc74e7e044",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Per 5.2.3 e 5.7 solo le due azioni di invio fissate per commit ricevono il token SignPath nell’ambiente dedicato. I relativi job non eseguono checkout o script del progetto. Il controllo delle esecuzioni usa credenziali di lettura. Per 5.8, 5.8.1 e 6.3.4 il laboratorio genera una chiave non esportabile di un giorno sul runner temporaneo. I due blocchi di pulizia rimuovono la fiducia locale e la chiave anche dopo un errore ordinario. Ho provato il rifiuto dei vault in chiaro e dei percorsi con alias e verificato che nel profilo pubblico la credenziale è assegnata a gh e rimane assente dall’ambiente Git ereditato da LFS."
+        "record": "docs/agid-evidence/r659-b.json",
+        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Per 5.2.3 e 5.7 il nuovo test opera su valori sintetici senza credenziali prima della compilazione. Solo le due azioni di invio fissate per commit possono ricevere il token SignPath dell’ambiente dedicato. Il loro job non esegue checkout o script locali. Per 5.8, 5.8.1 e 6.3.4 la chiave temporanea non esportabile di un giorno viene creata soltanto dopo le verifiche di ingresso. Le sezioni di pulizia rimuovono la fiducia locale e la chiave. La prova r658 interrotta non dimostra tale rimozione. Ho riconfermato i rifiuti del vault in chiaro e dei percorsi con alias e verificato che nel profilo pubblico la credenziale resta riservata a gh, senza passare a Git o LFS."
       }
     },
     {
@@ -2271,15 +2279,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r658-b.json",
-        "record_sha256": "f74a9ae6566da47c1f81c1dd0d29467f2fbc66fe4c17041d3aa7b3dc74e7e044",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Per 5.8 e 5.8.6 ho eseguito le prove PE32 e PE32+ sui campi modificabili e sui rifiuti di troncamento e sostituzione. Il confronto esclude solo checksum, directory dei certificati, allineamento e certificato nei limiti previsti. Windows deve verificare tutte le firme, prodotto, versione e impronta SHA-256 del certificato. Fuori dal laboratorio servono inoltre marca temporale e nome del firmatario. Per 6.3 e 6.3.1 ho provato il client Rust su loopback. La CA estranea è stata respinta prima della richiesta HTTP e la CA esplicita ha consentito la lettura. Ho ripetuto i rifiuti di replay, alterazione, sequenza corrotta e chiave age errata. Ho controllato la verifica della prova dell’agente prima della registrazione della sequenza."
+        "record": "docs/agid-evidence/r659-b.json",
+        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Per 5.8 e 5.8.6 il pacchetto resta 0.1.0.658. La nuova verifica richiede sia la coppia testuale ammessa sia i quattro numeri del prodotto. Ho controllato il suo uso prima e dopo gli scambi e rieseguito i casi PE32 e PE32+ contro sostituzioni e troncamenti. Restano indipendenti confronto dei byte, verifica di tutte le firme, impronta del certificato e, nel percorso pubblico, nome del firmatario e marca temporale. Per 6.3 e 6.3.1 la prova Rust su loopback ha respinto una CA estranea prima di HTTP e accettato quella esplicita. Ho verificato la precedenza del controllo della prova dell’agente sulla registrazione della sequenza e il rifiuto di replay, alterazione, sequenza corrotta e identità age errata."
       }
     },
     {
@@ -2522,15 +2531,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r658-b.json",
-        "record_sha256": "f74a9ae6566da47c1f81c1dd0d29467f2fbc66fe4c17041d3aa7b3dc74e7e044",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Per 5.6 e 6.1 gli strumenti ammessi sono estratti sotto nomi fissi e creati in esclusiva. Per 6.4, 6.4.5 e 6.4.6 l’inventario respinge punti di reindirizzamento e file estranei, confronta l’identità del file aperto e ricontrolla dimensione e data dopo la lettura. Le verifiche successive confrontano le impronte prima del confezionamento e dopo l’installazione. Il desktop salva tramite creazione esclusiva, sincronizzazione e rinomina, con rimozione del temporaneo in caso di errore. Ho ripetuto le prove di link, concorrenza sulla destinazione, annullamento della copia e ripristino della versione portabile dopo un controllo fallito."
+        "record": "docs/agid-evidence/r659-b.json",
+        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Per 5.6 e 6.1 il verificatore legge VersionInfo dal percorso letterale previsto e il test usa campi in memoria senza creare file di staging. Nessun nome ricavato dai metadati viene usato come percorso. Per 6.4, 6.4.5 e 6.4.6 l’inventario mantiene esclusione di punti di reindirizzamento e file estranei, controllo dell’identità aperta, dimensione e data e confronti fra fasi. Le preferenze usano creazione esclusiva, sincronizzazione e rinomina. Ho ripetuto i rifiuti dei link, della destinazione creata in concorrenza e dell’interruzione della copia e la prova di recupero della versione portabile dopo un controllo fallito."
       }
     },
     {
@@ -2765,15 +2775,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r658-b.json",
-        "record_sha256": "f74a9ae6566da47c1f81c1dd0d29467f2fbc66fe4c17041d3aa7b3dc74e7e044",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Per 5.4 e 5.4.4 ho controllato l’avviso prima dell’installazione e provato il salvataggio del consenso, la successiva revoca e il caricamento senza preferenze. Solo il booleano esplicito nel formato nativo abilita la verifica al successivo avvio del desktop. La migrazione scarta il campo e la scelta del canale da sola non avvia la richiesta. Il server conserva la scelta salvata e parte disabilitato se manca il file. Per 6.4, 6.4.2, 6.6, 6.6.1 e 6.6.2 ho esaminato campioni sintetici e schema delle ricevute. Il laboratorio esporta per tre giorni inventario e controlli con identificativi della compilazione e impronte. Non vi figurano token, archivi personali o chiavi private. I test sugli artefatti riservati sono riusciti."
+        "record": "docs/agid-evidence/r659-b.json",
+        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Per 5.4 e 5.4.4 l’errore identifica il nome del file e le due lunghezze rilevate senza riportare i testi delle risorse o il percorso completo. Ho rieseguito le prove del consenso. Solo il booleano esplicito nelle preferenze native abilita il controllo al successivo avvio. Il formato precedente non concede il consenso e il server mantiene le scelte salvate con impostazione iniziale disabilitata. Per 6.4, 6.4.2, 6.6, 6.6.1 e 6.6.2 ho ricontrollato lo schema delle ricevute e le prove sintetiche degli artefatti riservati. Il laboratorio prevede solo inventario e rapporti di controllo per tre giorni, con impronte e dati della compilazione. La r658 non ha prodotto una ricevuta positiva della firma."
       }
     },
     {
@@ -3004,15 +3015,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r658-b.json",
-        "record_sha256": "f74a9ae6566da47c1f81c1dd0d29467f2fbc66fe4c17041d3aa7b3dc74e7e044",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Per 5.3.5, 5.5, 6.5 e 6.5.5 il lettore controlla gli offset e la disponibilità dei campi prima delle letture. Ogni file è limitato a 128 MiB e la tabella del certificato a 1 MiB. Ho provato formati non riconosciuti, dimensioni incoerenti e dati in coda. La revisione non aggiunge blocchi Rust unsafe. Per 6.4 e 6.4.4 ho esaminato le soglie curl, i termini dei job, il limite di 128 KiB per le preferenze e quello di 2 MiB per i metadati di versione. Il protocollo dei moduli mantiene 64 KiB per richiesta e ricevuta e prevede la terminazione del gruppo di processi. Sono riuscite le prove di decodifica limitata, decompressione, cancellazione e processo silenzioso."
+        "record": "docs/agid-evidence/r659-b.json",
+        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Per 5.3.5, 5.5, 6.5 e 6.5.5 PadRight si applica alle due costanti e utilizza larghezze fisse. I dati del file non determinano né la dimensione del riempimento né conversioni aritmetiche. I test rifiutano anche singole componenti numeriche alterate. Ho ricontrollato i limiti del lettore PE prima di ogni accesso, la soglia per file di 128 MiB e quella di 1 MiB per i certificati. Per 6.4 e 6.4.4 restano i termini dei job e dei download e le soglie di 64 KiB per richiesta e ricevuta dei moduli. Ho rieseguito le prove di decodifica limitata, decompressione, cancellazione e processo silenzioso e ricontrollato la terminazione del gruppo di processi."
       }
     },
     {
@@ -3355,15 +3367,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r658-b.json",
-        "record_sha256": "f74a9ae6566da47c1f81c1dd0d29467f2fbc66fe4c17041d3aa7b3dc74e7e044",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Per 5.1, 5.2.6 e 5.8.6 i controlli Windows confrontano i programmi restituiti con quelli iniziali e verificano componenti, disinstallatori e file installati prima della rimozione. Il laboratorio usa percorsi nuovi e non avvia l’agente registrandolo su servizi. Per 6.1, 6.3, 6.4 e 6.4.5 ho ripetuto la prova locale di backup cifrato e recupero Dropbox con age 1.4.0 verificato. Revisione errata, alterazione e destinazione occupata sono state respinte. Le modifiche locali e le impronte dell’originale sono rimaste integre al secondo ripristino in una cartella nuova. Le cinque prove FC, iSCSI, LVM e NVMe-oF su file temporanei hanno confermato il rifiuto della sovrascrittura e, per l’immagine FC, della chiave errata."
+        "record": "docs/agid-evidence/r659-b.json",
+        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Per 5.1, 5.2.6 e 5.8.6 la prova r658 si è interrotta prima della firma. La correzione cambia la lettura dei metadati e lascia invariati i controlli dei componenti restituiti, dei disinstallatori e delle copie installate in directory nuove. Non estende l’accesso agli archivi. Per 6.1, 6.3, 6.4 e 6.4.5 ho verificato su file isolati il recupero cifrato Dropbox con age 1.4.0, il rifiuto di revisione errata, alterazione e destinazione occupata e la conservazione delle modifiche locali e delle impronte dopo il ripristino in una directory nuova. I casi FC, iSCSI, LVM e NVMe-oF confermano il divieto di sovrascrittura. L’immagine FC respinge anche l’identità errata."
       }
     },
     {
@@ -3586,15 +3599,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r658-c.json",
-        "record_sha256": "f66c2aa6d4a5a80b1cdf5ff5e18cda1a1c396bf5acb8dd0eb1c7f39ea6859540",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Ho verificato l’isolamento di catalogo e repliche. La rete ammette dal gateway il servizio previsto e limita l’uscita del server a DNS e PostgreSQL. La barriera di durabilità richiede repliche distinte in streaming con TLS e applicazione del WAL fino alla posizione richiesta entro il termine previsto. Il test locale di isolamento del database è passato. Il desktop usa i privilegi dell’utente. L’agente richiede elevazione ma l’installer lascia inattivo il servizio. La prova della firma è confinata al runner Windows ospitato. La chiave temporanea non esportabile appartiene all’utente e il blocco finale rimuove sia la fiducia locale della macchina sia la chiave."
+        "record": "docs/agid-evidence/r659-c.json",
+        "record_sha256": "30166917c3e8649298e60887ce80515b055c3a43c670265af3121c5f7f575669",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Ho verificato l’isolamento di catalogo e repliche. La rete ammette dal gateway il servizio previsto e limita l’uscita del server a DNS e PostgreSQL. La barriera di durabilità richiede repliche distinte in streaming con TLS e applicazione del WAL fino alla posizione richiesta entro il termine previsto. Il test locale di isolamento del database è passato. Il desktop usa i privilegi dell’utente. L’agente richiede elevazione ma l’installer lascia inattivo il servizio. La prova della firma è confinata al runner Windows ospitato. La chiave temporanea non esportabile appartiene all’utente e il blocco finale rimuove sia la fiducia locale della macchina sia la chiave. La nuova prova dei metadati avviene prima della compilazione, senza installare fiducia o avviare programmi da autenticare."
       }
     },
     {
@@ -3789,15 +3803,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r658-c.json",
-        "record_sha256": "f66c2aa6d4a5a80b1cdf5ff5e18cda1a1c396bf5acb8dd0eb1c7f39ea6859540",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Il modello Helm restringe l’ingresso al gateway selezionato per namespace e pod. Il lettore isolato richiede archivio di sola lettura e non accetta esposizione diretta o servizi delegati. Ho eseguito le prove di segmentazione delle repliche. Nel flusso Windows il push abilita solo la prova locale. Per la richiesta esterna servono avvio manuale del titolare, riferimento protetto, revisione dell’identico commit, consensi espliciti e tre esecuzioni concluse con successo. Il token è limitato ai due passi SignPath nell’ambiente dedicato, senza checkout né comandi del progetto. Le autorizzazioni GitHub sono di lettura e il flusso non pubblica release."
+        "record": "docs/agid-evidence/r659-c.json",
+        "record_sha256": "30166917c3e8649298e60887ce80515b055c3a43c670265af3121c5f7f575669",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Il modello Helm restringe l’ingresso al gateway selezionato per namespace e pod. Il lettore isolato richiede archivio di sola lettura e non accetta esposizione diretta o servizi delegati. Ho eseguito le prove di segmentazione delle repliche. Nel flusso Windows il push abilita solo la prova locale. Per la richiesta esterna servono avvio manuale del titolare, riferimento protetto, revisione dell’identico commit, consensi espliciti e tre esecuzioni concluse con successo. Il token è limitato ai due passi SignPath nell’ambiente dedicato, senza checkout né comandi del progetto. Le autorizzazioni GitHub sono di lettura e il flusso non pubblica release. La r659 esegue le stesse prove PowerShell nelle due fasi di compilazione prive del token SignPath."
       }
     },
     {
@@ -4017,15 +4032,16 @@
         "scripts/ci/windows-version.ps1",
         "scripts/package-rust-agent-windows.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r658-c.json",
-        "record_sha256": "f66c2aa6d4a5a80b1cdf5ff5e18cda1a1c396bf5acb8dd0eb1c7f39ea6859540",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Ho riscontrato le impronte di age, gh, della wheel Pillow e della sua licenza sui download verificati e confrontato le dichiarazioni Rust con i lockfile. L’inventario viene riconciliato anche dopo il confezionamento. I due scambi separano programmi e disinstallatori dai setup. Il confronto del contenuto PE consente solo gli adattamenti previsti per la firma. Windows deve inoltre accettare la firma e il certificato previsto e, nel percorso pubblico, il marcatempo e l’identità della Foundation. Il laboratorio Windows prevede una chiave RSA temporanea a 3072 bit e una modifica intenzionale del file. I test locali di catalogo hanno verificato scadenza, revoca, rifiuto delle regressioni e controllo dei byte del pacchetto. Ho verificato in locale il recupero del programma portatile dopo un controllo di avvio fallito e gli otto test di preparazione SignPath. Il blocco della wheel MB-58 resta attivo per il percorso pubblico."
+        "record": "docs/agid-evidence/r659-c.json",
+        "record_sha256": "30166917c3e8649298e60887ce80515b055c3a43c670265af3121c5f7f575669",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Ho riscontrato le impronte di age, gh, della wheel Pillow e della sua licenza sui download verificati e confrontato le dichiarazioni Rust con i lockfile. L’inventario viene riconciliato anche dopo il confezionamento. I due scambi separano programmi e disinstallatori dai setup. Il confronto del contenuto PE consente solo gli adattamenti previsti per la firma. Windows deve inoltre accettare la firma e il certificato previsto e, nel percorso pubblico, il marcatempo e l’identità della Foundation. Il laboratorio Windows prevede una chiave RSA temporanea a 3072 bit e una modifica intenzionale del file. I test locali di catalogo hanno verificato scadenza, revoca, rifiuto delle regressioni e controllo dei byte del pacchetto. Ho verificato in locale il recupero del programma portatile dopo un controllo di avvio fallito e i nove test di preparazione SignPath. Il blocco della wheel MB-58 resta attivo per il percorso pubblico. La r658 si era fermata prima della firma. Per la r659 ho confrontato i due modelli di risorse di Inno Setup 6.7.1 e la scrittura in memoria di Compiler.ExeUpdateFunc.pas con Test-ProductMetadata. La prova in PowerShell ammette la coppia letterale o quella a spazi ASCII di 60 e 50 caratteri. Richiede anche tutti e quattro i numeri del prodotto 0.1.0.658 e rifiuta formati misti, suffissi e valori numerici diversi."
       }
     },
     {
@@ -4339,15 +4355,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r658-c.json",
-        "record_sha256": "f66c2aa6d4a5a80b1cdf5ff5e18cda1a1c396bf5acb8dd0eb1c7f39ea6859540",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Nell’analisi STRIDE ho considerato sostituzione del pacchetto, abuso del token e alterazione delle prove. Per impatto e numero di utenti raggiungibili la diffusione di un installer alterato ha priorità maggiore del ritardo di una richiesta scaduta. Il vincolo al commit verificato, l’isolamento del segreto, gli inventari e il confronto tra input, ritorno firmato e file installati riducono la prima esposizione. La scadenza ferma il flusso. Resta il rischio di compromissione del runner o degli approvatori. Per i dati in custodia ho eseguito i test di partizione su tre, cinque e sette votanti, rifiuto delle scritture senza lease e alterazione del disco cifrato."
+        "record": "docs/agid-evidence/r659-c.json",
+        "record_sha256": "30166917c3e8649298e60887ce80515b055c3a43c670265af3121c5f7f575669",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Nell’analisi STRIDE ho considerato sostituzione del pacchetto, abuso del token e alterazione delle prove. Per impatto e numero di utenti raggiungibili la diffusione di un installer alterato ha priorità maggiore del ritardo di una richiesta scaduta. Il vincolo al commit verificato, l’isolamento del segreto, gli inventari e il confronto tra input, ritorno firmato e file installati riducono la prima esposizione. La scadenza ferma il flusso. Resta il rischio di compromissione del runner o degli approvatori. Per i dati in custodia ho eseguito i test di partizione su tre, cinque e sette votanti, rifiuto delle scritture senza lease e alterazione del disco cifrato. L’arresto della r658 è un caso concreto di indisponibilità senza emissione di firme. La r659 circoscrive l’eccezione alla coppia di formati prevista per Inno e richiede una seconda conferma numerica."
       }
     },
     {
@@ -4517,15 +4534,16 @@
         "scripts/package-rust-agent-windows.ps1",
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
-        "packaging/windows/privacy.txt"
+        "packaging/windows/privacy.txt",
+        "tests/signpath-version.ps1"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r658-c.json",
-        "record_sha256": "f66c2aa6d4a5a80b1cdf5ff5e18cda1a1c396bf5acb8dd0eb1c7f39ea6859540",
-        "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
-        "rationale": "Il controllo automatico delle versioni è disattivato in assenza di configurazione. Il desktop richiede il valore booleano vero nelle preferenze native e ignora quello ereditato. Cambiare canale non avvia una nuova richiesta. Ho provato localmente il consenso e il salvataggio delle impostazioni. La consultazione di GitHub può rendere correlabili indirizzo IP, orario e canale anche senza inviare archivi. Le richieste di firma lavorano sui file di distribuzione e i dati di provenienza. Il flusso richiede tre giorni di conservazione per gli artefatti di Actions. Le prove locali su accesso e conservazione confermano che revocare una delega preserva la titolarità e che vincoli WORM e marcatori di protezione non validi impediscono la cancellazione."
+        "record": "docs/agid-evidence/r659-c.json",
+        "record_sha256": "30166917c3e8649298e60887ce80515b055c3a43c670265af3121c5f7f575669",
+        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+        "rationale": "Il controllo automatico delle versioni è disattivato in assenza di configurazione. Il desktop richiede il valore booleano vero nelle preferenze native e ignora quello ereditato. Cambiare canale non avvia una nuova richiesta. Ho provato localmente il consenso e il salvataggio delle impostazioni. La consultazione di GitHub può rendere correlabili indirizzo IP, orario e canale anche senza inviare archivi. Le richieste di firma lavorano sui file di distribuzione e i dati di provenienza. Il flusso richiede tre giorni di conservazione per gli artefatti di Actions. Le prove locali su accesso e conservazione confermano che revocare una delega preserva la titolarità e che vincoli WORM e marcatori di protezione non validi impediscono la cancellazione. Il nuovo messaggio di errore riporta nome del file di distribuzione e lunghezze dei due campi senza includerne il contenuto o mostrare il percorso locale."
       }
     }
   ]

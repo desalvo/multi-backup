@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-01",
+  "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazioni di host, cluster e PostgreSQL, privilegi degli installer Windows e isolamento del laboratorio r659.",
+      "rationale": "Ho verificato l’isolamento di catalogo e repliche. La rete ammette dal gateway il servizio previsto e limita l’uscita del server a DNS e PostgreSQL. La barriera di durabilità richiede repliche distinte in streaming con TLS e applicazione del WAL fino alla posizione richiesta entro il termine previsto. Il test locale di isolamento del database è passato. Il desktop usa i privilegi dell’utente. L’agente richiede elevazione ma l’installer lascia inattivo il servizio. La prova della firma è confinata al runner Windows ospitato. La chiave temporanea non esportabile appartiene all’utente e il blocco finale rimuove sia la fiducia locale della macchina sia la chiave. La nuova prova dei metadati avviene prima della compilazione, senza installare fiducia o avviare programmi da autenticare.",
+      "required": "Verificare su CI Windows installazione, disinstallazione e pulizia. Prima dell’esercizio controllare aggiornamenti, hardening del sistema, effettiva applicazione delle regole di rete, TLS e comportamento delle repliche durante guasti reali.",
+      "evidence": [
+        "deploy/replica-network.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "packaging/windows/rust-agent-preview.iss",
+        "packaging/windows/rust-native-preview.iss",
+        "scripts/ci/signpath.ps1",
+        ".github/workflows/signpath-windows.yml",
+        "scripts/ci/windows-version.ps1",
+        "tests/signpath-version.ps1"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Separazione dei servizi e dei ruoli di compilazione, richiesta della firma, verifica e pubblicazione.",
+      "rationale": "Il modello Helm restringe l’ingresso al gateway selezionato per namespace e pod. Il lettore isolato richiede archivio di sola lettura e non accetta esposizione diretta o servizi delegati. Ho eseguito le prove di segmentazione delle repliche. Nel flusso Windows il push abilita solo la prova locale. Per la richiesta esterna servono avvio manuale del titolare, riferimento protetto, revisione dell’identico commit, consensi espliciti e tre esecuzioni concluse con successo. Il token è limitato ai due passi SignPath nell’ambiente dedicato, senza checkout né comandi del progetto. Le autorizzazioni GitHub sono di lettura e il flusso non pubblica release. La r659 esegue le stesse prove PowerShell nelle due fasi di compilazione prive del token SignPath.",
+      "required": "Prima di impostare il token verificare restrizioni del ramo e dell’ambiente, MFA, separazione fra richiedente e approvatore e autorizzazioni della politica di firma. Verificare che ingressi e uscite effettivi corrispondano al modello.",
+      "evidence": [
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        ".github/workflows/signpath-windows.yml",
+        "tests/test_signpath.py",
+        "CODE_SIGNING.md",
+        "scripts/ci/windows-version.ps1",
+        "tests/signpath-version.ps1"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Preparazione interna dei pacchetti Windows, integrità degli aggiornamenti e limiti di revoca e ripristino.",
+      "rationale": "Ho riscontrato le impronte di age, gh, della wheel Pillow e della sua licenza sui download verificati e confrontato le dichiarazioni Rust con i lockfile. L’inventario viene riconciliato anche dopo il confezionamento. I due scambi separano programmi e disinstallatori dai setup. Il confronto del contenuto PE consente solo gli adattamenti previsti per la firma. Windows deve inoltre accettare la firma e il certificato previsto e, nel percorso pubblico, il marcatempo e l’identità della Foundation. Il laboratorio Windows prevede una chiave RSA temporanea a 3072 bit e una modifica intenzionale del file. I test locali di catalogo hanno verificato scadenza, revoca, rifiuto delle regressioni e controllo dei byte del pacchetto. Ho verificato in locale il recupero del programma portatile dopo un controllo di avvio fallito e i nove test di preparazione SignPath. Il blocco della wheel MB-58 resta attivo per il percorso pubblico. La r658 si era fermata prima della firma. Per la r659 ho confrontato i due modelli di risorse di Inno Setup 6.7.1 e la scrittura in memoria di Compiler.ExeUpdateFunc.pas con Test-ProductMetadata. La prova in PowerShell ammette la coppia letterale o quella a spazi ASCII di 60 e 50 caratteri. Richiede anche tutti e quattro i numeri del prodotto 0.1.0.658 e rifiuta formati misti, suffissi e valori numerici diversi.",
+      "required": "Ho valutato i sorgenti e le prove locali su Linux. Confermare le sette firme sulla nuova esecuzione Windows e verificare la lettura delle stringhe a larghezza fissa con la Foundation prima di attivare il servizio. Prima di firmare pubblicamente occorrono risoluzione e riqualifica di MB-58, accettazione della Foundation, autorizzazione dei motori Inno, pin e verifica reale dei due scambi. In caso di compromissione sospendere la distribuzione, revocare e ruotare le credenziali coinvolte e riconvalidare la versione sicura prima del ripristino.",
+      "evidence": [
+        "rust/src/plugin_catalog.rs",
+        "rust/src/updater.rs",
+        "scripts/ci/signpath.py",
+        "scripts/ci/signpath.ps1",
+        "tests/test_signpath.py",
+        "CODE_SIGNING.md",
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/signpath-windows.yml",
+        "packaging/signpath/apps.xml",
+        "packaging/signpath/setup.xml",
+        "docs/SIGNPATH.md",
+        "scripts/ci/windows-version.ps1",
+        "tests/signpath-version.ps1"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Analisi dei rischi sui confini fra sorgente, runner, servizio di firma, host di installazione e copie protette.",
+      "rationale": "Nell’analisi STRIDE ho considerato sostituzione del pacchetto, abuso del token e alterazione delle prove. Per impatto e numero di utenti raggiungibili la diffusione di un installer alterato ha priorità maggiore del ritardo di una richiesta scaduta. Il vincolo al commit verificato, l’isolamento del segreto, gli inventari e il confronto tra input, ritorno firmato e file installati riducono la prima esposizione. La scadenza ferma il flusso. Resta il rischio di compromissione del runner o degli approvatori. Per i dati in custodia ho eseguito i test di partizione su tre, cinque e sette votanti, rifiuto delle scritture senza lease e alterazione del disco cifrato. L’arresto della r658 è un caso concreto di indisponibilità senza emissione di firme. La r659 circoscrive l’eccezione alla coppia di formati prevista per Inno e richiede una seconda conferma numerica.",
+      "required": "Conservare evidenze indipendenti prima della loro scadenza, provare la sospensione delle richieste e il recupero da una versione attendibile. Rivalutare il rischio se cambiano runner, soggetti autorizzati, dipendenze o destinazioni.",
+      "evidence": [
+        "rust/src/cluster_control.rs",
+        "rust-server/src/cluster_durability.rs",
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/signpath-windows.yml",
+        "scripts/ci/signpath.py",
+        "scripts/ci/signpath.ps1",
+        "docs/SIGNPATH.md",
+        "scripts/ci/windows-version.ps1",
+        "tests/signpath-version.ps1"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Scelta e minimizzazione delle comunicazioni di aggiornamento, dati di firma, conservazione e recupero dei backup.",
+      "rationale": "Il controllo automatico delle versioni è disattivato in assenza di configurazione. Il desktop richiede il valore booleano vero nelle preferenze native e ignora quello ereditato. Cambiare canale non avvia una nuova richiesta. Ho provato localmente il consenso e il salvataggio delle impostazioni. La consultazione di GitHub può rendere correlabili indirizzo IP, orario e canale anche senza inviare archivi. Le richieste di firma lavorano sui file di distribuzione e i dati di provenienza. Il flusso richiede tre giorni di conservazione per gli artefatti di Actions. Le prove locali su accesso e conservazione confermano che revocare una delega preserva la titolarità e che vincoli WORM e marcatori di protezione non validi impediscono la cancellazione. Il nuovo messaggio di errore riporta nome del file di distribuzione e lunghezze dei due campi senza includerne il contenuto o mostrare il percorso locale.",
+      "required": "Verificare l’informativa a ogni modifica dei destinatari, i tempi di conservazione dei log esterni e i permessi di recupero. Mantenere separate prove e dati utente, limitare l’accesso ai dati di incidente e ricontrollare le preferenze dopo la migrazione.",
+      "evidence": [
+        "rust/src/cluster_access.rs",
+        "rust/src/archive_management.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/updater.rs",
+        "rust-desktop/src/main.rs",
+        "rust-server/src/release_status.rs",
+        "PRIVACY.md",
+        "packaging/windows/privacy.txt",
+        ".github/workflows/signpath-windows.yml",
+        "scripts/ci/windows-version.ps1",
+        "tests/signpath-version.ps1"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

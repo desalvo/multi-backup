@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [fb9b36ce4c6237889e75a767a6caeb3ff82c0693](https://github.com/desalvo/multi-backup/commit/fb9b36ce4c6237889e75a767a6caeb3ff82c0693).
+Baseline source commit: [1f8dfd0bd84e1140f8420dc5c72850cbb7283f1d](https://github.com/desalvo/multi-backup/commit/1f8dfd0bd84e1140f8420dc5c72850cbb7283f1d).
 
-r658 prepares two separate SignPath requests, a disposable Windows signing and uninstall test, pinned agent dependencies and explicit consent for automatic update checks. No application, public signature or publication.
+r659 corrects the r658 Windows lab metadata check. Accept only the exact Rust fields or Inno 6.7.1 space padding and require the four matching numeric product fields. The package under test stays at 0.1.0.658. No public signing or publication.
 
-Both r657 push workflows succeeded. The r658 Windows lab must verify all seven images, two uninstallations and the damaged copy. Recheck both full workflows and review the new receipts. Keep production blocked on MB-58, 270 operational records, restricted service scope and production signers.
+The r658 lab failed before signing. Other r658 runs were still active at the correction. Require new full runs and the Windows receipts on r659. Release remains blocked on MB-58, operational evidence and production signers.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [r658 run 53181944109](https://github.com/desalvo/multi-backup/actions/runs/53181944109) · [r658 run 53181944113](https://github.com/desalvo/multi-backup/actions/runs/53181944113) · [r658 run 53181944227](https://github.com/desalvo/multi-backup/actions/runs/53181944227)
 
 - [Windows signing and consent](docs/SIGNPATH.md) · [Code signing policy](CODE_SIGNING.md) · [Privacy](PRIVACY.md)
 - r657 [Production CI](https://github.com/desalvo/multi-backup/actions/runs/53159372704) · [Integrated candidate](https://github.com/desalvo/multi-backup/actions/runs/53159372972)

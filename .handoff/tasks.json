@@ -890,7 +890,9 @@
       "packaging/signpath/setup.xml",
       "scripts/ci/signpath.ps1",
       "scripts/ci/signpath.py",
-      "tests/test_signpath.py"
+      "tests/test_signpath.py",
+      "scripts/ci/windows-version.ps1",
+      "tests/signpath-version.ps1"
     ]
   }
 ]

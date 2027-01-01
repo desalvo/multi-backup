@@ -1,5 +1,11 @@
 # Multi Backup - portable project handoff
 
+## r659 · [Windows signing / Firma Windows](SIGNPATH.md)
+
+r659 corrects the r658 Windows lab metadata check. Accept only the exact Rust fields or Inno 6.7.1 space padding and require the four matching numeric product fields. The package under test stays at 0.1.0.658. No public signing or publication.
+
+La prima prova Windows si è fermata prima della firma. Il nuovo controllo ammette solo i campi esatti o il riempimento di Inno e richiede anche la versione numerica completa. Versione del pacchetto invariata. Nessuna candidatura o pubblicazione.
+
 ## r658 · [Windows signing and update checks / Firma Windows e controlli degli aggiornamenti](SIGNPATH.md)
 
 Verify both Inno installers and their removal, the three Rust applications and two generated uninstallers. Require the exact reviewed SHA, matching payloads and negative tamper test. New server and desktop settings require explicit consent for automatic release checks. Keep lab and public identities separate.
