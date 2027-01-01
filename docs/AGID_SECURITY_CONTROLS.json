@@ -169,15 +169,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r656-a.json",
-        "record_sha256": "fa82cd6a22e52afd1912be5c3d340fbf309cd82fffbbf8b1d5ee613b1eb04d51",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Ho confrontato il delta con i criteri di accettazione per desktop, agente, server e moduli. La nuova procedura limita la preparazione privilegiata ai profili agent e desktop, su Rocky 10 x86-64 in container temporanei. Al manutentore della build spettano verifica di immagine e chiave e gestione di un errore DNF. Il responsabile della distribuzione deve controllare i pacchetti ottenuti. Il delta lascia invariati i percorsi applicativi e i limiti ai servizi. Superati i 19 test mappati."
+        "record": "docs/agid-evidence/r657-a.json",
+        "record_sha256": "9ff15e182eeb32478930c1af5a82a116a71f4175674364539a89b86de135f12f",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Ho confrontato i ruoli dei manutentori con i requisiti della qualifica. Chi cura il recupero deve conservare l’installazione iniziale e confrontare libreria, manifesto, firma e politica prima di usare la copia reinstallata. Chi cura il server deve verificare il diniego delle quattro scritture AFS e iCloud eseguite poi dalla CLI isolata. I moduli richiedono 114 ulteriori operazioni amministrative. La discrepanza della r656 mostra perché il responsabile di compilazione deve controllare anche le dipendenze indirette. Il raccoglitore verifica le wheel prima di emettere la ricevuta e il responsabile della distribuzione deve controllare la distinta finale. Superati i 19 test mappati."
       }
     },
     {
@@ -391,15 +398,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r656-a.json",
-        "record_sha256": "fa82cd6a22e52afd1912be5c3d340fbf309cd82fffbbf8b1d5ee613b1eb04d51",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Ho ricalcolato l’impronta delle sorgenti e controllato l’indice delle sezioni. Per r655 ho confrontato i due ZIP Linux locali con le impronte registrate, poi verificato origine, architetture e tentativo 1 della prova 53132129712. Ho ricostruito i 118 risultati per architettura e confrontato le 70 impronte dei moduli originali con la matrice 53132129764 sullo stesso commit. Le 236 osservazioni sono distinte. I due rapporti del laboratorio di produzione coincidono. I successivi errori dei due installer lasciano incompleta la CI di quella revisione. Superati i 21 test mappati."
+        "record": "docs/agid-evidence/r657-a.json",
+        "record_sha256": "9ff15e182eeb32478930c1af5a82a116a71f4175674364539a89b86de135f12f",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Ho ricalcolato il digest dopo il cambio di inventario e riscontrato le sezioni dell’allegato A nel PDF verificato. Per la r656 ho confrontato le matrici della prova integrata 53139903949, tentativo 1, e della CI 53139903908, tentativo 2. Corrispondono i 180 binari. Ho verificato separatamente i 21 recuperi della prova integrata e riprodotto il rifiuto del suo inventario iniziale. Il fallimento resta valido. Sulla r657 il consumatore confronta le impronte dei rapporti con gli output dei produttori e ne verifica firme, sorgente, esecuzione e tentativo prima di accettare la matrice. I 33 test mappati sono riusciti, inclusi i rifiuti per revisione diversa e riuso del contenuto cifrato."
       }
     },
     {
@@ -673,15 +687,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r656-a.json",
-        "record_sha256": "fa82cd6a22e52afd1912be5c3d340fbf309cd82fffbbf8b1d5ee613b1eb04d51",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Ho riesaminato i tre rapporti su recupero del client, revoca delle sessioni e instradamento dei moduli firmati. Il delta non modifica queste interfacce. Superati i 96 test mappati, i 32 delle prove isolate e le sette simulazioni DNF. Queste ultime verificano profili, parametri fissi, chiave assente o attribuita a un altro pacchetto, contesto errato e rimozione della configurazione anche dopo errore. Entrambi gli script superano il controllo sintattico Bash. actionlint 1.7.7 riporta gli stessi otto rilievi della r655 sulle code e sulle etichette macOS."
+        "record": "docs/agid-evidence/r657-a.json",
+        "record_sha256": "9ff15e182eeb32478930c1af5a82a116a71f4175674364539a89b86de135f12f",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Ho riesaminato le relazioni r632 sulla conservazione delle copie nel client, sulla revoca delle sessioni nel server e sui dinieghi prima dell’avvio del modulo. Per il precedente digest locale ho riscontrato le 90 prove firmate dei moduli con 284 archivi di ruolo e il registro PG16 con 34 casi agente. Sulle sorgenti aggiornate ho verificato che i test di recupero escludano crash, timeout, uscita inattesa e sostituzione del file con byte identici. Le nuove prove sulle wheel respingono contenuto alterato, licenza o avviso difforme e dipendenze mancanti o aggiuntive. Superati i 96 test mappati, i 12 sulla riconciliazione dei recuperi e i sei sulle wheel. Bandit sui sette script Python modificati ha segnalato 24 avvisi bassi, nessuno medio o alto. Ruff ha superato i controlli previsti dalla CI."
       }
     },
     {
@@ -840,15 +861,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r656-a.json",
-        "record_sha256": "fa82cd6a22e52afd1912be5c3d340fbf309cd82fffbbf8b1d5ee613b1eb04d51",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Ho verificato che il nuovo profilo richieda la disponibilità dei quattro archivi, la verifica TLS e la firma degli RPM. L’errore simulato di installazione interrompe la procedura e preserva il codice di uscita. I due manifesti Python, il controllo dei due audit e il confezionamento separato della wheel Pillow 13.0.0 con avviso restano invariati. Il cambio di repository di build non estende la deroga MB-58. Superati i 18 test mappati."
+        "record": "docs/agid-evidence/r657-a.json",
+        "record_sha256": "9ff15e182eeb32478930c1af5a82a116a71f4175674364539a89b86de135f12f",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Ho verificato nei metadati della wheel che cffi richieda pycparser su CPython. L’unico aggiornamento nell’inventario Python riguarda pycparser. Il nuovo controllo arresta la raccolta per versioni o archivi estranei alla lista riesaminata. Entrambi i manifesti continuano ad ammettere Pillow 13.0.0. Il controllo locale di uso diretto è risultato negativo. La deroga richiede che entrambi gli audit riportino lo stesso unico avviso previsto e che restino validi i riscontri a monte. Ho rieseguito i 18 test mappati, compresi quelli su cambio di versione, nuovo avviso, correzione disponibile e scadenza."
       }
     },
     {
@@ -1074,15 +1102,19 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r656-a.json",
-        "record_sha256": "fa82cd6a22e52afd1912be5c3d340fbf309cd82fffbbf8b1d5ee613b1eb04d51",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Ho confrontato le quattro URL con i modelli di rocky-repos e il percorso della chiave con il contenuto di rocky-gpg-keys. Ho riscontrato le impronte dei due RPM 10.3-1.1 nei metadati locali e verificato le impronte dei quattro indici primari compressi. Tutti i 27 nomi di pacchetto richiesti, incluso curl se assente, compaiono per x86-64 o noarch. La proprietà RPM della chiave dipende dalla fiducia nell’immagine iniziale. I tre lockfile e gli inventari della r655 restano invariati. Superati i 112 test mappati."
+        "record": "docs/agid-evidence/r657-a.json",
+        "record_sha256": "9ff15e182eeb32478930c1af5a82a116a71f4175674364539a89b86de135f12f",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Ho riprodotto il rifiuto della distinta r656 con i riferimenti originari. Le 16 wheel scaricate separatamente corrispondono per nome, versione e SHA-256 al rapporto del tentativo integrato 1. Ho verificato le 18 impronte dei file di licenza e avviso. Solo pycparser passa da 3.12 a 3.13. Il percorso della licenza cambia e i byte restano identici, con dichiarazione BSD-3-Clause. I tre lockfile concordano con i 555 riferimenti Rust invariati. Il raccoglitore ora confronta l’insieme delle distribuzioni e controlla i byte di ogni wheel prima di leggerne i metadati. Il confronto finale della distinta rimane obbligatorio. Ho verificato anche le 90 firme dei manifesti RC3 x86-64 e le relative librerie ELF. Superati i 127 test del controllo."
       }
     },
     {
@@ -1320,15 +1352,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r656-b.json",
-        "record_sha256": "f82bd89c19f6ab9d9fe55643031b77b87d41b1dec10421919e557e82ea84a22b",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per 6.1, 6.1.6 e 7.5 ho controllato la selezione del profilo, gli array di pacchetti, il percorso assoluto della chiave e i quattro URL costanti. Il nuovo script accetta un solo argomento, agent o desktop. Le prove Bash con DNF simulato hanno respinto il profilo con opzione aggiunta e confermato che nessun nome di pacchetto diventa un’opzione. La modifica non introduce input XML o SQL. Per 6.1.3, 7.5.9 e 6.1.7 ho rieseguito i controlli XML di libvirt e quelli Proxmox sulla separazione fra valori e istruzioni."
+        "record": "docs/agid-evidence/r657-b.json",
+        "record_sha256": "809bd34f9fa342b40b7463404e9f1e5a25b900692e110beb145909d63c11cee5",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per 6.1, 6.1.6 e 7.5 il raccoglitore normalizza i nomi e confronta l’insieme delle distribuzioni, incluse le indirette. Il lettore esige un solo METADATA, verifica nome e versione e scarta percorsi ambigui negli avvisi. Ho provato dipendenze mancanti, inattese, duplicate e incompatibili. La reinstallazione ammette tre file per modulo censito. Il verificatore dei rapporti respinge chiavi duplicate, valori non finiti e campi estranei anche dopo nuova firma. Per 6.1.3, 7.5.9 e 6.1.7 ho rieseguito i test su DTD ed entità in libvirt e quelli sulla separazione fra query fisse e valori nelle prove Proxmox."
       }
     },
     {
@@ -1565,15 +1604,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r656-b.json",
-        "record_sha256": "f82bd89c19f6ab9d9fe55643031b77b87d41b1dec10421919e557e82ea84a22b",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per 5.7, 5.7.1 e 5.7.5 ho verificato il vincolo al container Rocky 10 x86-64 dopo il controllo di produzione. Le prove escludono utente senza privilegi, sistema o architettura diversi, runner autogestito e marcatore del container assente. I controlli di ambiente riducono gli errori operativi, senza autenticare la macchina. Per 6.2 e 6.2.1.3 ho verificato che il trattamento delle sessioni e i permessi amministrativi restino invariati. Entrambi i rapporti r655 conservano le quattro scritture isolate di AFS e iCloud e zero promozioni."
+        "record": "docs/agid-evidence/r657-b.json",
+        "record_sha256": "809bd34f9fa342b40b7463404e9f1e5a25b900692e110beb145909d63c11cee5",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per 5.7, 5.7.1 e 5.7.5 il controllo delle wheel blocca la creazione della ricevuta se manca una dipendenza. Non attribuisce privilegi di servizio. Ho ricontrollato le 114 operazioni amministrative e le quattro uscite AFS e iCloud, per le quali il codice richiede HTTP 403 prima della prova da CLI. Un rapporto rifirmato con una di queste uscite promossa al percorso amministrativo è stato respinto, come pure una dichiarazione di qualifica produttiva. Per 6.2 e 6.2.1.3 ho esaminato la precedenza di PostgreSQL sulla cache locale, il logout, i divieti di ripristino per il lettore e la revoca fra siti."
       }
     },
     {
@@ -1810,15 +1856,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r656-b.json",
-        "record_sha256": "f82bd89c19f6ab9d9fe55643031b77b87d41b1dec10421919e557e82ea84a22b",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per 5.2.3 e 5.7 il nuovo uso dei privilegi è limitato alla preparazione del container. Le autorizzazioni della CI restano in lettura. Per 5.8, 5.8.1 e 6.3.4 lo script usa una chiave pubblica locale non vuota e richiede rocky-gpg-keys come pacchetto proprietario. Ho provato rifiuto per file mancante o vuoto, proprietario inatteso ed errore della query RPM. Il cambiamento non fornisce chiavi private o credenziali di pubblicazione. Il profilo GitHub pubblico conserva la separazione fra token e processi Git e LFS."
+        "record": "docs/agid-evidence/r657-b.json",
+        "record_sha256": "809bd34f9fa342b40b7463404e9f1e5a25b900692e110beb145909d63c11cee5",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per 5.2.3 e 5.7 la raccolta richiede un ambiente virtuale Linux e invoca pip in modalità isolata per scaricare soltanto archivi binari. Nel ripristino sono obbligatori UID diverso da zero e directory del proprietario con modo 0700. Dopo la preparazione dei namespace si rimuovono gruppi e capacità. Per 5.8, 5.8.1 e 6.3.4 ho seguito le identità age e la chiave Ed25519 nelle directory temporanee. Nel rapporto restano firma e chiave pubblica. Il profilo pubblico GitHub azzera l’ambiente dei processi e riserva il token a gh, escludendo Git e LFS."
       }
     },
     {
@@ -2056,15 +2109,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r656-b.json",
-        "record_sha256": "f82bd89c19f6ab9d9fe55643031b77b87d41b1dec10421919e557e82ea84a22b",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per 5.8, 5.8.6, 6.3 e 6.3.1 ho ispezionato le quattro sezioni prodotte dal simulatore per ciascun profilo. Usano HTTPS con sslverify=1, gpgcheck=1 e la chiave locale, con errore obbligatorio per un archivio non disponibile. Ho confrontato le impronte dei quattro indici primari compressi disponibili localmente con i metadati corrispondenti. Il controllo riguarda la coerenza dei file. Il nuovo codice non aggiunge una firma indipendente dei metadati. I test su TLS e sulle ricevute di ciclo sono passati."
+        "record": "docs/agid-evidence/r657-b.json",
+        "record_sha256": "809bd34f9fa342b40b7463404e9f1e5a25b900692e110beb145909d63c11cee5",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per 5.8 e 5.8.6 ho riprodotto il rifiuto del controllo finale sui dati r656, esecuzione 53139903949, tentativo 1. Le 16 wheel scaricate separatamente coincidono con il rapporto. Cambia solo pycparser da 3.12 a 3.13, con licenza BSD-3-Clause e identica impronta del testo nel nuovo percorso. I 555 checksum Rust coincidono con gli inventari dei lockfile. Ho inoltre verificato la correzione che blocca il riuso nel rapporto operativo di un archivio cifrato della matrice. Ho provato il rifiuto di un ciclo ripetuto e della modifica di un eseguibile dopo la firma. Per 6.3 e 6.3.1 ho verificato nome TLS estraneo e identità age errata."
       }
     },
     {
@@ -2283,15 +2343,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r656-b.json",
-        "record_sha256": "f82bd89c19f6ab9d9fe55643031b77b87d41b1dec10421919e557e82ea84a22b",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per 5.6 e 6.4.6 il processo genera una directory privata con mktemp e passa reposdir solo al comando di installazione. Il codice non riscrive i file dei repository in /etc. Per 6.1, 6.4 e 6.4.5 ho misurato nel simulatore i permessi 0700 della directory e 0600 del file rocky.repo per entrambi i profili. Forzando l’uscita 42 di DNF, la shell ha restituito 42 e rimosso la directory in entrambi i casi. Anche il test con uscita 22 è riuscito. Il percorso di recupero degli archivi resta invariato."
+        "record": "docs/agid-evidence/r657-b.json",
+        "record_sha256": "809bd34f9fa342b40b7463404e9f1e5a25b900692e110beb145909d63c11cee5",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per 5.6, 6.1 e 6.4.6 ho provato la raccolta in directory 0700 con download simulato dai file locali. Il raccoglitore rifiuta il link simbolico e preserva una ricevuta già esistente. Per 6.4 e 6.4.5 ho sostituito i byte di pycparser fra le due letture. La seconda verifica dell’impronta è fallita prima della lettura dei metadati ZIP. Ho anche simulato il fallimento della seconda rinomina dei moduli. La procedura ha ripristinato il primo inode, eliminato il temporaneo e omesso la ricevuta. I test distinguono una sostituzione con byte uguali su altro inode."
       }
     },
     {
@@ -2502,15 +2569,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r656-b.json",
-        "record_sha256": "f82bd89c19f6ab9d9fe55643031b77b87d41b1dec10421919e557e82ea84a22b",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per 5.4 e 5.4.4 la procedura conserva il codice di uscita di DNF. La documentazione separa i due arresti Rocky r655 dai controlli precedenti riusciti. Per 6.4, 6.4.2, 6.6, 6.6.1 e 6.6.2 i nuovi URL non incorporano identità o token, il profilo non attiva la traccia dei comandi e le regole di caricamento non includono la directory DNF. Nei due ZIP dei ruoli r655 ho trovato soltanto verified.json. Ho rieseguito i controlli sugli artefatti riservati e sui campi inattesi."
+        "record": "docs/agid-evidence/r657-b.json",
+        "record_sha256": "809bd34f9fa342b40b7463404e9f1e5a25b900692e110beb145909d63c11cee5",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per 5.4 e 5.4.4 i risultati distinguono ciclo, tentativo, ruolo e conteggi dei dinieghi. Spostare un diniego fra ruoli a totale invariato impedisce l’accettazione. Per 6.4 e 6.4.2 ho osservato errori sintetici senza messaggi privati nel controllo dei rifiuti nativi. Per 6.6, 6.6.1 e 6.6.2 ho controllato il rifiuto di un percorso aggiunto, i caratteri di fine riga e il caricamento del solo verified.json per 30 giorni nei job delle operazioni. Nelle prove locali di wheel mancante, collegata o alterata gli errori di validazione hanno omesso il percorso privato e il raccoglitore non ha emesso ricevute."
       }
     },
     {
@@ -2717,15 +2791,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r656-b.json",
-        "record_sha256": "f82bd89c19f6ab9d9fe55643031b77b87d41b1dec10421919e557e82ea84a22b",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per 5.3.5, 6.5 e 6.5.5 ho verificato che la versione principale e l’architettura siano confrontate con valori fissi, senza conversioni numeriche o nuove chiamate FFI. Per 5.5 ho verificato nei quattro indici locali la presenza di tutti i nomi richiesti, includendo curl fra le possibilità, 16 per agente e 22 per desktop. Questo non prova la risoluzione delle dipendenze. Per 6.4.4 il nuovo percorso usa una sola invocazione DNF, senza ciclo di tentativi dello script. Restano i limiti di 65 minuti per il desktop e 85 per l’agente. I limiti del broker ABI non cambiano."
+        "record": "docs/agid-evidence/r657-b.json",
+        "record_sha256": "809bd34f9fa342b40b7463404e9f1e5a25b900692e110beb145909d63c11cee5",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per 5.3.5, 6.5 e 6.5.5 ho controllato i limiti di 128 MiB sul contenuto della wheel riletto in memoria, 50.000 voci ZIP e 4 MiB per file di metadati o avviso. Il rapporto operativo in CI è limitato a 512 KiB. Un booleano al posto di un conteggio è stato respinto anche dopo nuova firma. Per 5.5 e 6.4.4 ho riesaminato il controllo ELF, i limiti ABI di 64 KiB per richiesta e risposta e la terminazione del gruppo di processi. Il delta non aggiunge codice unsafe. La scadenza dei 180 secondi per il rifiuto nativo produce errore."
       }
     },
     {
@@ -3044,15 +3125,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r656-b.json",
-        "record_sha256": "f82bd89c19f6ab9d9fe55643031b77b87d41b1dec10421919e557e82ea84a22b",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per 5.1, 5.2.6 e 5.8.6 ho ricalcolato i risultati dei due ZIP Linux r655, tentativo 1, con le impronte originali tratte dalla matrice di produzione dello stesso commit. Ho verificato 70 corrispondenze e 236 osservazioni distinte. Per architettura risultano 87 esiti positivi originali, 31 su modelli, 443 rifiuti e 31 ulteriori dinieghi dei moduli originali. Per 6.1, 6.3, 6.4 e 6.4.5 restano invariati i controlli di integrità, consenso e mancata sostituzione. Ho rieseguito 152 prove Python distinte comprese le sette simulazioni Rocky. Questi risultati non attestano una build Rocky r656."
+        "record": "docs/agid-evidence/r657-b.json",
+        "record_sha256": "809bd34f9fa342b40b7463404e9f1e5a25b900692e110beb145909d63c11cee5",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per 5.1, 5.2.6 e 5.8.6 ho riesaminato il controllo delle dipendenze alla raccolta e il confronto finale della distinta. Un errore non produce una nuova ricevuta. Ho verificato le firme dei pacchetti RC3 x86-64 di ad, afs e github e ripetuto la procedura di reinstallazione con CLI e host RC3 prima dell’aggiornamento delle wheel. Il codice di recupero è invariato. Ogni modulo reinstallato ha conservato l’impronta su un inode diverso con la prima copia intatta. Per 6.1, 6.3, 6.4 e 6.4.5 ho segnalato e verificato la correzione del conteggio dei rifiuti. Nove dinieghi reali per chiave errata, troncamento e sovrascrittura hanno restituito codice 2 senza uscita standard. I test escludono segnali, errore generico e timeout."
       }
     },
     {
@@ -3251,15 +3339,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r656-c.json",
-        "record_sha256": "4faca4ec6567e33d2c9d55f2cfeab013d45aa0d8a103e1c26a49e9f3998c6905",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per C 5.2 e 5.2.2 la procedura verifica sistema, versione principale, architettura, utente e contesto del container. Nelle mie simulazioni la directory temporanea aveva modo 0700 e il file dei repository 0600. Il parametro reposdir vale per la singola invocazione di DNF. Per C 5.5, 5.6, 5.6.1 e 5.6.2 il nuovo profilo non avvia servizi né cambia le regole fra API e catalogo o la soglia di replica sincrona. I test delle regole di rete sono riusciti."
+        "record": "docs/agid-evidence/r657-c.json",
+        "record_sha256": "09027b2170c6fb3cbcd0a7e75191ee91b28416eecb03c1948c734d036b065e83",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per C 5.2 e 5.2.2 la procedura rifiuta l’utente root, le directory con proprietario diverso o modo diverso da 0700 e gli elementi del pacchetto con più collegamenti. Ho verificato la conservazione della prima installazione quando il recupero fallisce. La raccolta delle wheel richiede un ambiente virtuale Linux e una directory temporanea. Per C 5.5 il servizio opera su loopback in namespace separati dopo la rinuncia a gruppi e capacità. Per C 5.6, 5.6.1 e 5.6.2 il nuovo passaggio non interagisce con PostgreSQL. Ho controllato nel codice che la conferma della replica richieda la soglia configurata, mittenti distinti con TLS e posizioni WAL applicate."
       }
     },
     {
@@ -3430,15 +3525,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r656-c.json",
-        "record_sha256": "4faca4ec6567e33d2c9d55f2cfeab013d45aa0d8a103e1c26a49e9f3998c6905",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per C 5.1 e 5.1.3 il processo privilegiato accetta un solo profilo fra due nomi fissi e compone gli argomenti da elenchi interni. I casi negativi respingono profili con opzioni aggiunte, utente ordinario, immagine o CPU diversa e runner non ammesso. Entrambi i job dipendono dal controllo di produzione e mantengono il permesso di lettura sui contenuti. Per C 5.5.1, 5.5.2 e 5.6 non cambia la separazione fra gateway, lettore e database. Restano limitate alla CLI isolata le quattro scritture AFS e iCloud."
+        "record": "docs/agid-evidence/r657-c.json",
+        "record_sha256": "09027b2170c6fb3cbcd0a7e75191ee91b28416eecb03c1948c734d036b065e83",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per C 5.1 e 5.1.3 il flusso richiamabile ammette il push previsto sul ramo autorizzato, limita il token alla lettura dei contenuti ed evita di conservare le credenziali Git. Ho provato il comando che confronta gli esiti delle due architetture con 25 combinazioni di stati. Solo il doppio successo consente di proseguire. Il nuovo controllo dell’inventario legge gli archivi senza eseguirne il codice e senza richiedere privilegi aggiuntivi. Per C 5.5, 5.5.1 e 5.5.2 quattro operazioni di uscita AFS e iCloud esigono HTTP 403 prima della CLI isolata. Le altre 114 passano dal servizio amministrativo. Per C 5.6 i selettori del gateway e i flussi verso catalogo e DNS restano separati dal lettore senza uscite."
       }
     },
     {
@@ -3637,15 +3739,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r656-c.json",
-        "record_sha256": "4faca4ec6567e33d2c9d55f2cfeab013d45aa0d8a103e1c26a49e9f3998c6905",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per C 5.1, 5.1.4 e 5.2 ogni sezione impone HTTPS con verifica TLS, gpgcheck attivo, chiave locale e arresto per archivio indisponibile. Ho confrontato le impronte dei quattro indici primari locali con i rispettivi metadati e quelle dei due RPM rocky-repos e rocky-gpg-keys con gli indici. Vi compaiono tutti i 27 nomi di pacchetto richiesti, incluso curl. Per C 5.4 e 5.4.9 resta separata la procedura di aggiornamento Early con verifica della sequenza e ritorno esplicito alla revisione autorizzata."
+        "record": "docs/agid-evidence/r657-c.json",
+        "record_sha256": "09027b2170c6fb3cbcd0a7e75191ee91b28416eecb03c1948c734d036b065e83",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per C 5.1, 5.1.4 e 5.2 il recupero age confronta i byte della libreria, del manifesto e della firma con l’originale e ricontrolla la politica locale. I tre rifiuti di estrazione richiedono codice 2 e uscita standard vuota. Il secondo tentativo sulla stessa destinazione deve conservare anche inode, modi, dimensioni e tempi di modifica dei metadati. Il consumatore controlla l’impronta SHA-256 emessa da ciascun job prima della decodifica, verifica la firma Ed25519 e riconcilia 70 librerie con la matrice. Ho riprodotto il rifiuto di pycparser 3.13 con l’inventario precedente e confrontato le 16 wheel locali con il rapporto Actions della r656 su Linux x86-64 e Python 3.12.3. La sola voce modificata è pycparser. La licenza BSD-3-Clause conserva la stessa impronta nel nuovo percorso. Ho confrontato le 555 impronte Rust con i tre lockfile. Per C 5.4 e 5.4.9 restano separati il controllo delle revoche del catalogo e il ritorno esplicito alla versione precedente ancora valida."
       }
     },
     {
@@ -3935,15 +4044,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r656-c.json",
-        "record_sha256": "4faca4ec6567e33d2c9d55f2cfeab013d45aa0d8a103e1c26a49e9f3998c6905",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per D 5.4, 5.6, 6.1 e 6.1.3 ho seguito i due percorsi dal job al processo DNF e ai controlli degli RPM. Per D 5.7, 6.3 e 6.4 considero alta la gravità di una dipendenza sostituita perché il pacchetto viene installato con privilegi amministrativi. Una mancata risposta blocca la compilazione e conserva la precedente versione. Ho verificato la propagazione di sei codici di uscita per ciascun profilo simulato. Ho eseguito 164 test Python in 21 suite senza errori o esclusioni. Dai due ZIP della r655 ho ricalcolato 118 operazioni per architettura, di cui 31 su modelli. Le 236 impronte di osservazione sono distinte e le 70 impronte originali coincidono con la matrice locale di produzione."
+        "record": "docs/agid-evidence/r657-c.json",
+        "record_sha256": "09027b2170c6fb3cbcd0a7e75191ee91b28416eecb03c1948c734d036b065e83",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per D 5.4, 6.1 e 6.1.3 ho seguito i dati dal pacchetto al ripristino, al processo isolato e al verificatore dei due flussi. Per D 5.6 e 6.3 ho provato dieci riusi simulati di cicli, chiavi di firma, osservazioni e impronte degli archivi. Tutti sono stati respinti. Ho eseguito 208 casi in 26 suite Python senza esclusioni. Sui due ZIP della r656 verificati contro le impronte del run 53139903731 ho ricalcolato 236 osservazioni distinte e 443 rifiuti per architettura. Nel run integrato 53139903949 il cambio di una dipendenza indiretta ha fermato la produzione dello ZIP. Ora il raccoglitore respinge l’insieme inatteso già prima della ricevuta e la distinta finale verifica di nuovo le impronte. Per D 5.7 e 6.4 attribuisco priorità alta alla compromissione del runner, che potrebbe falsare sistematicamente le prove di tutti i ruoli, e media all’indisponibilità di una ricevuta, che ferma la verifica."
       }
     },
     {
@@ -4089,15 +4205,22 @@
         "docs/QUALIFICATION_R656.md",
         "scripts/ci/rocky10-build-deps.sh",
         "tests/test_rocky10_build_deps.py",
-        "scripts/package-rust-rpm-preview.sh"
+        "scripts/package-rust-rpm-preview.sh",
+        "docs/QUALIFICATION_R657.md",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "tests/test_provider_recovery_join.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r656-c.json",
-        "record_sha256": "4faca4ec6567e33d2c9d55f2cfeab013d45aa0d8a103e1c26a49e9f3998c6905",
-        "source_sha256": "2d0eaba853263bdb5dec396a28fb0f05f3b7349e215cf3ff105a1f9025ef5f95",
-        "rationale": "Per D 5.8, 5.8.4 e 5.8.5 il file generato contiene nomi di repository, percorsi pubblici e riferimento alla chiave pubblica dell’immagine. I dodici casi simulati hanno eliminato la directory di lavoro anche dopo errori di installazione. I percorsi di caricamento dei pacchetti restano separati dalla configurazione temporanea. Per D 6.5 le osservazioni dei ruoli possono essere correlate tramite ciclo e impronte. I due rapporti esaminati mantengono fuori dai dati di ruolo profili privati, credenziali e contenuti recuperati. Il cambiamento non attribuisce diritti sui dati degli utenti."
+        "record": "docs/agid-evidence/r657-c.json",
+        "record_sha256": "09027b2170c6fb3cbcd0a7e75191ee91b28416eecb03c1948c734d036b065e83",
+        "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+        "rationale": "Per D 5.8 e 5.8.4 le chiavi, le richieste e le copie locali rimangono in directory temporanee private. Il job dei ruoli carica il solo verified.json per 30 giorni. L’inventario delle wheel registra nomi, versioni, impronte e manifesti di provenienza insieme al contesto di esecuzione. La verifica delle licenze non aggiunge percorsi locali o testo delle licenze alla ricevuta. Ho verificato che 22 aggiunte di campi estranei a rapporti sintetici nuovamente firmati vengano respinte, anche dentro ruoli, ricevute ed elenco degli eseguibili. Per D 5.8.5 ho riesaminato la rettifica dei metadati a proprietà invariata, la revoca dei permessi e la conservazione delle copie protette. Per D 6.5 identità della build, cicli e impronte consentono ancora di collegare i rapporti ai job."
       }
     }
   ]

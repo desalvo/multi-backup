@@ -16,6 +16,7 @@ import re
 import shutil
 import shlex
 import subprocess
+import stat
 import tempfile
 from pathlib import Path
 
@@ -453,6 +454,34 @@ def review_catalog(work, installed, policy_path, policy, key, folder, inspector)
     return {**history, "catalog_sha256": request["catalog_sha256"], "package_sha256": package_hash}
 
 
+def expect_restore_denial(args):
+    """Only the native CLI rejection counts. Never log paths or private output."""
+    try:
+        result = subprocess.run([str(x) for x in args], cwd=ROOT, capture_output=True,
+                                timeout=180, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        raise RuntimeError("Archive rejection could not be verified") from None
+    require(result.returncode == 2 and not result.stdout, "Expected a native archive rejection")
+
+
+def restored_state(directory, name, files, source):
+    folder = directory / name
+    require(not directory.is_symlink() and not folder.is_symlink() and
+            set(directory.iterdir()) == {folder} and
+            set(folder.iterdir()) == {folder / item for item in files}, "Unexpected restore path")
+    state = []
+    for path in (directory, folder, *(folder / part for part in files)):
+        meta = path.lstat()
+        if path in (directory, folder):
+            require(stat.S_ISDIR(meta.st_mode), "Unsafe restored directory")
+        else:
+            require(stat.S_ISREG(meta.st_mode) and meta.st_nlink == 1
+                    and meta.st_mode & 0o077 == 0 and digest(path) == digest(source / path.name),
+                    "Restored package changed or permissions too broad")
+        state.append((meta.st_dev, meta.st_ino, meta.st_mode, meta.st_size, meta.st_ctime_ns))
+    return state
+
+
 def exercise_recovery(name, cli, host, work, source, policy, module_digest):
     """Recover the exact signed distribution, then install and probe a second time."""
     archive = work / "plugin.tar.gz.age"
@@ -467,31 +496,26 @@ def exercise_recovery(name, cli, host, work, source, policy, module_digest):
     run([cli, "archive", "verify", "--archive", archive, "--identity", identity])
     recovered = work / "restored"
     extract = [cli, "archive", "extract", "--archive", archive, "--destination", recovered, "--identity"]
-    run([*extract, wrong], denial=True)
-    require(not recovered.exists(), "A wrong key published files")
+    expect_restore_denial([*extract, wrong])
+    require(not os.path.lexists(recovered), "A wrong key published files")
     # Do not let a successful first chunk mask an interrupted archive.
     incomplete = work / "incomplete.tar.gz.age"
     shutil.copyfile(archive, incomplete)
     with incomplete.open("r+b") as out:
         out.truncate(incomplete.stat().st_size - 1)
-    run([cli, "archive", "extract", "--archive", incomplete, "--destination", recovered,
-         "--identity", identity], denial=True)
-    require(not recovered.exists() and not recovered.is_symlink(),
+    expect_restore_denial([cli, "archive", "extract", "--archive", incomplete,
+                           "--destination", recovered, "--identity", identity])
+    require(not os.path.lexists(recovered),
             "Truncated ciphertext published a destination")
     run([*extract, identity])
     folder = recovered / name
     files = ("manifest.json", "manifest.sig", "plugin.so")
-    require(not recovered.is_symlink() and not folder.is_symlink() and
-            set(recovered.iterdir()) == {folder} and
-            set(folder.iterdir()) == {folder / item for item in files}, "Unexpected restore path")
+    before = restored_state(recovered, name, files, source)
+    expect_restore_denial([*extract, identity])
+    require(restored_state(recovered, name, files, source) == before,
+            "Refused replay changed recovered objects")
     replay = work / "second-install"
     replay.mkdir(mode=0o700)
-    run([*extract, identity], denial=True)
-    for item in files:
-        dest = folder / item
-        require(not dest.is_symlink() and dest.is_file() and dest.stat().st_nlink == 1
-                and dest.stat().st_mode & 0o077 == 0 and digest(dest) == digest(source / item),
-                "Restored package changed or permissions too broad")
     receipt = json.loads(run([cli, "plugins", "dynamic-install", "--module-root", replay,
         "--policy", policy, "--module", name, "--digest", module_digest, "--source-root", recovered,
         "--host", host, "--confirm-target", f"INSTALL:{name}:{module_digest}"]))

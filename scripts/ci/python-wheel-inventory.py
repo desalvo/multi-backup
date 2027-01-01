@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -93,6 +94,32 @@ def validate(doc, identity):
             raise ValueError("Direct dependency inventory mismatch")
 
 
+def verify_downloads(folder, manifests, reviewed):
+    """Fail in the producing job before emitting any unreviewed archive receipt."""
+    from packaging.utils import parse_wheel_filename
+
+    observed = describe(folder, manifests)
+    if not observed or observed.keys() != reviewed.keys():
+        raise ValueError("Unexpected Linux trial distribution set")
+    # Only inspect archived metadata after matching the full wheel byte digest.
+    tools = runpy.run_path(str(ROOT / "scripts/ci/component-notices.py"))
+    seen = set()
+    for path in sorted(folder.iterdir()):
+        name, _, _, _ = parse_wheel_filename(path.name)
+        row = observed[name]
+        pin = reviewed[name]
+        if (name in seen or row["version"] != pin["version"]
+                or row["sha256"] != pin["sha256"]):
+            raise ValueError(f"Unreviewed Linux trial wheel for {name}")
+        seen.add(name)
+        metadata = tools["wheel"](tools["read"](path), name, pin["version"], pin["sha256"])
+        if dict(metadata, version=pin["version"], sha256=pin["sha256"]) != pin:
+            raise ValueError(f"Unexpected license or notice for {name}")
+    if seen != reviewed.keys():
+        raise ValueError("Incomplete Linux trial archive inspection")
+    return observed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
@@ -109,9 +136,10 @@ def main():
             cmd += ["-r", str(path)]
         if subprocess.run(cmd, capture_output=True, timeout=300, check=False).returncode:
             raise SystemExit("Wheel resolution failed")
+        reviewed = json.loads((ROOT / "packaging/trial/archive-pins.json").read_bytes())["python"]
         report = dict(identity, scope="linux_ci_resolution", schema=1, python=platform.python_version(),
                       architecture=platform.machine(), manifests={m.name: digest(m) for m in manifests},
-                      wheels=describe(Path(work), manifests))
+                      wheels=verify_downloads(Path(work), manifests, reviewed))
     validate(report, identity)
     with args.out.open("x", encoding="utf-8") as dest:
         json.dump(report, dest, sort_keys=True, indent=2)

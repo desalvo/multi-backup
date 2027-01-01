@@ -94,9 +94,10 @@
   },
   {
     "id": "MB-02",
-    "title": "MB-58 checked on December 30. Pillow names 13.1.0 as fixed. Recheck PyPI before January 6 UTC and update both manifests when available.",
+    "title": "On January 1 PyPI still served Pillow 13.0.0. Recheck 13.1.0, both manifests, offline assets and audit results before January 6 UTC. No stable MB-58 waiver.",
     "status": "in_progress",
     "evidence": [
+      "docs/QUALIFICATION_R657.md",
       "https://github.com/desalvo/multi-backup/commit/ad80e6a9445e8798578536c8ac58c3f88c3d116a",
       "docs/QUALIFICATION_R647.md",
       "scripts/ci/summarize-pip-audit.py",
@@ -830,8 +831,28 @@
   {
     "id": "MB-12",
     "status": "in_progress",
-    "title": "Verify both Rocky Linux 10 installers, full CI and signed laboratory evidence on one revision. Resolve MB-58 and stable signing independently. Keep service scope unchanged.",
+    "title": "Verify the corrected pycparser 3.13 inventory. Require both full runs, Rocky 10 desktop and agent RPMs, and twelve matching archives with signed post-recovery operation reports on the same revision.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/569ca94617d68ef0c4413e4910f72aa708e24c41",
+      "https://github.com/desalvo/multi-backup/actions/runs/53139903731",
+      "https://github.com/desalvo/multi-backup/actions/runs/53139903908",
+      "https://github.com/desalvo/multi-backup/actions/runs/53139903949",
+      "https://github.com/desalvo/multi-backup/actions/runs/53139903949/job/164579850295",
+      "docs/QUALIFICATION_R657.md",
+      "packaging/trial/archive-pins.json",
+      "scripts/ci/python-wheel-inventory.py",
+      "tests/test_python_wheel_inventory.py",
+      "scripts/ci/signed-candidate-packages.py",
+      "scripts/qualification/post-recovery.py",
+      "scripts/qualification/verify-operations.py",
+      "scripts/qualification/evidence.py",
+      "scripts/qualification/trial.sh",
+      ".github/workflows/qualification-roles.yml",
+      ".github/workflows/signed-candidate-packages.yml",
+      "scripts/ci/verify-lab-pair.py",
+      "scripts/early/assemble.py",
+      "tests/test_provider_recovery_join.py",
+      "tests/test_verify_lab_pair.py",
       "docs/QUALIFICATION_R656.md",
       ".github/workflows/ci.yml",
       "scripts/ci/rocky10-build-deps.sh",
@@ -842,6 +863,18 @@
       "https://github.com/desalvo/multi-backup/actions/runs/53132129764/job/164545926501",
       "https://github.com/desalvo/multi-backup/actions/runs/53132129764/job/164543894854",
       "https://github.com/desalvo/multi-backup/actions/runs/53132129764/job/164543894913"
+    ]
+  },
+  {
+    "id": "MB-13",
+    "status": "blocked",
+    "title": "Stable requires 270 production records, operational scope for 118 restricted roles, resolution of MB-58 and verifiable production signing including Apple and Windows. Rust version tags remain blocked.",
+    "evidence": [
+      "docs/QUALIFICATION_R657.md",
+      "scripts/ci/check-dynamic-migration.py",
+      "docs/INTERNAL_QUALIFICATION.md",
+      "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+      ".github/workflows/build-rust-release.yml"
     ]
   }
 ]

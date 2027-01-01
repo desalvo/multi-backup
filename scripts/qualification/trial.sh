@@ -11,7 +11,7 @@ unset CARGO_TARGET_DIR
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 base=scripts/qualification
-mkdir "$work/records" "$work/variants"
+mkdir "$work/records" "$work/variants" "$work/recovered"
 openssl rand -hex 16 > "$work/nonce"
 cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
 cargo build --locked --manifest-path rust-server/Cargo.toml
@@ -51,10 +51,18 @@ while IFS=$'\t' read -r id roles mode; do
     if [[ $mode == model ]]; then
         mkdir "$root/original"
         mb_sign_fixture "$id" "$lib" "$root/original" "$roles" "$approval"
+        python3 -I "$base/post-recovery.py" "$root/original" "$id"
+        mv "$root/original/reinstall.json" "$work/recovered/$id.json"
         cp "$work/build/debug/$library" "$work/variants/$id.so"
         lib=$work/variants/$id.so
     fi
     mb_sign_fixture "$id" "$lib" "$root" "$roles" "$approval"
+    python3 -I "$base/post-recovery.py" "$root" "$id"
+    if [[ $mode == model ]]; then
+        mv "$root/reinstall.json" "$work/recovered/$id.model.json"
+    else
+        mv "$root/reinstall.json" "$work/recovered/$id.json"
+    fi
     python3 -I "$base/laboratory.py" prepare "$id" "$root"
     if [[ $id == github ]]; then bash "$base/remote-prepare.sh" "$root"; fi
     sudo -n /usr/bin/unshare --mount --net --propagation private /usr/bin/env -i \

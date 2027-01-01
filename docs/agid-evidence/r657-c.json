@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-01",
+  "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione degli host Linux per la reinstallazione e la raccolta delle dipendenze r657 rispetto a 569ca94617d68ef0c4413e4910f72aa708e24c41.",
+      "rationale": "Per C 5.2 e 5.2.2 la procedura rifiuta l’utente root, le directory con proprietario diverso o modo diverso da 0700 e gli elementi del pacchetto con più collegamenti. Ho verificato la conservazione della prima installazione quando il recupero fallisce. La raccolta delle wheel richiede un ambiente virtuale Linux e una directory temporanea. Per C 5.5 il servizio opera su loopback in namespace separati dopo la rinuncia a gruppi e capacità. Per C 5.6, 5.6.1 e 5.6.2 il nuovo passaggio non interagisce con PostgreSQL. Ho controllato nel codice che la conferma della replica richieda la soglia configurata, mittenti distinti con TLS e posizioni WAL applicate.",
+      "required": "La creazione degli spazi di isolamento richiede privilegi sul runner monouso. Installazione e verifica del pacchetto precedono tale isolamento e presuppongono attendibili i programmi compilati. Ripetere le prove native e di guasto PostgreSQL in CI. I test locali di configurazione non misurano il traffico o la replica effettiva.",
+      "evidence": [
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/namespace.sh",
+        "scripts/qualification/laboratory.py",
+        "tests/test_provider_recovery_join.py",
+        "tests/test_db_network_isolation_r081.py",
+        "deploy/replica-network.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "docs/QUALIFICATION_R657.md",
+        ".github/workflows/software-readiness-r168.yml",
+        "scripts/ci/python-wheel-inventory.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Separazione dei privilegi dei job e dei percorsi di esecuzione dei 118 ruoli riservati alle prove.",
+      "rationale": "Per C 5.1 e 5.1.3 il flusso richiamabile ammette il push previsto sul ramo autorizzato, limita il token alla lettura dei contenuti ed evita di conservare le credenziali Git. Ho provato il comando che confronta gli esiti delle due architetture con 25 combinazioni di stati. Solo il doppio successo consente di proseguire. Il nuovo controllo dell’inventario legge gli archivi senza eseguirne il codice e senza richiedere privilegi aggiuntivi. Per C 5.5, 5.5.1 e 5.5.2 quattro operazioni di uscita AFS e iCloud esigono HTTP 403 prima della CLI isolata. Le altre 114 passano dal servizio amministrativo. Per C 5.6 i selettori del gateway e i flussi verso catalogo e DNS restano separati dal lettore senza uscite.",
+      "required": "Verificare sui runner entrambe le catene di chiamata e le autorizzazioni effettive. Nel cluster controllare chi assegna le etichette dei pod e provare i divieti con il componente di rete attivo. I 31 successi su moduli adattati per architettura non autorizzano l’accesso ai servizi esterni.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        ".github/workflows/qualification-roles.yml",
+        "scripts/qualification/invoke.sh",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/evidence.py",
+        "deploy/replica-network.yaml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "tests/test_replica_network.py",
+        "docs/QUALIFICATION_R657.md",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/component-notices.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Integrità dei moduli reinstallati, rapporti firmati e inventario delle wheel Linux usate per la verifica del candidato.",
+      "rationale": "Per C 5.1, 5.1.4 e 5.2 il recupero age confronta i byte della libreria, del manifesto e della firma con l’originale e ricontrolla la politica locale. I tre rifiuti di estrazione richiedono codice 2 e uscita standard vuota. Il secondo tentativo sulla stessa destinazione deve conservare anche inode, modi, dimensioni e tempi di modifica dei metadati. Il consumatore controlla l’impronta SHA-256 emessa da ciascun job prima della decodifica, verifica la firma Ed25519 e riconcilia 70 librerie con la matrice. Ho riprodotto il rifiuto di pycparser 3.13 con l’inventario precedente e confrontato le 16 wheel locali con il rapporto Actions della r656 su Linux x86-64 e Python 3.12.3. La sola voce modificata è pycparser. La licenza BSD-3-Clause conserva la stessa impronta nel nuovo percorso. Ho confrontato le 555 impronte Rust con i tre lockfile. Per C 5.4 e 5.4.9 restano separati il controllo delle revoche del catalogo e il ritorno esplicito alla versione precedente ancora valida.",
+      "required": "Verificare i dodici ZIP originali dei due flussi r657 sullo stesso commit con impronte ricavate da Actions. Le chiavi monouso garantiscono l’integrità dei rapporti entro il perimetro del runner. Restano necessari i controlli sulla provenienza del codice, la fiducia nelle firme di distribuzione e le prove di revoca native. La verifica delle wheel precede l’emissione della ricevuta. L’installazione iniziale degli strumenti nell’ambiente virtuale e le altre piattaforme richiedono controlli distinti.",
+      "evidence": [
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "scripts/ci/lab-role-data.py",
+        ".github/workflows/qualification-roles.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/ci/verify-lab-pair.py",
+        "scripts/early/assemble.py",
+        "rust/src/plugin_catalog.rs",
+        "scripts/early/mb-early.py",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_provider_recovery_join.py",
+        "tests/test_verify_lab_pair.py",
+        "docs/QUALIFICATION_R657.md",
+        ".github/workflows/software-readiness-r168.yml",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/component-notices.py",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/trial-sbom.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_component_notices.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di sostituzione di pacchetti o dipendenze e di riuso di prove fra esecuzioni o architetture nel laboratorio r657.",
+      "rationale": "Per D 5.4, 6.1 e 6.1.3 ho seguito i dati dal pacchetto al ripristino, al processo isolato e al verificatore dei due flussi. Per D 5.6 e 6.3 ho provato dieci riusi simulati di cicli, chiavi di firma, osservazioni e impronte degli archivi. Tutti sono stati respinti. Ho eseguito 208 casi in 26 suite Python senza esclusioni. Sui due ZIP della r656 verificati contro le impronte del run 53139903731 ho ricalcolato 236 osservazioni distinte e 443 rifiuti per architettura. Nel run integrato 53139903949 il cambio di una dipendenza indiretta ha fermato la produzione dello ZIP. Ora il raccoglitore respinge l’insieme inatteso già prima della ricevuta e la distinta finale verifica di nuovo le impronte. Per D 5.7 e 6.4 attribuisco priorità alta alla compromissione del runner, che potrebbe falsare sistematicamente le prove di tutti i ruoli, e media all’indisponibilità di una ricevuta, che ferma la verifica.",
+      "required": "In caso di sospetta compromissione sospendere l’uso delle prove, verificare sorgente e ambiente e ripetere il ciclo. I risultati precedenti non coprono i nuovi flussi. Per partizioni e replica obsoleta restano necessarie le verifiche di esclusione della minoranza, cambio di epoca e applicazione del WAL prima della conferma. Ho esaminato il codice Rust senza eseguire i test nativi o provocare guasti fisici in questa sessione.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R657.md",
+        "rust/src/cluster_control.rs",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/verify-operations.py",
+        "scripts/qualification/evidence.py",
+        "scripts/ci/verify-lab-pair.py",
+        "scripts/ci/agid-automation.py",
+        "scripts/early/assemble.py",
+        "tests/test_verify_lab_pair.py",
+        "tests/test_provider_recovery_join.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/trial-sbom.py",
+        "packaging/trial/archive-pins.json",
+        "tests/test_python_wheel_inventory.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione, accesso e conservazione dei rapporti di laboratorio e dell’inventario delle dipendenze.",
+      "rationale": "Per D 5.8 e 5.8.4 le chiavi, le richieste e le copie locali rimangono in directory temporanee private. Il job dei ruoli carica il solo verified.json per 30 giorni. L’inventario delle wheel registra nomi, versioni, impronte e manifesti di provenienza insieme al contesto di esecuzione. La verifica delle licenze non aggiunge percorsi locali o testo delle licenze alla ricevuta. Ho verificato che 22 aggiunte di campi estranei a rapporti sintetici nuovamente firmati vengano respinte, anche dentro ruoli, ricevute ed elenco degli eseguibili. Per D 5.8.5 ho riesaminato la rettifica dei metadati a proprietà invariata, la revoca dei permessi e la conservazione delle copie protette. Per D 6.5 identità della build, cicli e impronte consentono ancora di collegare i rapporti ai job.",
+      "required": "Riservare log e artefatti agli addetti, verificare la scadenza effettiva delle copie e distruggere il runner dopo un’interruzione forzata. La pulizia ordinaria non dimostra la cancellazione fisica. Rispettare i vincoli di conservazione e le sospensioni per incidente prima di eliminare dati del proprietario.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/QUALIFICATION_R657.md",
+        ".github/workflows/qualification-roles.yml",
+        "scripts/qualification/evidence.py",
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "scripts/ci/lab-role-data.py",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "tests/test_provider_recovery_join.py",
+        "tests/test_lab_production.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/component-notices.py",
+        "tests/test_python_wheel_inventory.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

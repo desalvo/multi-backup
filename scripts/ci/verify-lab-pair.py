@@ -24,6 +24,10 @@ BUNDLE = "multi-backup-0.1.0-technical-rc-unsigned.zip"
 REPORT = "production-software-lab.json"
 PRODUCTION = {MATRIX: {"candidate-package-matrix.json"},
               "production-module-lab": {REPORT}, "production-software-lab": {REPORT}}
+OPS = runpy.run_path(str(ROOT / "scripts/qualification/verify-operations.py"))
+ROLE_FILES = {name: {"verified.json"} for name in OPS["KINDS"].values()}
+PRODUCTION.update(ROLE_FILES)
+INTEGRATED = RC["RECEIPTS"] | ROLE_FILES
 LIMIT = 4 * RC["MIB"]
 
 
@@ -66,12 +70,12 @@ def inputs(root, source, production, integrated, pins):
             and all(re.fullmatch("[1-9][0-9]*", v) for v in (*production, *integrated))
             and production[0] != integrated[0], "Invalid workflow identities")
     require(root.resolve() == root.absolute() and root.is_dir(), "Unsafe evidence root")
-    groups = {"production": (production, PRODUCTION), "integrated": (integrated, RC["RECEIPTS"])}
+    groups = {"production": (production, PRODUCTION), "integrated": (integrated, INTEGRATED)}
     expected = {"integrated/" + BUNDLE}
     for side, ((_, attempt), types) in groups.items():
         expected.update(f"{side}/try-{attempt}-{kind}.zip" for kind in types)
     require(set(pins) == expected and all(RC["DIGEST"].fullmatch(p) for p in pins.values()),
-            "Expected all eight original Actions digests")
+            "Expected all twelve original Actions digests")
     result = {}
     for side, ((_, attempt), types) in groups.items():
         require((root / side).is_dir() and not (root / side).is_symlink(), "Unsafe group")
@@ -152,7 +156,14 @@ def verify(root, source, production, integrated, pins):
     same(RC["decode"](prod["production-module-lab"][REPORT]), rebuilt, "production report")
     other = RC["decode"](trial[MATRIX]["candidate-package-matrix.json"])
     measured = compare(matrix["providers"], other["providers"])
-    return dict(integrated=result, production_run=production[0], production_attempt=production[1],
+    used = {p["signer_sha256"] for m in (matrix, other) for p in m["providers"]}
+    operations = {}
+    for side, inputs_by_name, group, identity in (
+            ("production", prod, matrix, production), ("integrated", trial, other, integrated)):
+        reports = {a: RC["decode"](inputs_by_name[k]["verified.json"]) for a, k in OPS["KINDS"].items()}
+        operations[side] = OPS["join"](group, reports, dict(meta, run_id=identity[0],
+                                                           run_attempt=identity[1]), used)
+    return dict(integrated=result, operations=operations, production_run=production[0], production_attempt=production[1],
                 per_workflow=measured, module_hashes_matched=measured["modules"],
                 approvals_issued=0, release_authorized=False)
 

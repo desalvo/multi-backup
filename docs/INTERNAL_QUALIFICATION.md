@@ -1,5 +1,11 @@
 # Internal review and qualification / Revisione e qualifica interne
 
+## r657 · [Recovery before use / Ripristino prima dell’uso](QUALIFICATION_R657.md)
+
+Require both native post-recovery reports before accepting each full candidate matrix. Verify the twelve original archives from the two runs. Keep 118 roles in the isolated lab and 166 under their existing limits. Recheck the reviewed wheel bytes and notices at collection after the r656 pycparser mismatch. The RC3 package recovery results are separate.
+
+Entrambe le CI complete richiedono i rapporti firmati delle operazioni successive alla reinstallazione. Verificare i dodici archivi originali, le 70 impronte dei moduli e i rifiuti previsti per ruolo. Dopo la discrepanza di pycparser sulla r656 verificare anche impronte e licenze delle wheel al momento della raccolta. I risultati della RC3 restano distinti dalle prove della nuova revisione. Nessun permesso aggiuntivo sui servizi.
+
 ## r656 · [Rocky Linux 10 and role evidence / Rocky Linux 10 e prove dei ruoli](QUALIFICATION_R656.md)
 
 Both native Linux reports passed on r655. All 70 original module hashes matched the production matrix. Two later Rocky 10 installer jobs failed to obtain a BaseOS mirror. Test direct HTTPS repository access with the image signing key in disposable build containers. Recheck every required workflow from the same commit.

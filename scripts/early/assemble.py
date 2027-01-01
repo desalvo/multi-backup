@@ -131,7 +131,7 @@ def reconcile(base, sha, runs, prod):
     pins, ids = {}, []
     for side, run, types, rows in [
         ("production", runs["ci"], PAIR["PRODUCTION"], prod),
-        ("integrated", runs["rc-qualification"], PAIR["RC"]["RECEIPTS"], records(runs["rc-qualification"])),
+        ("integrated", runs["rc-qualification"], PAIR["INTEGRATED"], records(runs["rc-qualification"])),
     ]:
         attempt = choose(rows, types)
         ids.append([str(run), attempt])

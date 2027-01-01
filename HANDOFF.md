@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [0ca82f9a6fc3fd2f404584a389058fa022683c7f](https://github.com/desalvo/multi-backup/commit/0ca82f9a6fc3fd2f404584a389058fa022683c7f).
+Baseline source commit: [569ca94617d68ef0c4413e4910f72aa708e24c41](https://github.com/desalvo/multi-backup/commit/569ca94617d68ef0c4413e4910f72aa708e24c41).
 
-r656 uses the official HTTPS repositories directly in hosted Rocky 10 desktop and agent builds. Require the distribution signing key and a private, temporary DNF configuration.
+r657 requires signed operations on recovered packages for all 118 restricted roles inside both candidate workflows. Match stock module identities, role denials, exact attempts and independently pinned reports before accepting the two matrices. Verify the 16 Linux wheels and their notices before issuing a receipt.
 
-r655 passed the 118 offline operations on x86-64 and ARM64, including 31 modeled positives per target. Both Rocky 10 installers encountered unusable mirror lists after the production gate. Recheck full CI and all source-bound proofs. Preserve service limits, stable signing requirements and MB-58. No release or merge.
+At inspection the r656 offline trials passed on x86-64 and ARM64. The 70 original module digests matched RC3. GitHub cancelled the unassigned Apple Silicon production job for lack of capacity. Restarted from source. The new ARM job passed. The two Linux matrices matched on 180 modules. The integrated run failed the final SBOM check on pycparser 3.13 versus reviewed 3.12. Production was still in progress. Recheck both full runs, Rocky 10 and the twelve original ZIPs on r657. MB-58, 270 production records and trusted stable signing remain separate. No merge or publication in this checkpoint.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [Recovery before use](docs/QUALIFICATION_R657.md)
 
 - [Role results and Rocky Linux build verification](docs/QUALIFICATION_R656.md)
 
@@ -49,7 +51,7 @@ r655 passed the 118 offline operations on x86-64 and ARM64, including 31 modeled
 - [Verified r629 trial and installation limits](docs/RC_VERIFICATION_R629.md)
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r654-a.json) · [B](docs/agid-evidence/r654-b.json) · [C and D](docs/agid-evidence/r654-c.json)
+- [A](docs/agid-evidence/r657-a.json) · [B](docs/agid-evidence/r657-b.json) · [C and D](docs/agid-evidence/r657-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)
@@ -84,7 +86,7 @@ r655 passed the 118 offline operations on x86-64 and ARM64, including 31 modeled
 ## Next steps / Prossimi passi
 
 - **MB-01** (done) Windows native NTFS and Linux PG16 passed 34 cases with 21 comparisons. Repeat on each integrated source.
-- **MB-02** (in_progress) MB-58 checked on December 30. Pillow names 13.1.0 as fixed. Recheck PyPI before January 6 UTC and update both manifests when available.
+- **MB-02** (in_progress) On January 1 PyPI still served Pillow 13.0.0. Recheck 13.1.0, both manifests, offline assets and audit results before January 6 UTC. No stable MB-58 waiver.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (done) Both r646 production laboratory reports match for 90 modules, 284 roles, 568 archives and 1,704 archive denials. Repeat the check on each build.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
@@ -92,7 +94,10 @@ r655 passed the 118 offline operations on x86-64 and ARM64, including 31 modeled
 - **MB-07** (done) Verified both full workflows and the original r645 ZIP with all four receipt groups at 37c928f.
 - **MB-08** (done) Verify the new commit with verify-lab-pair.py after both workflows succeed. Require 180 matching module digests, 70 full and incremental pairs, 286 denials and six media restores per workflow.
 - **MB-09** (done) RC2 published to Early after full workflows and verification of package and image identities.
-- **MB-10** (in_progress) Verify RC3 Early, including module recovery, Windows laboratory signatures and two PVE CT restores. Retain the 118 lab restrictions without a provider-specific positive trial and authorization boundary.
+- **MB-10** (done) r654 published RC3 Early after full CI, two PVE template restores and laboratory Authenticode verification.
+- **MB-11** (done) r655 passed offline operations for all 118 restricted roles on two native Linux architectures. Full CI and stable trust tracked by MB-12.
+- **MB-12** (in_progress) Verify the corrected pycparser 3.13 inventory. Require both full runs, Rocky 10 desktop and agent RPMs, and twelve matching archives with signed post-recovery operation reports on the same revision.
+- **MB-13** (blocked) Stable requires 270 production records, operational scope for 118 restricted roles, resolution of MB-58 and verifiable production signing including Apple and Windows. Rust version tags remain blocked.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

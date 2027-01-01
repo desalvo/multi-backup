@@ -113,7 +113,12 @@ def main():
     meta = runpy.run_path(str(CI / "signed-candidate-packages.py"))["context"]()
     subprocess.run(["git", "diff", "--exit-code", "--quiet", "HEAD", "--"], check=True, timeout=60)
     report = reconcile(work, Path("rust/target/release"), work / "variants")
-    report.update(build=meta)
+    operations = runpy.run_path(str(HERE / "verify-operations.py"))
+    recovered = {p.stem: read(p) for p in (work / "recovered").iterdir() if p.suffix == ".json"}
+    report.update(build=meta, recovered=recovered, schema=2, profile="reinstalled-provider-operations-v2")
+    operations["seal"](report)
+    originals, _ = pins(Path("rust/target/release"), work / "variants")
+    operations["validate_operations"](report, meta, platform.machine(), originals, set(originals.values()))
     LAB["private"](work, "verified.json", report)
     print("PASS 118 offline operations, 114 administrator routes, 4 isolated writes,"
           " 87 stock and 31 modeled positives,", report["refusals"], "negative requests and 31 stock refusals")

@@ -43,7 +43,8 @@
         "py:agid_review_index",
         "py:review_history",
         "py:assurance_cycle",
-        "py:verify_lab_pair"
+        "py:verify_lab_pair",
+        "py:provider_recovery_join"
       ]
     },
     "A-03": {
@@ -105,7 +106,8 @@
         "py:windows_helpers",
         "py:trial_sbom",
         "py:lab_production",
-        "py:verify_lab_pair"
+        "py:verify_lab_pair",
+        "py:provider_recovery_join"
       ]
     },
     "B-01": {
@@ -124,7 +126,8 @@
         "py:libvirt_xml_security",
         "py:ha_proxmox_vm",
         "py:github_recovery_field",
-        "py:pve_pbs_field"
+        "py:pve_pbs_field",
+        "py:provider_recovery_join"
       ]
     },
     "B-02": {
@@ -180,7 +183,9 @@
         "server:oidc::tests::actual_ec_signature_and_negative_claims",
         "py:ha_patrontls_config",
         "server:oidc::tests::discovery_and_token_transport_deny_plaintext_before_connecting",
-        "agent:tests::sequence_refuses_missing_state_aliases_and_corruption"
+        "agent:tests::sequence_refuses_missing_state_aliases_and_corruption",
+        "py:provider_recovery_join",
+        "py:python_wheel_inventory"
       ]
     },
     "B-05": {
@@ -200,7 +205,8 @@
         "py:native_recovery_archive",
         "py:github_recovery_field",
         "py:pve_pbs_field",
-        "py:verify_lab_pair"
+        "py:verify_lab_pair",
+        "py:provider_recovery_join"
       ]
     },
     "B-06": {
@@ -268,7 +274,9 @@
         "py:lxc_private_age",
         "py:github_recovery_field",
         "py:pve_pbs_field",
-        "py:qualification_ledger"
+        "py:qualification_ledger",
+        "py:provider_recovery_join",
+        "py:python_wheel_inventory"
       ]
     },
     "C-01": {
@@ -326,7 +334,9 @@
         "py:technical_candidate",
         "py:runtime_inventory",
         "py:native_payload_inventory",
-        "py:verify_lab_pair"
+        "py:verify_lab_pair",
+        "py:provider_recovery_join",
+        "py:python_wheel_inventory"
       ]
     },
     "D-01": {
@@ -346,7 +356,8 @@
         "core:cluster_offline::disk::tests::encrypted_wrong_node_key_and_tamper",
         "py:github_recovery_field",
         "py:pve_pbs_field",
-        "py:verify_lab_pair"
+        "py:verify_lab_pair",
+        "py:provider_recovery_join"
       ]
     },
     "D-02": {

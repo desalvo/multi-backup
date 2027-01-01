@@ -1,0 +1,263 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-01",
+  "source_sha256": "9d53cfd854349daa92724f2aa8a5a3eb20d83b75fbfe4352001fa4c6ac2f3b52",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Nomi e contenuti ammessi per le wheel Linux, per i moduli recuperati e per le ricevute delle operazioni.",
+      "rationale": "Per 6.1, 6.1.6 e 7.5 il raccoglitore normalizza i nomi e confronta l’insieme delle distribuzioni, incluse le indirette. Il lettore esige un solo METADATA, verifica nome e versione e scarta percorsi ambigui negli avvisi. Ho provato dipendenze mancanti, inattese, duplicate e incompatibili. La reinstallazione ammette tre file per modulo censito. Il verificatore dei rapporti respinge chiavi duplicate, valori non finiti e campi estranei anche dopo nuova firma. Per 6.1.3, 7.5.9 e 6.1.7 ho rieseguito i test su DTD ed entità in libvirt e quelli sulla separazione fra query fisse e valori nelle prove Proxmox.",
+      "required": "Riesaminare ogni estensione della sintassi dei manifesti e dei membri ammessi. I nuovi controlli dei metadati non introducono interpreti SQL o XML.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R657.md",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/verify-operations.py",
+        "scripts/qualification/evidence.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/verify-lab-pair.py",
+        "tests/test_provider_recovery_join.py",
+        "tests/test_verify_lab_pair.py",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/component-notices.py",
+        "tests/test_component_notices.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorità delle ricevute Linux e autorizzazione dei percorsi dopo la reinstallazione.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 il controllo delle wheel blocca la creazione della ricevuta se manca una dipendenza. Non attribuisce privilegi di servizio. Ho ricontrollato le 114 operazioni amministrative e le quattro uscite AFS e iCloud, per le quali il codice richiede HTTP 403 prima della prova da CLI. Un rapporto rifirmato con una di queste uscite promossa al percorso amministrativo è stato respinto, come pure una dichiarazione di qualifica produttiva. Per 6.2 e 6.2.1.3 ho esaminato la precedenza di PostgreSQL sulla cache locale, il logout, i divieti di ripristino per il lettore e la revoca fra siti.",
+      "required": "Ripetere le operazioni native sui due target e la prova di revoca sulle repliche. Il controllo locale del rapporto non osserva direttamente il traffico HTTP e non autorizza nuovi servizi.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R657.md",
+        "scripts/qualification/invoke.sh",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/evidence.py",
+        "scripts/qualification/verify-operations.py",
+        "rust-server/src/main.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs",
+        "tests/test_qualification_evidence.py",
+        "tests/test_provider_recovery_join.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "packaging/trial/archive-pins.json"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Isolamento della raccolta Python e durata delle chiavi monouso dei laboratori.",
+      "rationale": "Per 5.2.3 e 5.7 la raccolta richiede un ambiente virtuale Linux e invoca pip in modalità isolata per scaricare soltanto archivi binari. Nel ripristino sono obbligatori UID diverso da zero e directory del proprietario con modo 0700. Dopo la preparazione dei namespace si rimuovono gruppi e capacità. Per 5.8, 5.8.1 e 6.3.4 ho seguito le identità age e la chiave Ed25519 nelle directory temporanee. Nel rapporto restano firma e chiave pubblica. Il profilo pubblico GitHub azzera l’ambiente dei processi e riserva il token a gh, escludendo Git e LFS.",
+      "required": "Usare runner temporanei fidati, senza segreti di produzione. Le chiavi di prova sono file privati effimeri in chiaro. La rimozione dei temporanei non prova la cancellazione fisica o la pulizia dopo arresto forzato.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R657.md",
+        ".github/workflows/qualification-roles.yml",
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/namespace.sh",
+        "scripts/qualification/post-recovery.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/qualification/verify-operations.py",
+        "scripts/ci/lab-role-data.py",
+        "rust/plugins/github/src/github_native.rs",
+        "tests/test_github_recovery_field.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "packaging/trial/archive-pins.json"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Impronte e licenze delle dipendenze, firme e separazione delle prove di recupero.",
+      "rationale": "Per 5.8 e 5.8.6 ho riprodotto il rifiuto del controllo finale sui dati r656, esecuzione 53139903949, tentativo 1. Le 16 wheel scaricate separatamente coincidono con il rapporto. Cambia solo pycparser da 3.12 a 3.13, con licenza BSD-3-Clause e identica impronta del testo nel nuovo percorso. I 555 checksum Rust coincidono con gli inventari dei lockfile. Ho inoltre verificato la correzione che blocca il riuso nel rapporto operativo di un archivio cifrato della matrice. Ho provato il rifiuto di un ciclo ripetuto e della modifica di un eseguibile dopo la firma. Per 6.3 e 6.3.1 ho verificato nome TLS estraneo e identità age errata.",
+      "required": "Richiedere nuova risoluzione e verifica indipendente della distinta r657. L’esito r656 resta fallito. Verificare le impronte Actions dei dodici ZIP e la provenienza dei job. Un runner compromesso potrebbe firmare dati falsi.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R657.md",
+        ".github/workflows/qualification-roles.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "scripts/qualification/verify-operations.py",
+        "scripts/qualification/evidence.py",
+        "scripts/ci/lab-role-data.py",
+        "scripts/ci/verify-lab-pair.py",
+        "scripts/early/assemble.py",
+        "tests/test_provider_recovery_join.py",
+        "tests/test_qualification_evidence.py",
+        "tests/test_ha_patrontls_config.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/trial-sbom.py",
+        "tests/test_component_notices.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Protezione dei file temporanei delle wheel e salvaguardia della prima installazione.",
+      "rationale": "Per 5.6, 6.1 e 6.4.6 ho provato la raccolta in directory 0700 con download simulato dai file locali. Il raccoglitore rifiuta il link simbolico e preserva una ricevuta già esistente. Per 6.4 e 6.4.5 ho sostituito i byte di pycparser fra le due letture. La seconda verifica dell’impronta è fallita prima della lettura dei metadati ZIP. Ho anche simulato il fallimento della seconda rinomina dei moduli. La procedura ha ripristinato il primo inode, eliminato il temporaneo e omesso la ricevuta. I test distinguono una sostituzione con byte uguali su altro inode.",
+      "required": "Limitare le prove a directory private senza altri scrittori. Le due rinomine precedono l’avvio del server e non costituiscono una transazione resistente a perdita di alimentazione. Ripetere i test nativi di concorrenza e ripresa su NTFS.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R657.md",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/verify-operations.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/verify-lab-pair.py",
+        "tests/test_provider_recovery_join.py",
+        "tests/test_verify_lab_pair.py",
+        "tests/test_windows_unix.py",
+        "tests/test_native_recovery_archive.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/component-notices.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Diagnostica del raccoglitore e dati esportati dai job delle operazioni.",
+      "rationale": "Per 5.4 e 5.4.4 i risultati distinguono ciclo, tentativo, ruolo e conteggi dei dinieghi. Spostare un diniego fra ruoli a totale invariato impedisce l’accettazione. Per 6.4 e 6.4.2 ho osservato errori sintetici senza messaggi privati nel controllo dei rifiuti nativi. Per 6.6, 6.6.1 e 6.6.2 ho controllato il rifiuto di un percorso aggiunto, i caratteri di fine riga e il caricamento del solo verified.json per 30 giorni nei job delle operazioni. Nelle prove locali di wheel mancante, collegata o alterata gli errori di validazione hanno omesso il percorso privato e il raccoglitore non ha emesso ricevute.",
+      "required": "Ricontrollare registri e ZIP r657. Escludere richieste, credenziali e dati personali dagli artefatti. I risultati sui messaggi di validazione non coprono ogni eccezione del sistema operativo.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R657.md",
+        ".github/workflows/qualification-roles.yml",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/evidence.py",
+        "scripts/qualification/verify-operations.py",
+        "scripts/qualification/post-recovery.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_confidential_artifacts.py",
+        "tests/test_qualification_evidence.py",
+        "tests/test_provider_recovery_join.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "packaging/trial/archive-pins.json"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti degli archivi Python, dei rapporti operativi e dei processi nativi.",
+      "rationale": "Per 5.3.5, 6.5 e 6.5.5 ho controllato i limiti di 128 MiB sul contenuto della wheel riletto in memoria, 50.000 voci ZIP e 4 MiB per file di metadati o avviso. Il rapporto operativo in CI è limitato a 512 KiB. Un booleano al posto di un conteggio è stato respinto anche dopo nuova firma. Per 5.5 e 6.4.4 ho riesaminato il controllo ELF, i limiti ABI di 64 KiB per richiesta e risposta e la terminazione del gruppo di processi. Il delta non aggiunge codice unsafe. La scadenza dei 180 secondi per il rifiuto nativo produce errore.",
+      "required": "La prima impronta è calcolata in streaming, il limite dei 128 MiB si applica alla rilettura. Il limite di 300 secondi di pip non impone una quota disco. Conservare limiti del runner e verifica ELF sulle build native. Non ho ripetuto la compilazione Rust completa.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R657.md",
+        "scripts/qualification/verify-operations.py",
+        "scripts/ci/verify-lab-pair.py",
+        "scripts/ci/signed-candidate-packages.py",
+        ".github/workflows/qualification-roles.yml",
+        ".github/workflows/signed-candidate-packages.yml",
+        "rust/src/dynamic_task.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/operation_timeout.rs",
+        "tests/test_signed_catalog_matrix.py",
+        "tests/test_lab_production.py",
+        "tests/test_provider_recovery_join.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/component-notices.py",
+        ".github/workflows/software-readiness-r168.yml"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Integrità del recupero prima delle operazioni e condizioni per accettare le prove r657.",
+      "rationale": "Per 5.1, 5.2.6 e 5.8.6 ho riesaminato il controllo delle dipendenze alla raccolta e il confronto finale della distinta. Un errore non produce una nuova ricevuta. Ho verificato le firme dei pacchetti RC3 x86-64 di ad, afs e github e ripetuto la procedura di reinstallazione con CLI e host RC3 prima dell’aggiornamento delle wheel. Il codice di recupero è invariato. Ogni modulo reinstallato ha conservato l’impronta su un inode diverso con la prima copia intatta. Per 6.1, 6.3, 6.4 e 6.4.5 ho segnalato e verificato la correzione del conteggio dei rifiuti. Nove dinieghi reali per chiave errata, troncamento e sovrascrittura hanno restituito codice 2 senza uscita standard. I test escludono segnali, errore generico e timeout.",
+      "required": "Ho rieseguito 173 prove Python sul digest finale. Il controllo sui download vincola la ricevuta e non copre la precedente installazione dell’ambiente di test. Ripetere entrambe le CI r657, i controlli nativi x86-64 e ARM64, gli audit e la verifica dei dodici ZIP. Restano 118 ruoli in laboratorio e MB-58 separata dalla stabile. Nessuna autorizzazione di rilascio.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R657.md",
+        "scripts/qualification/post-recovery.py",
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/verify-operations.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/verify-lab-pair.py",
+        "tests/test_provider_recovery_join.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_verify_lab_pair.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "packaging/trial/archive-pins.json",
+        "scripts/ci/trial-sbom.py",
+        ".github/workflows/software-readiness-r168.yml"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

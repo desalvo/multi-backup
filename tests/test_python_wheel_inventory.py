@@ -44,3 +44,39 @@ class PythonWheels(unittest.TestCase):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 wheel["check_range"]("Demo>=2,<3", {"demo": {"version": version}})
         self.assertEqual(wheel["check_range"]("Demo>=2.0.0,<3", {"demo": {"version": "2"}}), "demo")
+
+    def reviewed_fixture(self):
+        import zipfile
+        import hashlib
+
+        notice = "test_wheel-2.0.dist-info/licenses/LICENSE"
+        with zipfile.ZipFile(self.file, "w") as archive:
+            archive.writestr("test_wheel-2.0.dist-info/METADATA",
+                             "Name: test-wheel\nVersion: 2.0\nLicense-Expression: MIT\n\n")
+            archive.writestr(notice, b"example")
+        return {"test-wheel": {"version": "2.0", "sha256": wheel["digest"](self.file),
+                               "declaration": "MIT", "notices": {notice: hashlib.sha256(b"example").hexdigest()}}}
+
+    def test_reviewed_download_round_trip_and_tamper(self):
+        pins = self.reviewed_fixture()
+        self.assertEqual(wheel["verify_downloads"](self.folder, self.paths, pins),
+                         wheel["describe"](self.folder, self.paths))
+        self.file.write_bytes(b"not a wheel")
+        with self.assertRaisesRegex(ValueError, "Unreviewed Linux trial wheel for test-wheel"):
+            wheel["verify_downloads"](self.folder, self.paths, pins)
+
+    def test_reject_changed_license_version_and_notice(self):
+        pins = self.reviewed_fixture()
+        for field, value in (("declaration", "BSD-3-Clause"), ("version", "2.1"),
+                             ("notices", {}), ("sha256", "0" * 64)):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                wheel["verify_downloads"](self.folder, self.paths,
+                                          {"test-wheel": {**pins["test-wheel"], field: value}})
+
+    def test_missing_and_unreviewed_indirect_dependency(self):
+        pins = self.reviewed_fixture()
+        with self.assertRaisesRegex(ValueError, "distribution set"):
+            wheel["verify_downloads"](self.folder, self.paths, {**pins, "missing": {}})
+        (self.folder / "transitive-1.0-py3-none-any.whl").write_bytes(b"indirect")
+        with self.assertRaisesRegex(ValueError, "distribution set"):
+            wheel["verify_downloads"](self.folder, self.paths, pins)

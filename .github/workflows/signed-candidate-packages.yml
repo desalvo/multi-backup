@@ -69,12 +69,23 @@ jobs:
           path: rust/target/release/libmulti_backup_plugin_*.so
           if-no-files-found: error
           retention-days: 7
+  ops-x86:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && github.workflow != 'Signed candidate package lifecycle matrix' && contains(github.event.head_commit.message, '[full-ci]')
+    uses: ./.github/workflows/qualification-roles.yml
+    with:
+      arm: false
+  ops-arm:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && github.workflow != 'Signed candidate package lifecycle matrix' && contains(github.event.head_commit.message, '[full-ci]')
+    uses: ./.github/workflows/qualification-roles.yml
+    with:
+      arm: true
   evidence:
-    needs: [package]
+    needs: [package, ops-x86, ops-arm]
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
     outputs:
       matrix_sha256: ${{ steps.pin.outputs.sha256 }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -86,6 +97,25 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_signed_catalog_matrix.py -v
       - run: python3 -m unittest discover -s tests -p test_lab_production.py -v
       - run: python3 scripts/ci/signed-candidate-packages.py --input candidate-shards --output candidate-matrix
+      - name: Require both native post-recovery operations before accepting this matrix
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && github.workflow != 'Signed candidate package lifecycle matrix' && contains(github.event.head_commit.message, '[full-ci]')
+        env:
+          X86: ${{ needs.ops-x86.result }}
+          ARM: ${{ needs.ops-arm.result }}
+        run: test "$X86" = success && test "$ARM" = success
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && github.workflow != 'Signed candidate package lifecycle matrix' && contains(github.event.head_commit.message, '[full-ci]')
+        with:
+          pattern: try-${{ github.run_attempt }}-offline-roles-*
+          path: role-reports
+      - name: Match the signed recovery evidence to the exact 70 provider binaries
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && github.workflow != 'Signed candidate package lifecycle matrix' && contains(github.event.head_commit.message, '[full-ci]')
+        env:
+          PIN_X86_64: ${{ needs.ops-x86.outputs.digest }}
+          PIN_AARCH64: ${{ needs.ops-arm.outputs.digest }}
+        run: |
+          python3 -m unittest discover -s tests -p test_provider_recovery_join.py -v
+          python3 -I scripts/qualification/verify-operations.py
       - id: pin
         run: |
           set -euo pipefail

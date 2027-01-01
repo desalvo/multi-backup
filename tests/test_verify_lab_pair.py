@@ -96,7 +96,7 @@ class Pair(unittest.TestCase):
     def test_distinct_attempts_exact_set_and_production_identity(self):
         pins = {"integrated/" + PAIR["BUNDLE"]: "0" * 64}
         for side, attempt, groups in (("production", "1", PAIR["PRODUCTION"]),
-                                      ("integrated", "2", PAIR["RC"]["RECEIPTS"])):
+                                      ("integrated", "2", PAIR["INTEGRATED"])):
             (self.root / side).mkdir()
             for group, names in groups.items():
                 key = f"{side}/try-{attempt}-{group}.zip"
@@ -104,7 +104,7 @@ class Pair(unittest.TestCase):
                 (self.root / key).write_bytes(raw)
                 pins[key] = pin(raw)
         data = PAIR["inputs"](self.root, SOURCE, FIRST, SECOND, pins)
-        self.assertEqual(len(data["integrated"]), 4)
+        self.assertEqual(len(data["integrated"]), 6)
         for prod, trial, mapping in ((FIRST, FIRST, pins), (FIRST, ("412", "1"), pins),
                                      (FIRST, SECOND, dict(pins, extra="a" * 64)),
                                      (("411", "01"), SECOND, pins), (FIRST, SECOND, {})):

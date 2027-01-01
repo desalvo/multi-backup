@@ -101,10 +101,10 @@
     "pycparser": {
       "declaration": "BSD-3-Clause",
       "notices": {
-        "pycparser-3.12.dist-info/licenses/LICENSE": "0a9e78156ae8b96caf1b4f11ac2df424b83de29736f9e757630548a6272fdf90"
+        "pycparser-3.13.dist-info/licenses/LICENSE": "0a9e78156ae8b96caf1b4f11ac2df424b83de29736f9e757630548a6272fdf90"
       },
-      "sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
-      "version": "3.12"
+      "sha256": "45f3f62c019d9db141bffdf06f487b8c9407ba655e03e2718ef4e7f9b53b71d0",
+      "version": "3.13"
     },
     "pypdf": {
       "declaration": "BSD-3-Clause",
