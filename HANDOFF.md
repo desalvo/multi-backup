@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [1f8dfd0bd84e1140f8420dc5c72850cbb7283f1d](https://github.com/desalvo/multi-backup/commit/1f8dfd0bd84e1140f8420dc5c72850cbb7283f1d).
+Baseline source commit: [9b6fa2ff0a75fdf0abc031ae87021cf89f02bb14](https://github.com/desalvo/multi-backup/commit/9b6fa2ff0a75fdf0abc031ae87021cf89f02bb14).
 
-r659 corrects the r658 Windows lab metadata check. Accept only the exact Rust fields or Inno 6.7.1 space padding and require the four matching numeric product fields. The package under test stays at 0.1.0.658. No public signing or publication.
+r660 prepares an owner-controlled Apple Developer ID workflow, paired CSRs and key recovery, Rust DMG and agent PKG signing and notarization for both Mac architectures. A push registers the environment without provisioning private identities.
 
-The r658 lab failed before signing. Other r658 runs were still active at the correction. Require new full runs and the Windows receipts on r659. Release remains blocked on MB-58, operational evidence and production signers.
+r659 passed both full runs, twelve original archive checks, 180 matching module digests and the seven-image Windows trial. Verify full CI and the Apple registration for r660. Require owner-controlled setup before a live test. Stable remains blocked on MB-58, operational evidence and production signers.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [Apple Developer ID](docs/APPLE_SIGNING.md) · [r659 run 53183968609](https://github.com/desalvo/multi-backup/actions/runs/53183968609) · [r659 run 53183968600](https://github.com/desalvo/multi-backup/actions/runs/53183968600) · [r659 run 53183968372](https://github.com/desalvo/multi-backup/actions/runs/53183968372)
 
 - [r658 run 53181944109](https://github.com/desalvo/multi-backup/actions/runs/53181944109) · [r658 run 53181944113](https://github.com/desalvo/multi-backup/actions/runs/53181944113) · [r658 run 53181944227](https://github.com/desalvo/multi-backup/actions/runs/53181944227)
 

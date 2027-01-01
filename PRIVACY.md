@@ -10,6 +10,8 @@ Checks query the public [GitHub API](https://docs.github.com/en/site-policy/priv
 
 **Connected services.** Account authorization, backup, restore, monitoring and configured remote services have their own data flows. Review your administrator’s retention rules and the policies of each selected service, including [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement), [Dropbox](https://www.dropbox.com/privacy), [Google](https://policies.google.com/privacy), [Microsoft](https://privacy.microsoft.com/privacystatement), [Apple](https://www.apple.com/legal/privacy/) and any private endpoints. Contact the operator for access, retention, deletion and recovery requests. Never post credentials or raw logs in public issues.
 
+**Apple notarization.** After owner approval the signing jobs send the application bundle, DMG, installer and submission metadata to Apple. They include no user backups or personal configuration. Running the app does not submit software for notarization.
+
 **Signing.** Only a separately authorized CI operation can submit build outputs and origin metadata to [SignPath](https://signpath.io/). End-user files and credentials are outside the signing workflow. Running or installing Multi Backup does not request a signature from SignPath.
 
 ## Italiano
@@ -21,5 +23,7 @@ Checks query the public [GitHub API](https://docs.github.com/en/site-policy/priv
 GitHub riceve via HTTPS indirizzo IP, orario, identificativo software, repository, versione o tag richiesti. Il download può usare anche gli host dei file di GitHub. Queste richieste non trasmettono archivi, segreti del vault o credenziali dei provider. Il controllo non installa software.
 
 **Servizi collegati.** Autorizzazione, monitoraggio e operazioni sui dati dipendono dai profili selezionati. Consulta le informative collegate nella sezione inglese e quelle degli altri servizi scelti. Per accesso, conservazione, cancellazione e recupero rivolgiti al gestore della tua installazione. Non pubblicare credenziali o log integrali.
+
+**Notarizzazione Apple.** Dopo l’approvazione del titolare i job inviano ad Apple app, DMG, PKG e metadati della richiesta. Non includono backup o configurazioni personali. L’esecuzione dell’app non invia richieste di notarizzazione.
 
 **Firma.** Soltanto la CI autorizzata può inviare a SignPath i file compilati e i metadati di provenienza. Installazione e utilizzo del programma non richiedono l’invio di dati a SignPath.

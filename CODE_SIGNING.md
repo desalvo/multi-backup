@@ -1,6 +1,12 @@
 # Code signing policy
 
-[Privacy](PRIVACY.md) · [Windows build and verification](docs/SIGNPATH.md) · [Releases](https://github.com/desalvo/multi-backup/releases)
+[Developer ID](docs/APPLE_SIGNING.md) · [Privacy](PRIVACY.md) · [Windows build and verification](docs/SIGNPATH.md) · [Releases](https://github.com/desalvo/multi-backup/releases)
+
+## macOS · Developer ID
+
+Only the repository owner can request the two Apple identities and approve signing on the reviewed development branch. Verify both native architecture receipts and Gatekeeper before use. The job creates candidates without publishing them. Existing Early packages retain their original trust status.
+
+Solo il titolare può richiedere le identità Apple e approvare la firma sul ramo di sviluppo verificato. Controllare le ricevute per le due architetture e Gatekeeper. I pacchetti Early esistenti conservano lo stato originario.
 
 ## English
 

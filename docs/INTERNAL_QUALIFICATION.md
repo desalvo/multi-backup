@@ -1,5 +1,11 @@
 # Internal review and qualification / Revisione e qualifica interne
 
+## r660 · [Apple Developer ID](./APPLE_SIGNING.md)
+
+r660 prepares an owner-controlled Apple Developer ID workflow, paired CSRs and key recovery, Rust DMG and agent PKG signing and notarization for both Mac architectures. A push registers the environment without provisioning private identities.
+
+La r660 prepara da iPhone le richieste Developer ID, la firma e la notarizzazione dei candidati Rust per Intel e Apple Silicon. Prima delle credenziali servono le protezioni dell’ambiente. La registrazione non genera identità né invia richieste ad Apple.
+
 ## r659 · [Windows signing / Firma Windows](SIGNPATH.md)
 
 r659 corrects the r658 Windows lab metadata check. Accept only the exact Rust fields or Inno 6.7.1 space padding and require the four matching numeric product fields. The package under test stays at 0.1.0.658. No public signing or publication.

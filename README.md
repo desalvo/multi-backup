@@ -1,6 +1,6 @@
 # Multi Backup
 
-[Code signing policy](CODE_SIGNING.md) · [Privacy](PRIVACY.md) · [Windows RC3](docs/EARLY_RC3.md)
+[macOS Developer ID from iPhone](docs/APPLE_SIGNING.md) · [Code signing policy](CODE_SIGNING.md) · [Privacy](PRIVACY.md) · [Windows RC3](docs/EARLY_RC3.md)
 
 The Rust desktop checks GitHub when you ask. To check on startup, enable the option in Settings and save. Windows RC3 uses a temporary laboratory certificate. Verify the signed checksums before testing.
 

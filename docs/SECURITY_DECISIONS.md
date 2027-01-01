@@ -1,5 +1,11 @@
 # Security decisions for 0.1.0 / Decisioni di sicurezza per la 0.1.0
 
+## r660 · Developer ID
+
+Protect two private keys, the notarization key, environment writer and signed outputs. A public push or an unrelated re-run must never obtain signing access. Require the maintainer, an exact branch restriction, a human environment review, a single operation bound to a run attempt and current source. Limit the temporary writer to this environment operation. No registration job consumes secrets. Treat project builds, ZIP entries and certificate inputs as untrusted. Do not execute a payload in the signing job. Require distinct certificate purposes, matching public keys and team, fresh Apple trust checks, exact CI artifact digests, approved filenames and notarization. Reject replay, substitutions and partial success. Stop for unexpected changes. Revoke the writer and affected Apple credentials and review the Actions audit trail before starting again.
+
+Proteggere chiavi, credenziali e pacchetti. Il ramo e il revisore limitano l’accesso. Ogni richiesta riguarda una sola azione e un solo tentativo. I dati dei pacchetti non sono comandi. Rifiutare sorgenti diversi, impronte inattese, usi impropri dei certificati e mancata notarizzazione. Sospendere la firma e revocare le credenziali coinvolte in caso di incidente. Il gestore e il runner autorizzati rimangono nel perimetro di fiducia.
+
 ## r659 · [Windows signing / Firma Windows](SIGNPATH.md)
 
 r659 corrects the r658 Windows lab metadata check. Accept only the exact Rust fields or Inno 6.7.1 space padding and require the four matching numeric product fields. The package under test stays at 0.1.0.658. No public signing or publication.

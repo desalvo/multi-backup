@@ -295,8 +295,8 @@
           "en": "Desktop"
         },
         "text": {
-          "it": "Installare il pacchetto appropriato Linux/macOS/Windows x86_64 o ARM64. Dashboard: stato locale; Backup: job; Storage chunk: store e catene; Archivi: inventario; Ripristina: recupero; Vault e chiavi: protezione; Plugin: catalogo e controlli disponibili; Aggiornamenti: canale e verifica. Alcuni provider richiedono CLI Linux e strumenti esterni; non promettere la GUI su ogni OS.",
-          "en": "Install matching Linux/macOS/Windows x86_64 or ARM64 package. Dashboard: local status; Backup: jobs; Chunk storage: stores/chains; Archives: inventory; Restore: recovery; Vault and keys: protection; Plugins: catalog and available controls; Updates: channel and verification. Some providers require Linux CLI/external tools; do not promise GUI on every OS."
+          "it": "Su macOS verifica la ricevuta della propria architettura e Gatekeeper. Per i candidati Developer ID consulta docs/APPLE_SIGNING.md. Installare il pacchetto appropriato Linux/macOS/Windows x86_64 o ARM64. Dashboard: stato locale; Backup: job; Storage chunk: store e catene; Archivi: inventario; Ripristina: recupero; Vault e chiavi: protezione; Plugin: catalogo e controlli disponibili; Aggiornamenti: canale e verifica. Alcuni provider richiedono CLI Linux e strumenti esterni; non promettere la GUI su ogni OS.",
+          "en": "On macOS verify the receipt for your architecture and Gatekeeper. For Developer ID candidates see docs/APPLE_SIGNING.md. Install matching Linux/macOS/Windows x86_64 or ARM64 package. Dashboard: local status; Backup: jobs; Chunk storage: stores/chains; Archives: inventory; Restore: recovery; Vault and keys: protection; Plugins: catalog and available controls; Updates: channel and verification. Some providers require Linux CLI/external tools; do not promise GUI on every OS."
         }
       },
       {

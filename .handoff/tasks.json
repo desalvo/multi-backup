@@ -880,7 +880,7 @@
   {
     "id": "MB-14",
     "status": "in_progress",
-    "title": "Verify the two Windows signing stages and negative controls. Foundation submission is outside the authorized scope. Require explicit acceptance of both Inno uninstallers, license review and closure of MB-58 before public signing.",
+    "title": "r659 verified both Windows lab stages and negative controls. Foundation submission is outside scope. Require explicit acceptance of both Inno uninstallers, license review and closure of MB-58 before public signing.",
     "evidence": [
       "docs/SIGNPATH.md",
       "CODE_SIGNING.md",
@@ -892,7 +892,22 @@
       "scripts/ci/signpath.py",
       "tests/test_signpath.py",
       "scripts/ci/windows-version.ps1",
-      "tests/signpath-version.ps1"
+      "tests/signpath-version.ps1",
+      "https://github.com/desalvo/multi-backup/actions/runs/53183968372"
+    ]
+  },
+  {
+    "id": "MB-15",
+    "status": "in_progress",
+    "title": "Protect apple-signing with the owner and selected branch. Obtain both Developer ID certificates from Apple and test the two approved builds and notarization before distribution.",
+    "evidence": [
+      "docs/APPLE_SIGNING.md",
+      ".github/workflows/apple-signing.yml",
+      "scripts/ci/apple-control.py",
+      "scripts/ci/apple-keys.py",
+      "scripts/ci/apple-package.py",
+      "scripts/ci/apple-lab.py",
+      "tests/test_apple_signing.py"
     ]
   }
 ]

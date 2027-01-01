@@ -30,7 +30,8 @@
         "py:release_qualification_r235",
         "py:agid_security",
         "py:technical_candidate",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     },
     "A-02": {
@@ -46,7 +47,8 @@
         "py:assurance_cycle",
         "py:verify_lab_pair",
         "py:provider_recovery_join",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     },
     "A-03": {
@@ -110,7 +112,8 @@
         "py:lab_production",
         "py:verify_lab_pair",
         "py:provider_recovery_join",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     },
     "B-01": {
@@ -131,7 +134,8 @@
         "py:github_recovery_field",
         "py:pve_pbs_field",
         "py:provider_recovery_join",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     },
     "B-02": {
@@ -172,7 +176,8 @@
         "core:vault::tests::rejects_plaintext_and_oversized_vault",
         "py:github_recovery_field",
         "py:pve_pbs_field",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     },
     "B-04": {
@@ -191,7 +196,8 @@
         "agent:tests::sequence_refuses_missing_state_aliases_and_corruption",
         "py:provider_recovery_join",
         "py:python_wheel_inventory",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     },
     "B-05": {
@@ -213,7 +219,8 @@
         "py:pve_pbs_field",
         "py:verify_lab_pair",
         "py:provider_recovery_join",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     },
     "B-06": {
@@ -233,7 +240,8 @@
         "server:monitoring::tests::readonly_monitor_cannot_list_database_recovery_manifests",
         "server:monitoring::tests::monitor_counts_exclude_identifiers_paths_and_future_fields",
         "server:security_tests::audit_reads_and_appends_reject_links_and_public_files",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     },
     "B-07": {
@@ -302,7 +310,8 @@
         "server:cluster::tests::cluster_schema_has_fencing_and_storage_affinity",
         "server:cluster::durability::tests::protection_is_a_configured_threshold_not_a_sender_count",
         "server:cluster::tests::postgresql_tls_mode_is_structurally_enforced",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     },
     "C-02": {
@@ -320,7 +329,8 @@
         "server:security::tests::hardened_mode_requires_two_independent_nonmissing_secrets",
         "server:security::tests::copy_check_requires_single_trusted_https_proxy_headers",
         "py:replica_network",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     },
     "C-03": {
@@ -347,7 +357,8 @@
         "py:verify_lab_pair",
         "py:provider_recovery_join",
         "py:python_wheel_inventory",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     },
     "D-01": {
@@ -369,7 +380,8 @@
         "py:pve_pbs_field",
         "py:verify_lab_pair",
         "py:provider_recovery_join",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     },
     "D-02": {
@@ -391,7 +403,8 @@
         "core:archive_management::tests::deletes_only_selected_local_archive_with_audit",
         "core:archive_management::tests::corrupt_or_symlink_protection_marker_fails_closed",
         "py:lab_production",
-        "py:signpath"
+        "py:signpath",
+        "py:apple_signing"
       ]
     }
   }

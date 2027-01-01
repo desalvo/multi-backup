@@ -195,15 +195,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r659-a.json",
-        "record_sha256": "fd6a60b49cd5a3a2a2d195095091e895a74b7e76d53f3f2c1cc69e823f111183",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Ho confrontato la politica pubblica, gli avvisi di installazione e i controlli operativi con i ruoli di chi realizza, verifica e distribuisce la candidata. Il titolare revisiona le modifiche, autorizza ogni richiesta e gestisce gli incidenti. Il servizio di CI ha il solo compito di invio. Il desktop richiede una preferenza booleana salvata ed esclude il consenso ereditato dalle impostazioni precedenti. Il server conserva la scelta esplicita, parte disattivato in sua assenza e riserva le modifiche a una sessione amministrativa con controlli di origine e CSRF. L’agente non si iscrive automaticamente. La nuova firma riguarda il pacchetto Windows e lascia invariata l’autorità dei moduli. Il manutentore deve confrontare nei sette eseguibili il prodotto e la versione numerica completa 0.1.0.658, invariata nella correzione r659. Superate le 28 prove mappate."
+        "record": "docs/agid-evidence/r660-a.json",
+        "record_sha256": "6c088b0810f47d447acc23c21b2bb10ee58c0d7fe77406d993cbf913f8b55038",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Ho confrontato la guida bilingue con le operazioni riservate al titolare. Il primo push contrassegnato registra l’ambiente senza usare credenziali Apple. Le due richieste pubbliche richiedono un’azione separata e le chiavi restano distinte per applicazione e installer. Il titolare protegge il ramo, verifica il commit, approva l’operazione e controlla la revoca del token temporaneo. L’informativa distingue i pacchetti inviati ad Apple dai backup degli utenti. Il nuovo PKG include un esempio di configurazione e non avvia il servizio. Restano invariati i permessi di server e moduli. Superate le 39 prove mappate."
       }
     },
     {
@@ -443,15 +450,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r659-a.json",
-        "record_sha256": "fd6a60b49cd5a3a2a2d195095091e895a74b7e76d53f3f2c1cc69e823f111183",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Ho ricalcolato il digest, controllato le sezioni del PDF A verificato e letto il log del job 164687450724. L’esecuzione 53181944109 ha compilato con Inno Setup 6.7.1 e si è fermata al controllo del prodotto, prima di emettere la ricevuta. I due invii esterni sono stati saltati. Le altre CI r658, 53181944113 e 53181944227, risultavano ancora in attesa al controllo. Il nuovo percorso manuale richiede lo stesso commit approvato su ramo protetto e controlla evento, ramo, percorso, SHA ed esito delle tre esecuzioni. Il segreto è confinato alle due richieste in ambiente protetto senza checkout. Le prove respingono anche rapporti con sorgente diversa. Superati i 42 test mappati."
+        "record": "docs/agid-evidence/r660-a.json",
+        "record_sha256": "6c088b0810f47d447acc23c21b2bb10ee58c0d7fe77406d993cbf913f8b55038",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Ho ricalcolato il digest degli stessi file indicizzati e verificato i riferimenti dell’allegato A. Su 9b6fa2ff0a75fdf0abc031ae87021cf89f02bb14 risultano riuscite le CI 53183968609, 53183968600 e 53183968372. Ho riscontrato l’impronta dell’archivio Windows con la ricevuta di sette eseguibili, due disinstallazioni e HashMismatch. Il nuovo percorso richiede una variabile riferita all’operazione, al run e al tentativo successivo. Verifica proprietario, origine, ambiente e punta del ramo anche dopo l’approvazione. La firma richiede un solo esito positivo al primo tentativo per ciascuna delle due CI complete. Le prove respingono rapporti di commit e rami diversi. Superati i 53 test mappati."
       }
     },
     {
@@ -749,15 +763,22 @@
         "scripts/package-rust-agent-windows.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r659-a.json",
-        "record_sha256": "fd6a60b49cd5a3a2a2d195095091e895a74b7e76d53f3f2c1cc69e823f111183",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Ho riesaminato i tre rapporti r632 sulla conservazione delle copie nel client, sulla revoca delle sessioni tra repliche e sui dinieghi prima dell’avvio dei moduli. Gli stessi confini e le scelte di rete restano invariati. Nei sorgenti is-6_7_1 ho verificato i due modelli di risorse e la scrittura in loco dei valori di prodotto. Il riempimento con spazi spiega il possibile rifiuto della r658, il cui log non mostra i campi effettivi. Su PowerShell in Linux ho eseguito le regressioni e verificato separatamente 25 combinazioni di lunghezze. Passano soltanto la coppia letterale e quella di 60 e 50 caratteri con parti numeriche corrette. Restano distinti il confronto dei byte PE e la fiducia Authenticode. Superate le 96 prove mappate, le nove dedicate a SignPath e la verifica con actionlint."
+        "record": "docs/agid-evidence/r660-a.json",
+        "record_sha256": "6c088b0810f47d447acc23c21b2bb10ee58c0d7fe77406d993cbf913f8b55038",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Ho riesaminato i rapporti r632 sulla conservazione delle copie nel client, sulla revoca delle sessioni tra repliche e sui dinieghi prima dell’avvio dei moduli. La r660 modifica il confezionamento e non delega ai programmi ricevuti l’uso delle credenziali. Il laboratorio locale ha ricostruito le due richieste con chiavi temporanee, controllato i due PKCS#12 e respinto sei combinazioni errate. Ho confrontato i nomi degli emittenti con i certificati intermedi Developer ID e G2 pubblicati da Apple. Le prove coprono anche rifiuto della fiducia simulato, percorso esterno, collegamento, digest errato e notarizzazione non accettata. Superati i 96 test mappati e gli undici aggiuntivi Apple. Actionlint accetta il nuovo workflow e segnala nella CI generale le stesse tre direttive queue già presenti sulla r659."
       }
     },
     {
@@ -942,15 +963,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r659-a.json",
-        "record_sha256": "fd6a60b49cd5a3a2a2d195095091e895a74b7e76d53f3f2c1cc69e823f111183",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Ho controllato entrambi i manifesti Python, il controllo dell’uso diretto e i riscontri pubblici di PyPI e GitHub per GHSA-rr9w-vmjp-9cg9. Alla verifica Pillow 13.0.0 rimane interessato e manca una versione corretta. L’analisi locale non ha trovato uso diretto. Il contenitore Windows riproducibile, la wheel e la licenza coincidono con le impronte esaminate. Il percorso manuale blocca la wheel prima delle richieste. I due audit devono concordare sull’unico avviso ammesso. La correzione r659 non modifica audit o condizioni di arresto. Le 18 prove mappate coprono anche nuova versione, avviso aggiuntivo, correzione e scadenza."
+        "record": "docs/agid-evidence/r660-a.json",
+        "record_sha256": "6c088b0810f47d447acc23c21b2bb10ee58c0d7fe77406d993cbf913f8b55038",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Ho ricontrollato entrambi i manifesti Python, l’assenza di uso diretto rilevato e i metadati PyPI e GitHub. Pillow 13.0.0 rimane soggetto a GHSA-rr9w-vmjp-9cg9 senza versione corretta indicata. La preparazione del desktop verifica l’impronta del contenitore storico e lo esclude. Per l’agente ammette il solo eseguibile in ingresso. La deroga dei pacchetti storici resta circoscritta. Ho controllato la separazione tra token di configurazione e chiave di notarizzazione, la selezione degli artefatti esportati, gli errori privi dei dati privati e la pulizia del portachiavi. Superate le 18 prove mappate, incluse le invalidazioni per aggiornamento, nuovo avviso, correzione e scadenza."
       }
     },
     {
@@ -1197,15 +1225,22 @@
         "scripts/package-rust-agent-windows.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r659-a.json",
-        "record_sha256": "fd6a60b49cd5a3a2a2d195095091e895a74b7e76d53f3f2c1cc69e823f111183",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Ho verificato le impronte dei cinque ZIP di Actions della prova 53159372972 usati per confrontare la distinta con inventari Windows, OCI, LXC e matrice Linux. Concordano 180 moduli, i 16 file Windows e tre font, 97 elementi OCI e 168 e 160 voci dei due sistemi LXC, inclusi age e age-keygen. Le 555 dipendenze Rust dei tre lockfile e le 16 wheel corrispondono alle dichiarazioni e impronte registrate. Le 434 dipendenze di desktop e core comprendono altri sistemi. Per il grafo Windows ho riscontrato separatamente 269 archivi Rust e i relativi avvisi. Ho verificato anche gli archivi di age, gh e Git LFS, i quattro programmi, le copie delle licenze e la DLL estratta da Mesa 26.3.0. Il nuovo confronto ammette nel pacchetto le sole sostituzioni previste dei tre programmi firmati. Il nuovo controllo r659 delle risorse non modifica dipendenze o XML e non accetta una versione numerica diversa. Superate le 136 prove mappate."
+        "record": "docs/agid-evidence/r660-a.json",
+        "record_sha256": "6c088b0810f47d447acc23c21b2bb10ee58c0d7fe77406d993cbf913f8b55038",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Ho verificato le impronte di sette ZIP delle due CI r659 e riconciliato la distinta CycloneDX con le matrici Linux e gli inventari nativi. Concordano 180 moduli tra le due prove, 97 elementi OCI e 168 e 160 voci dei due sistemi LXC inclusi age e age-keygen. Le 555 dipendenze Rust dei tre lockfile e le 16 wheel mantengono le dichiarazioni e impronte registrate. Per ogni architettura Mac ho confrontato i 16 file, i tre font e i riscontri dei programmi Go. I 14 percorsi di ingresso del nuovo desktop corrispondono alla rimozione della wheel e delle vecchie risorse di firma. La preparazione aggiorna la versione del bundle e controlla gli import nativi. Superate le 147 prove mappate."
       }
     },
     {
@@ -1468,15 +1503,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r659-b.json",
-        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Per 6.1, 6.1.6 e 7.5 ho verificato i modelli di Setup e SetupLdr e la sovrascrittura dei campi in Inno 6.7.1. I campi di 60 e 50 caratteri conservano gli spazi ASCII finali. La funzione confronta le coppie per intero ed esige anche le quattro componenti numeriche 0, 1, 0 e 658. Oltre allo script di regressione ho provato altre combinazioni di lunghezze e caratteri di riempimento. Solo le due coppie attese sono state accettate e 32 varianti respinte. Restano fissi i cinque nomi interni e i due installer. Per 6.1.3 e 7.5.9 ho ricontrollato la lettura XML con defusedxml e i casi libvirt contro DTD ed entità. Per 6.1.7 ho rieseguito i test Proxmox che separano le due query dal valore testimone e respingono SQL estraneo."
+        "record": "docs/agid-evidence/r660-b.json",
+        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Per 6.1, 6.1.6 e 7.5 ho controllato la selezione delle quattro operazioni, i formati di Team ID e UUID e la separazione degli argomenti senza shell. Ogni ZIP deve contenere il solo insieme previsto con percorsi esatti, file regolari distinti e dimensioni limitate. Ho provato rifiuti per nomi estranei, collegamenti, file assenti, contenuto non Mach-O e Base64 non valido. Per 6.1.3 e 7.5.9 ho esaminato la lettura del plist con plistlib e rieseguito i test di rifiuto di DTD ed entità in libvirt. Per 6.1.7 le prove Proxmox mantengono le due query fisse separate dal valore testimone e rifiutano testo inatteso prima di SSH."
       }
     },
     {
@@ -1738,15 +1780,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r659-b.json",
-        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Per 5.7, 5.7.1 e 5.7.5 le nuove prove precedono entrambe le compilazioni e non entrano nei job di invio. La r658 si è fermata prima della firma, quindi non può soddisfare il controllo delle tre esecuzioni riuscite sulla medesima revisione. Ho rieseguito il controllo Bash e jq su dati locali. Una terna coerente ha superato la verifica di origine, quattordici varianti sono state respinte e MB-58 continua a bloccare la procedura. Restano obbligatori attori previsti, primo tentativo, ramo protetto e opzioni esplicite. Per 6.2 e 6.2.1.3 ho ricontrollato separazione dei siti, revoca condivisa fra repliche, limitazioni del lettore e controllo di sessione amministrativa, origine e token CSRF per gli avvisi."
+        "record": "docs/agid-evidence/r660-b.json",
+        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Per 5.7, 5.7.1 e 5.7.5 la registrazione iniziale non richiede segreti Apple. Per ogni altra operazione sono verificati attore, promotore, ID, origine, ramo, tentativo e revisore. L’operazione è legata a esecuzione e tentativo e ricontrollata dopo il passaggio dell’ambiente. La firma richiede due CI univoche riuscite al primo tentativo. Ho provato l’autorizzazione su risposte simulate, verificando il rifiuto di revisore, sorgente, debug, tentativo CI e deroga amministrativa esplicita non ammessi. Per 6.2 e 6.2.1.3 ho ricontrollato l’isolamento dei siti, il divieto di ripristino per il lettore e la revoca fra repliche. La prova locale della revoca di un permesso conserva la titolarità dei dati."
       }
     },
     {
@@ -2009,15 +2058,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r659-b.json",
-        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Per 5.2.3 e 5.7 il nuovo test opera su valori sintetici senza credenziali prima della compilazione. Solo le due azioni di invio fissate per commit possono ricevere il token SignPath dell’ambiente dedicato. Il loro job non esegue checkout o script locali. Per 5.8, 5.8.1 e 6.3.4 la chiave temporanea non esportabile di un giorno viene creata soltanto dopo le verifiche di ingresso. Le sezioni di pulizia rimuovono la fiducia locale e la chiave. La prova r658 interrotta non dimostra tale rimozione. Ho riconfermato i rifiuti del vault in chiaro e dei percorsi con alias e verificato che nel profilo pubblico la credenziale resta riservata a gh, senza passare a Git o LFS."
+        "record": "docs/agid-evidence/r660-b.json",
+        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Per 5.2.3 e 5.7 i job di registrazione e piano hanno permessi GitHub in lettura. Il token che scrive i segreti è circoscritto alla configurazione e non compare nella firma dei candidati. Ho verificato la rimozione delle credenziali ereditate dai processi di laboratorio e confezionamento e il test Rust che lascia il token pubblico a gh senza trasmetterlo a Git o LFS. Per 5.8, 5.8.1 e 6.3.4 due coppie distinte producono richieste recuperabili e identità PKCS#12 con password casuali. La persistenza dipende dalla cifratura dei segreti GitHub. I dati temporanei sono privati e la pulizia del portachiavi è prevista anche su errore. Una scrittura fallita simulata ha conservato lo stato in attesa."
       }
     },
     {
@@ -2280,15 +2336,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r659-b.json",
-        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Per 5.8 e 5.8.6 il pacchetto resta 0.1.0.658. La nuova verifica richiede sia la coppia testuale ammessa sia i quattro numeri del prodotto. Ho controllato il suo uso prima e dopo gli scambi e rieseguito i casi PE32 e PE32+ contro sostituzioni e troncamenti. Restano indipendenti confronto dei byte, verifica di tutte le firme, impronta del certificato e, nel percorso pubblico, nome del firmatario e marca temporale. Per 6.3 e 6.3.1 la prova Rust su loopback ha respinto una CA estranea prima di HTTP e accettato quella esplicita. Ho verificato la precedenza del controllo della prova dell’agente sulla registrazione della sequenza e il rifiuto di replay, alterazione, sequenza corrotta e identità age errata."
+        "record": "docs/agid-evidence/r660-b.json",
+        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Per 5.8 e 5.8.6 ho verificato il vincolo fra SHA, esecuzione e digest GitHub e le prove locali di generazione e recupero dei CSR e dei due PKCS#12. Sei combinazioni errate di scopo, chiave e team sono state respinte. Il flusso reale richiede anche emittente e fiducia del sistema, impronta del firmatario, esito Accepted e identificativo valido prima dei ticket e di Gatekeeper. Per 6.3 e 6.3.1 la prova del client Rust su loopback ha rifiutato la CA estranea prima di HTTP e accettato quella esplicita. Ho ripetuto i rifiuti di replay, alterazione, sequenza corrotta e identità age errata e ricontrollato la verifica della prova dell’agente prima della registrazione della sequenza."
       }
     },
     {
@@ -2532,15 +2595,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r659-b.json",
-        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Per 5.6 e 6.1 il verificatore legge VersionInfo dal percorso letterale previsto e il test usa campi in memoria senza creare file di staging. Nessun nome ricavato dai metadati viene usato come percorso. Per 6.4, 6.4.5 e 6.4.6 l’inventario mantiene esclusione di punti di reindirizzamento e file estranei, controllo dell’identità aperta, dimensione e data e confronti fra fasi. Le preferenze usano creazione esclusiva, sincronizzazione e rinomina. Ho ripetuto i rifiuti dei link, della destinazione creata in concorrenza e dell’interruzione della copia e la prova di recupero della versione portabile dopo un controllo fallito."
+        "record": "docs/agid-evidence/r660-b.json",
+        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Per 5.6 e 6.1 la creazione dei file parte da cartelle riservate e da un elenco esplicito, senza estrazione indiscriminata degli ZIP. Ho provato il rifiuto di una directory di destinazione già esistente e di un collegamento al file privato, verificando che i contenuti restassero intatti. Per 6.4, 6.4.5 e 6.4.6 il workflow serializza le richieste, controlla il nome del segreto prima e dopo la scrittura ed elimina lo stato in attesa solo dopo quella verifica. Ho simulato il fallimento della scrittura. Sul codice di copia ho ripetuto i controlli contro link, creazione concorrente della destinazione e annullamento."
       }
     },
     {
@@ -2776,15 +2846,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r659-b.json",
-        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Per 5.4 e 5.4.4 l’errore identifica il nome del file e le due lunghezze rilevate senza riportare i testi delle risorse o il percorso completo. Ho rieseguito le prove del consenso. Solo il booleano esplicito nelle preferenze native abilita il controllo al successivo avvio. Il formato precedente non concede il consenso e il server mantiene le scelte salvate con impostazione iniziale disabilitata. Per 6.4, 6.4.2, 6.6, 6.6.1 e 6.6.2 ho ricontrollato lo schema delle ricevute e le prove sintetiche degli artefatti riservati. Il laboratorio prevede solo inventario e rapporti di controllo per tre giorni, con impronte e dati della compilazione. La r658 non ha prodotto una ricevuta positiva della firma."
+        "record": "docs/agid-evidence/r660-b.json",
+        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Per 5.4 e 5.4.4 ho verificato gli errori sintetici, le impronte pubbliche previste e la procedura di sospensione e revoca. Per 6.4, 6.4.2, 6.6, 6.6.1 e 6.6.2 le fasi con credenziali catturano gli output degli strumenti ed evitano di riportarne gli argomenti in caso di errore. I file esportabili sono i CSR pubblici per sette giorni o i candidati e la ricevuta per tre. I dati della ricevuta collegano esecuzione, architettura, certificati, richieste Apple e impronte finali. Le prove degli artefatti riservati e dei filtri di ambiente sono riuscite su dati sintetici. L’informativa distingue l’invio ad Apple dall’uso quotidiano dell’app."
       }
     },
     {
@@ -3016,15 +3093,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r659-b.json",
-        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Per 5.3.5, 5.5, 6.5 e 6.5.5 PadRight si applica alle due costanti e utilizza larghezze fisse. I dati del file non determinano né la dimensione del riempimento né conversioni aritmetiche. I test rifiutano anche singole componenti numeriche alterate. Ho ricontrollato i limiti del lettore PE prima di ogni accesso, la soglia per file di 128 MiB e quella di 1 MiB per i certificati. Per 6.4 e 6.4.4 restano i termini dei job e dei download e le soglie di 64 KiB per richiesta e ricevuta dei moduli. Ho rieseguito le prove di decodifica limitata, decompressione, cancellazione e processo silenzioso e ricontrollato la terminazione del gruppo di processi."
+        "record": "docs/agid-evidence/r660-b.json",
+        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Per 5.3.5, 5.5, 6.5 e 6.5.5 ho esaminato i limiti di 46.000 caratteri del materiale codificato, 300 MiB dichiarati per artefatto e 96 MiB per membro ZIP. Ho verificato il rifiuto di valori vuoti, eccessivi o malformati. La lettura Mach-O confronta architettura, numero, dimensione e posizione dei comandi. Non si aggiungono blocchi Rust unsafe. Per 6.4 e 6.4.4 i comandi e i job hanno scadenze. Restano i limiti di 64 KiB per richiesta e ricevuta dei moduli e la terminazione del gruppo di processi. Le prove di decompressione, decodifica limitata, processo silenzioso e cancellazione sono riuscite."
       }
     },
     {
@@ -3368,15 +3452,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r659-b.json",
-        "record_sha256": "e84c2d81102acbf44b1bb1bed7a47e0080afe738a911bd5ba981553e8b2cfcca",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Per 5.1, 5.2.6 e 5.8.6 la prova r658 si è interrotta prima della firma. La correzione cambia la lettura dei metadati e lascia invariati i controlli dei componenti restituiti, dei disinstallatori e delle copie installate in directory nuove. Non estende l’accesso agli archivi. Per 6.1, 6.3, 6.4 e 6.4.5 ho verificato su file isolati il recupero cifrato Dropbox con age 1.4.0, il rifiuto di revisione errata, alterazione e destinazione occupata e la conservazione delle modifiche locali e delle impronte dopo il ripristino in una directory nuova. I casi FC, iSCSI, LVM e NVMe-oF confermano il divieto di sovrascrittura. L’immagine FC respinge anche l’identità errata."
+        "record": "docs/agid-evidence/r660-b.json",
+        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Per 5.1, 5.2.6 e 5.8.6 i candidati usano componenti separati dalla Preview storica ed escludono la wheel di laboratorio. Il job con chiavi non avvia il software ricevuto. La procedura confronta il contenuto del PKG espanso con il payload firmato e prevede un test di manomissione dell’app nella CI senza credenziali. Per 6.1, 6.3, 6.4 e 6.4.5 ho ripetuto la prova locale di backup e ripristino Dropbox con age 1.4.0 verificato. Revisione errata, alterazione e destinazione occupata sono state rifiutate e un secondo recupero ha preservato le modifiche locali. Cinque prove su file FC, iSCSI, LVM e NVMe-oF hanno confermato il rifiuto di scritture distruttive e, per l’immagine FC, della chiave errata."
       }
     },
     {
@@ -3600,15 +3691,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r659-c.json",
-        "record_sha256": "30166917c3e8649298e60887ce80515b055c3a43c670265af3121c5f7f575669",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Ho verificato l’isolamento di catalogo e repliche. La rete ammette dal gateway il servizio previsto e limita l’uscita del server a DNS e PostgreSQL. La barriera di durabilità richiede repliche distinte in streaming con TLS e applicazione del WAL fino alla posizione richiesta entro il termine previsto. Il test locale di isolamento del database è passato. Il desktop usa i privilegi dell’utente. L’agente richiede elevazione ma l’installer lascia inattivo il servizio. La prova della firma è confinata al runner Windows ospitato. La chiave temporanea non esportabile appartiene all’utente e il blocco finale rimuove sia la fiducia locale della macchina sia la chiave. La nuova prova dei metadati avviene prima della compilazione, senza installare fiducia o avviare programmi da autenticare."
+        "record": "docs/agid-evidence/r660-c.json",
+        "record_sha256": "bc387bb1748364f8b44ae54442df5c40ee591ed49ac438b7066764fb64fa6be8",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "La CI prepara gli input Apple senza identità di produzione. Il flusso dedicato richiede un runner GitHub, la piattaforma nativa corretta per la firma e un portachiavi separato. La maschera 077 limita i file temporanei. In uscita il codice tenta il ripristino dell’elenco dei portachiavi e la rimozione di quello creato. I comandi per firmare e verificare ricevono un ambiente ristretto e non avviano i binari candidati. Restano invariati l’isolamento di rete del catalogo, il vincolo di replica su TLS e l’attesa dell’applicazione del WAL. Ho rieseguito i test di isolamento del database e il laboratorio con due credenziali usa e getta su Linux."
       }
     },
     {
@@ -3804,15 +3902,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r659-c.json",
-        "record_sha256": "30166917c3e8649298e60887ce80515b055c3a43c670265af3121c5f7f575669",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Il modello Helm restringe l’ingresso al gateway selezionato per namespace e pod. Il lettore isolato richiede archivio di sola lettura e non accetta esposizione diretta o servizi delegati. Ho eseguito le prove di segmentazione delle repliche. Nel flusso Windows il push abilita solo la prova locale. Per la richiesta esterna servono avvio manuale del titolare, riferimento protetto, revisione dell’identico commit, consensi espliciti e tre esecuzioni concluse con successo. Il token è limitato ai due passi SignPath nell’ambiente dedicato, senza checkout né comandi del progetto. Le autorizzazioni GitHub sono di lettura e il flusso non pubblica release. La r659 esegue le stesse prove PowerShell nelle due fasi di compilazione prive del token SignPath."
+        "record": "docs/agid-evidence/r660-c.json",
+        "record_sha256": "bc387bb1748364f8b44ae54442df5c40ee591ed49ac438b7066764fb64fa6be8",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Ho verificato che il primo tentativo non usi segreti Apple. La registrazione è distinta dalla generazione delle chiavi. Le richieste successive controllano identificativo del titolare, attori, percorso del workflow, sorgente corrente, ambiente, revisore, singolo ramo e operazione legata a esecuzione e tentativo. La CI conserva permessi nativi di lettura. Il token temporaneo di scrittura riguarda la preparazione delle identità e non raggiunge il lavoro di firma. La chiave notarile è separata. Il modello Helm continua a limitare l’ingresso al gateway e vieta l’esposizione diretta del lettore isolato. Le prove locali hanno rifiutato intento, ambiente, ramo e attori errati."
       }
     },
     {
@@ -4033,15 +4138,22 @@
         "scripts/package-rust-agent-windows.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r659-c.json",
-        "record_sha256": "30166917c3e8649298e60887ce80515b055c3a43c670265af3121c5f7f575669",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Ho riscontrato le impronte di age, gh, della wheel Pillow e della sua licenza sui download verificati e confrontato le dichiarazioni Rust con i lockfile. L’inventario viene riconciliato anche dopo il confezionamento. I due scambi separano programmi e disinstallatori dai setup. Il confronto del contenuto PE consente solo gli adattamenti previsti per la firma. Windows deve inoltre accettare la firma e il certificato previsto e, nel percorso pubblico, il marcatempo e l’identità della Foundation. Il laboratorio Windows prevede una chiave RSA temporanea a 3072 bit e una modifica intenzionale del file. I test locali di catalogo hanno verificato scadenza, revoca, rifiuto delle regressioni e controllo dei byte del pacchetto. Ho verificato in locale il recupero del programma portatile dopo un controllo di avvio fallito e i nove test di preparazione SignPath. Il blocco della wheel MB-58 resta attivo per il percorso pubblico. La r658 si era fermata prima della firma. Per la r659 ho confrontato i due modelli di risorse di Inno Setup 6.7.1 e la scrittura in memoria di Compiler.ExeUpdateFunc.pas con Test-ProductMetadata. La prova in PowerShell ammette la coppia letterale o quella a spazi ASCII di 60 e 50 caratteri. Richiede anche tutti e quattro i numeri del prodotto 0.1.0.658 e rifiuta formati misti, suffissi e valori numerici diversi."
+        "record": "docs/agid-evidence/r660-c.json",
+        "record_sha256": "bc387bb1748364f8b44ae54442df5c40ee591ed49ac438b7066764fb64fa6be8",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Ho eseguito il laboratorio locale con richieste RSA a 2048 bit, recupero, PKCS#12 e sei combinazioni non valide. L’importazione prevista confronta chiave pubblica, scadenza, team, ruolo, emittente e fiducia del sistema. Il percorso di firma richiede due CI sullo stesso sorgente e verifica SHA-256, elenco dei file, architettura e dipendenze Mach-O. La wheel di laboratorio viene esclusa. Le verifiche riguardano il certificato effettivo, i contenuti del PKG, i tre esiti Accepted, i ticket e Gatekeeper. Ho rieseguito i test di revoca e blocco delle regressioni del catalogo, di recupero dopo attivazione fallita e di separazione del laboratorio Windows dal percorso pubblico."
       }
     },
     {
@@ -4356,15 +4468,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r659-c.json",
-        "record_sha256": "30166917c3e8649298e60887ce80515b055c3a43c670265af3121c5f7f575669",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Nell’analisi STRIDE ho considerato sostituzione del pacchetto, abuso del token e alterazione delle prove. Per impatto e numero di utenti raggiungibili la diffusione di un installer alterato ha priorità maggiore del ritardo di una richiesta scaduta. Il vincolo al commit verificato, l’isolamento del segreto, gli inventari e il confronto tra input, ritorno firmato e file installati riducono la prima esposizione. La scadenza ferma il flusso. Resta il rischio di compromissione del runner o degli approvatori. Per i dati in custodia ho eseguito i test di partizione su tre, cinque e sette votanti, rifiuto delle scritture senza lease e alterazione del disco cifrato. L’arresto della r658 è un caso concreto di indisponibilità senza emissione di firme. La r659 circoscrive l’eccezione alla coppia di formati prevista per Inno e richiede una seconda conferma numerica."
+        "record": "docs/agid-evidence/r660-c.json",
+        "record_sha256": "bc387bb1748364f8b44ae54442df5c40ee591ed49ac438b7066764fb64fa6be8",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "Ho considerato impersonificazione del titolare, riuso di una richiesta, sostituzione del pacchetto e perdita di chiavi. L’abuso di un’identità ha impatto elevato per il numero di installazioni raggiungibili. Un artefatto scaduto ferma il processo e ne riduce la disponibilità. Il controllo dopo l’approvazione, la verifica del commit e delle due CI, il vincolo su impronta e nomi dei file e il rifiuto di voci collegate riducono le possibilità di sostituzione. Le prove locali includono rifiuto di artefatti ambigui, certificati non attendibili e stato delle chiavi incompatibile. Restano nel perimetro di fiducia titolare, runner e amministrazione del repository. Il segreto attivo contiene anche le password dei PKCS#12. Ho inoltre rieseguito le prove di partizione del cluster, scritture prive di lease e dati locali alterati."
       }
     },
     {
@@ -4535,15 +4654,22 @@
         "scripts/package-rust-windows-preview.ps1",
         "packaging/windows/product.rc",
         "packaging/windows/privacy.txt",
-        "tests/signpath-version.ps1"
+        "tests/signpath-version.ps1",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py",
+        "tests/test_apple_signing.py"
       ],
       "review": {
         "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r659-c.json",
-        "record_sha256": "30166917c3e8649298e60887ce80515b055c3a43c670265af3121c5f7f575669",
-        "source_sha256": "8641f59b39763596d9ac6986a62e1104e49b396be7899a0a48c5f7e97c111ec8",
-        "rationale": "Il controllo automatico delle versioni è disattivato in assenza di configurazione. Il desktop richiede il valore booleano vero nelle preferenze native e ignora quello ereditato. Cambiare canale non avvia una nuova richiesta. Ho provato localmente il consenso e il salvataggio delle impostazioni. La consultazione di GitHub può rendere correlabili indirizzo IP, orario e canale anche senza inviare archivi. Le richieste di firma lavorano sui file di distribuzione e i dati di provenienza. Il flusso richiede tre giorni di conservazione per gli artefatti di Actions. Le prove locali su accesso e conservazione confermano che revocare una delega preserva la titolarità e che vincoli WORM e marcatori di protezione non validi impediscono la cancellazione. Il nuovo messaggio di errore riporta nome del file di distribuzione e lunghezze dei due campi senza includerne il contenuto o mostrare il percorso locale."
+        "record": "docs/agid-evidence/r660-c.json",
+        "record_sha256": "bc387bb1748364f8b44ae54442df5c40ee591ed49ac438b7066764fb64fa6be8",
+        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+        "rationale": "L’informativa distingue la notarizzazione dalla normale esecuzione. La procedura autorizzata invia ad Apple app, DMG, PKG e metadati di presentazione. Gli elenchi di input escludono backup e configurazioni degli utenti. Gli artefatti ammessi comprendono input di CI per 14 giorni, richieste pubbliche per 7 giorni, candidati e ricevute per 3 giorni. Impronte, identificativi di esecuzione e di notarizzazione possono rendere correlabili attività diverse. Le chiavi private non sono fra i file esportati. Le prove di consenso agli aggiornamenti, conservazione WORM, protezione degli archivi e titolarità dopo la revoca sono rimaste positive."
       }
     }
   ]

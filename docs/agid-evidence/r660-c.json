@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-01",
+  "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "R660, isolamento degli host di compilazione macOS, portachiavi temporanei, separazione dal cluster e dal database.",
+      "rationale": "La CI prepara gli input Apple senza identità di produzione. Il flusso dedicato richiede un runner GitHub, la piattaforma nativa corretta per la firma e un portachiavi separato. La maschera 077 limita i file temporanei. In uscita il codice tenta il ripristino dell’elenco dei portachiavi e la rimozione di quello creato. I comandi per firmare e verificare ricevono un ambiente ristretto e non avviano i binari candidati. Restano invariati l’isolamento di rete del catalogo, il vincolo di replica su TLS e l’attesa dell’applicazione del WAL. Ho rieseguito i test di isolamento del database e il laboratorio con due credenziali usa e getta su Linux.",
+      "required": "Verificare sui runner Mac Intel e Apple Silicon l’importazione nel portachiavi, la pulizia in caso di errore e l’inventario dei pacchetti. Controllare isolamento, aggiornamenti dei sistemi e replica con guasti reali prima dell’esercizio.",
+      "evidence": [
+        "deploy/replica-network.yaml",
+        "rust-server/src/cluster_durability.rs",
+        ".github/workflows/ci.yml",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "R660, accesso ai segreti Apple, separazione dei lavori, vincoli sul ramo e privilegi di distribuzione.",
+      "rationale": "Ho verificato che il primo tentativo non usi segreti Apple. La registrazione è distinta dalla generazione delle chiavi. Le richieste successive controllano identificativo del titolare, attori, percorso del workflow, sorgente corrente, ambiente, revisore, singolo ramo e operazione legata a esecuzione e tentativo. La CI conserva permessi nativi di lettura. Il token temporaneo di scrittura riguarda la preparazione delle identità e non raggiunge il lavoro di firma. La chiave notarile è separata. Il modello Helm continua a limitare l’ingresso al gateway e vieta l’esposizione diretta del lettore isolato. Le prove locali hanno rifiutato intento, ambiente, ramo e attori errati.",
+      "required": "Prima delle credenziali controllare MFA, accessi di scrittura al ramo e protezioni effettive dell’ambiente, incluso il divieto di bypass se l’API omette il campo. Il titolare unico può approvare la propria operazione. Limitare il token temporaneo al solo repository e revocarlo subito dopo l’importazione perché può intervenire anche su altri ambienti dello stesso repository.",
+      "evidence": [
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "tests/test_apple_signing.py",
+        "docs/APPLE_SIGNING.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "R660, preparazione interna delle due identità Developer ID e dei candidati Rust, controlli di integrità, revoca e ripristino.",
+      "rationale": "Ho eseguito il laboratorio locale con richieste RSA a 2048 bit, recupero, PKCS#12 e sei combinazioni non valide. L’importazione prevista confronta chiave pubblica, scadenza, team, ruolo, emittente e fiducia del sistema. Il percorso di firma richiede due CI sullo stesso sorgente e verifica SHA-256, elenco dei file, architettura e dipendenze Mach-O. La wheel di laboratorio viene esclusa. Le verifiche riguardano il certificato effettivo, i contenuti del PKG, i tre esiti Accepted, i ticket e Gatekeeper. Ho rieseguito i test di revoca e blocco delle regressioni del catalogo, di recupero dopo attivazione fallita e di separazione del laboratorio Windows dal percorso pubblico.",
+      "required": "Nessuna identità reale è stata usata per questa revisione. Prima dell’uso controllare la catena Apple e i certificati, l’effettiva notarizzazione e le due ricevute native. Rifiutare i risultati parziali. In caso di compromissione sospendere gli accessi, revocare le identità interessate e verificare il candidato sicuro prima del ripristino. Restano distinti i limiti di MB-58 e della firma SignPath.",
+      "evidence": [
+        "rust/src/plugin_catalog.rs",
+        "rust/src/updater.rs",
+        "tests/test_signpath.py",
+        "scripts/ci/apple-lab.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-control.py",
+        "tests/test_apple_signing.py",
+        "CODE_SIGNING.md",
+        "docs/APPLE_SIGNING.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "R660, rischi per trasferimento e conservazione delle chiavi, provenienza degli input e approvazione dei candidati.",
+      "rationale": "Ho considerato impersonificazione del titolare, riuso di una richiesta, sostituzione del pacchetto e perdita di chiavi. L’abuso di un’identità ha impatto elevato per il numero di installazioni raggiungibili. Un artefatto scaduto ferma il processo e ne riduce la disponibilità. Il controllo dopo l’approvazione, la verifica del commit e delle due CI, il vincolo su impronta e nomi dei file e il rifiuto di voci collegate riducono le possibilità di sostituzione. Le prove locali includono rifiuto di artefatti ambigui, certificati non attendibili e stato delle chiavi incompatibile. Restano nel perimetro di fiducia titolare, runner e amministrazione del repository. Il segreto attivo contiene anche le password dei PKCS#12. Ho inoltre rieseguito le prove di partizione del cluster, scritture prive di lease e dati locali alterati.",
+      "required": "Proteggere il segreto attivo come l’intera identità privata. Un solo operatore deve modificare i segreti durante la transizione perché il controllo e la scrittura remota sono separati. Gestire interruzioni, scadenze e rotazioni con controllo esplicito dello stato. Verificare audit e revoche prima di riprendere.",
+      "evidence": [
+        "rust/src/cluster_control.rs",
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_signing.py",
+        "docs/APPLE_SIGNING.md"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "R660, minimizzazione dei dati trasferiti e pubblicamente leggibili, conservazione, recupero e risposta agli incidenti.",
+      "rationale": "L’informativa distingue la notarizzazione dalla normale esecuzione. La procedura autorizzata invia ad Apple app, DMG, PKG e metadati di presentazione. Gli elenchi di input escludono backup e configurazioni degli utenti. Gli artefatti ammessi comprendono input di CI per 14 giorni, richieste pubbliche per 7 giorni, candidati e ricevute per 3 giorni. Impronte, identificativi di esecuzione e di notarizzazione possono rendere correlabili attività diverse. Le chiavi private non sono fra i file esportati. Le prove di consenso agli aggiornamenti, conservazione WORM, protezione degli archivi e titolarità dopo la revoca sono rimaste positive.",
+      "required": "Prima di autorizzare gli invii valutare l’accessibilità degli artefatti del repository pubblico anche in caso di successo su una sola architettura. Verificare la conservazione separata di log, segreti e dati presso i fornitori. Proteggere appunti locali, copia della chiave notarile e dati di incidente e provare il recupero prima di eliminare le credenziali residue.",
+      "evidence": [
+        "PRIVACY.md",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-package.py",
+        "rust/src/cluster_access.rs",
+        "rust/src/archive_management.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/updater.rs",
+        "rust-desktop/src/main.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

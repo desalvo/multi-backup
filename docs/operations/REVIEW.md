@@ -1,5 +1,11 @@
 # r256 documentation review
 
+## r660 · [Apple Developer ID](../APPLE_SIGNING.md)
+
+r660 prepares an owner-controlled Apple Developer ID workflow, paired CSRs and key recovery, Rust DMG and agent PKG signing and notarization for both Mac architectures. A push registers the environment without provisioning private identities.
+
+La r660 prepara da iPhone le richieste Developer ID, la firma e la notarizzazione dei candidati Rust per Intel e Apple Silicon. Prima delle credenziali servono le protezioni dell’ambiente. La registrazione non genera identità né invia richieste ad Apple.
+
 ## r658 · [Windows signing and update checks / Firma Windows e controlli degli aggiornamenti](../SIGNPATH.md)
 
 Verify both Inno installers and their removal, the three Rust applications and two generated uninstallers. Require the exact reviewed SHA, matching payloads and negative tamper test. New server and desktop settings require explicit consent for automatic release checks. Keep lab and public identities separate.

@@ -1,0 +1,142 @@
+name: Apple Developer ID
+on:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mb-apple-developer-id
+  cancel-in-progress: false
+
+jobs:
+  register:
+    # First execution only. Make the empty environment visible in Settings,
+    # even before this workflow exists on main. Never reference signing secrets.
+    if: >-
+      github.repository == 'desalvo/multi-backup' && github.actor == 'desalvo' &&
+      github.run_attempt == 1 && contains(github.event.head_commit.message, '[apple-init]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: apple-signing
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Confirm environment registration without provisioning credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I scripts/ci/apple-control.py registered
+          echo "Before credentials, restrict the environment to this branch and owner. See docs/APPLE_SIGNING.md." >> "$GITHUB_STEP_SUMMARY"
+          echo "First request after protection, set repository variable APPLE_REQUEST to csr-$GITHUB_RUN_ID-2 and re-run all jobs here." >> "$GITHUB_STEP_SUMMARY"
+
+  plan:
+    if: >-
+      github.repository == 'desalvo/multi-backup' && github.run_attempt > 1 &&
+      github.actor == 'desalvo' && github.triggering_actor == 'desalvo' &&
+      github.ref == 'refs/heads/feature/r423-independent-virtual-storage' &&
+      contains(github.event.head_commit.message, '[full-ci]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      operation: ${{ steps.admit.outputs.operation }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate owner, environment reviewer, ref policy and one-time request
+        id: admit
+        env:
+          APPLE_REQUEST: ${{ vars.APPLE_REQUEST }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/ci/apple-control.py plan
+
+  identities:
+    needs: plan
+    if: >-
+      github.run_attempt > 1 && (needs.plan.outputs.operation == 'csr' ||
+      needs.plan.outputs.operation == 'recover' || needs.plan.outputs.operation == 'import')
+    environment: apple-signing
+    runs-on: macos-15-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Recheck source and owner after approval
+        env:
+          APPLE_REQUEST: ${{ vars.APPLE_REQUEST }}
+          OPERATION: ${{ needs.plan.outputs.operation }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/ci/apple-control.py check "$OPERATION"
+      - name: Generate the pair once or recover the public requests
+        if: needs.plan.outputs.operation != 'import'
+        env:
+          OPERATION: ${{ needs.plan.outputs.operation }}
+          APPLE_SETUP_TOKEN: ${{ secrets.APPLE_SETUP_TOKEN }}
+          MB_APPLE_PENDING: ${{ secrets.MB_APPLE_PENDING }}
+          MB_APPLE_IDENTITIES: ${{ secrets.MB_APPLE_IDENTITIES }}
+        run: python3 -I scripts/ci/apple-keys.py "$OPERATION"
+      - name: Export only public certificate signing requests
+        if: needs.plan.outputs.operation != 'import'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: apple-csr-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/apple-csr/Application.certSigningRequest
+            ${{ runner.temp }}/apple-csr/Installer.certSigningRequest
+          if-no-files-found: error
+          retention-days: 7
+      - name: Bind both Apple certificates to the pending private keys
+        if: needs.plan.outputs.operation == 'import'
+        env:
+          APPLE_SETUP_TOKEN: ${{ secrets.APPLE_SETUP_TOKEN }}
+          MB_APPLE_PENDING: ${{ secrets.MB_APPLE_PENDING }}
+          MB_APPLE_IDENTITIES: ${{ secrets.MB_APPLE_IDENTITIES }}
+          APPLE_APPLICATION_CER: ${{ secrets.APPLE_APPLICATION_CER }}
+          APPLE_INSTALLER_CER: ${{ secrets.APPLE_INSTALLER_CER }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: python3 -I scripts/ci/apple-keys.py import
+
+  candidate:
+    needs: plan
+    if: github.run_attempt > 1 && needs.plan.outputs.operation == 'sign'
+    environment: apple-signing
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: arm64, runner: macos-26}
+          - {arch: x86_64, runner: macos-15-intel}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 155
+    env:
+      MAC_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Recheck source and retrieve only exact successful CI inputs
+        env:
+          APPLE_REQUEST: ${{ vars.APPLE_REQUEST }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/ci/apple-control.py fetch
+      - name: Sign, notarize, staple and assess Rust preview DMG and agent PKG
+        env:
+          MB_APPLE_IDENTITIES: ${{ secrets.MB_APPLE_IDENTITIES }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_NOTARY_API_KEY_BASE64: ${{ secrets.APPLE_NOTARY_API_KEY_BASE64 }}
+          APPLE_NOTARY_API_KEY_ID: ${{ secrets.APPLE_NOTARY_API_KEY_ID }}
+          APPLE_NOTARY_API_ISSUER_ID: ${{ secrets.APPLE_NOTARY_API_ISSUER_ID }}
+        run: python3 -I scripts/ci/apple-package.py sign
+      - name: Keep candidate and receipts in Actions without publishing a release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: apple-verified-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/apple-verified/*.dmg
+            ${{ runner.temp }}/apple-verified/*.pkg
+            ${{ runner.temp }}/apple-verified/receipt.json
+          retention-days: 3
+          if-no-files-found: error

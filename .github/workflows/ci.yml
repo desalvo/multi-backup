@@ -549,6 +549,16 @@ jobs:
         env:
           MAC_ARCH: ${{ matrix.arch }}
         run: bash scripts/ci/build-native-dmg.sh
+      - name: Validate desktop signing inputs on native macOS without credentials
+        env:
+          MAC_ARCH: ${{ matrix.arch }}
+        run: python3 -I scripts/ci/apple-package.py stage desktop
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: apple-input-desktop-${{ matrix.arch }}
+          path: ${{ runner.temp }}/apple-export/
+          retention-days: 14
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rust-only-macos-${{ matrix.arch }}-preview
@@ -679,7 +689,20 @@ jobs:
         env:
           AGENT_FORMAT: pkg
           MACOSX_DEPLOYMENT_TARGET: '13.0'
+          LZMA_API_STATIC: '1'
         run: bash scripts/package-rust-agent-unix.sh
+      - name: Verify the Developer ID provisioning tools with disposable keys
+        run: python3 -I scripts/ci/apple-lab.py
+      - name: Validate agent signing inputs on native macOS without credentials
+        env:
+          MAC_ARCH: ${{ matrix.arch }}
+        run: python3 -I scripts/ci/apple-package.py stage agent
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: apple-input-agent-${{ matrix.arch }}
+          path: ${{ runner.temp }}/apple-export/
+          retention-days: 14
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rust-agent-macos-${{ matrix.arch }}-preview
