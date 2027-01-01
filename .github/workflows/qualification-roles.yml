@@ -1,0 +1,29 @@
+name: Multi Backup - offline role qualification
+on:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+permissions:
+  contents: read
+jobs:
+  roles:
+    if: github.repository == 'desalvo/multi-backup' && contains(github.event.head_commit.message, '[full-ci]')
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age git-lfs jq python3-argon2 zstd
+      - run: bash scripts/qualification/trial.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: try-${{ github.run_attempt }}-offline-roles-${{ matrix.runner }}
+          path: role-evidence/verified.json
+          if-no-files-found: error
+          retention-days: 14

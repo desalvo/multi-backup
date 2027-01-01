@@ -1,5 +1,11 @@
 # Internal review and qualification / Revisione e qualifica interne
 
+## r655 · [Offline qualification / Qualifica isolata](QUALIFICATION_R655.md)
+
+The r654 RC3 Early release passed both container restores. Local x86-64 trials now require positive data operations and refusals for all 118 restricted roles. Separate 87 original module operations from 31 modeled positives. Keep full CI, signed Linux evidence, service scope and stable release trust independent.
+
+La RC3 Early ha superato i due ripristini dei container. Le prove locali x86-64 sui 118 ruoli comprendono 114 percorsi amministrativi e quattro scritture da CLI isolata. Verificare anche la CI su ARM64 e le condizioni per la stabile. Restano invariati i permessi sui servizi.
+
 ## r654 · [RC3 Early](EARLY_RC3.md)
 
 The [r653 lab](https://github.com/desalvo/multi-backup/actions/runs/52897579962/job/163767634274) initialized the PVE node and storage. Extraction into the Debian 12 CT failed when mapped tar could not enter its root directory. Limit the normal PVE umask to CT creation, start, restore and the two dumps. Require mapped traversal, private dump storage and both unprivileged recovery proofs before signing.

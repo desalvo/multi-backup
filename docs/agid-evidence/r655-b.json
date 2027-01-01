@@ -1,0 +1,240 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-01",
+  "source_sha256": "5811f387c6f0ba764418c07786ad12b9a93bfd817014f737256fc8649c03d410",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Richieste e identificatori ammessi nel laboratorio r655 e convalida dei risultati.",
+      "rationale": "Per 6.1, 6.1.6 e 7.5 ho seguito la selezione del modulo dal catalogo fino al comando e alla ricevuta. I nomi DNS vengono controllati prima di comporre gli alias e i certificati. La prova PVE consente solo interrogazioni prestabilite e percorsi locali. Sono passati i casi con nomi ostili, attraversamento di directory, comandi aggiuntivi, chiavi duplicate e campi estranei. Per 6.1.7 ho rieseguito i controlli Proxmox sulla separazione fra SQL e valori. Per 6.1.3 e 7.5.9 i quattro controlli XML sono riusciti in ambiente con defusedxml, compreso il documento valido. Nell’interprete iniziale mancava tale dipendenza e la sola uscita in errore era insufficiente.",
+      "required": "Mantenere gli ingressi sintetici, le liste di comandi consentiti e il caso XML valido assieme ai dinieghi. Rieseguire i controlli su entrambi i sistemi Linux ospitati.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R655.md",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/evidence.py",
+        "scripts/qualification/expansion-client.py",
+        "scripts/qualification/storage-pve.py",
+        "scripts/qualification/invoke.sh",
+        "tests/test_qualification_evidence.py",
+        "tests/test_qualification_expansion.py",
+        "tests/test_qualification_storage.py",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Autorizzazione amministrativa locale per i ruoli limitati, inclusi i quattro divieti di scrittura.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 ho confrontato i ruoli e le impronte originali delle 118 osservazioni con il registro RC3. In ciascun ciclo 114 richieste hanno seguito la via amministrativa. Per AFS e iCloud B-Out e R-Out lo script esige 403 sulla richiesta confermata prima dell’esecuzione locale. Per 6.2 e 6.2.1.3 ho verificato nel server il controllo di sessione, origine, CSRF, autorizzazione al recupero e blocco prima dell’avvio. Il laboratorio prova la revoca dell’impronta e rifiuta il profilo di lettura usato per il recupero GitHub in scrittura. La logica di proprietà dopo la revoca di sito resta invariata.",
+      "required": "Conservare il blocco delle quattro scritture sul server. Ripetere separatamente i controlli di isolamento dei siti e di revoca fra repliche. Il ciclo locale non verifica le identità di un servizio esterno.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R655.md",
+        "scripts/qualification/invoke.sh",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/evidence.py",
+        "scripts/qualification/remote.py",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs",
+        "tests/test_qualification_evidence.py",
+        "tests/test_qualification_remote.py",
+        "tests/test_github_recovery_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Chiavi temporanee, ruoli dei processi e durata delle credenziali sintetiche.",
+      "rationale": "Per 5.2.3 e 5.7 il workflow usa un esecutore effimero con accesso al repository in lettura. La preparazione dei montaggi è privilegiata, poi setpriv azzera capacità e gruppi supplementari e impedisce nuovi privilegi. Per 5.8, 5.8.1 e 6.3.4 ho verificato in una cartella temporanea la rimozione della chiave CA e i permessi 0600 per chiave TLS e due identità age. La simulazione GitHub separa le autorizzazioni e toglie GH_TOKEN prima del Git reale. Il profilo pubblico mantiene il token fuori da Git e LFS. Ho verificato che il token oVirt fosse assente dagli argomenti e dall’ambiente del processo. La simulazione HTTPS richiede quel token per il motore e lo respinge sul trasferimento dell’immagine. La rimozione dei file non prova la cancellazione fisica.",
+      "required": "Usare soltanto valori privi di autorità esterna e dismettere il runner dopo il job. Conservare il passaggio del token tramite profilo privato. Mantenere separati i segreti operativi e i dati sintetici. Verificare a parte custodia e rotazione delle chiavi di rilascio.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R655.md",
+        ".github/workflows/qualification-roles.yml",
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/namespace.sh",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/archive.py",
+        "scripts/qualification/remote.py",
+        "scripts/ci/github-recovery-fixture.py",
+        "rust/plugins/github/src/github_native.rs",
+        "scripts/ci/signed-admin-task-fixture.sh",
+        "tests/test_github_recovery_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Autenticità dei moduli locali, trasporto HTTPS privato e integrità del recupero con age.",
+      "rationale": "Per 5.8, 5.8.6 e 6.3 ho ricalcolato le impronte dei moduli e ricostruito il rapporto locale RC3, compresi i tre eseguibili. Con 32768 byte casuali ho verificato la decifratura esatta e il rifiuto di identità diversa e dati alterati. La via amministrativa esige 409 alla ripetizione del medesimo identificatore. Per 6.3.1 il primo certificato CA senza keyUsage era respinto da Python 3.13. Dopo la correzione ho ripetuto le connessioni TLS su loopback con Python 3.12 e 3.13 nelle configurazioni predefinite. Entrambi hanno accettato la catena e il nome previsti e respinto la CA estranea e il nome errato.",
+      "required": "Ripetere le verifiche di firma e trasporto sui due runner nativi e la prova di sequenza dell’agente. Mantenere la verifica rigorosa della catena e il controllo del nome. Conservare la separazione fra CA temporanea e fiducia stabile.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R655.md",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/evidence.py",
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/namespace.sh",
+        "scripts/qualification/cloud.py",
+        "scripts/qualification/remote.py",
+        "scripts/qualification/invoke.sh",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_ha_patrontls_config.py",
+        "tests/test_qualification_evidence.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Separazione dei file di produzione dalle copie di prova, gestione dei collegamenti e rifiuto delle sostituzioni.",
+      "rationale": "Per 5.6 e 6.4.6 la costruzione dei modelli usa un archivio del commit, una seconda directory Cargo e viste di montaggio private. Ho rieseguito i casi che rifiutano una directory di produzione, sorgenti già modificati, link simbolici e hard link. Per 6.1, 6.4 e 6.4.5 le scritture iniziali sono esclusive e le sostituzioni delle sorgenti di prova usano file temporanei nella stessa directory. Il controllo di replica delle scritture di storage confronta identità, ctime e byte anche quando il modulo dichiara un errore. Il caso di mutazione è stato rilevato. Le prove portabili Windows e Unix, sugli archivi e sulle coppie di laboratorio sono riuscite.",
+      "required": "Limitare i percorsi a runner monoutente eliminabili. Rieseguire il ciclo con interruzione, pulizia e ripresa su NTFS e la prova delle viste private di /mnt nei job Linux. I test locali di AFS hanno usato una vista di /run.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R655.md",
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/namespace.sh",
+        "scripts/qualification/expansion-mount.sh",
+        "scripts/qualification/expansion-prepare.py",
+        "scripts/qualification/storage-prepare.py",
+        "scripts/qualification/storage-mount.sh",
+        "scripts/qualification/storage.py",
+        "tests/test_qualification_storage.py",
+        "tests/test_qualification_expansion.py",
+        "tests/test_windows_unix.py",
+        "tests/test_verify_lab_pair.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione dell’artefatto CI, dinieghi e separazione dagli eventi privati del server.",
+      "rationale": "Per 5.4 e 5.4.4 ho ricontato in ciascuna serie 443 rifiuti di richieste e 31 ulteriori rifiuti dei moduli originali. I task amministrativi confrontano esito finale, replica e registri privati. Per 6.4, 6.4.2, 6.6, 6.6.1 e 6.6.2 ho verificato il rapporto depurato e i casi di campi extra e ricevute duplicate. Gli endpoint omettono le righe di richiesta, l’esportazione limita i campi e il workflow conserva soltanto verified.json per 14 giorni. Ho trovato nove impronte di ricevuta R-Out identiche tra cicli distinti, pur con binari differenti. Il nuovo controllo lega ciascuna riga al ciclo e il test rifiuta il riutilizzo da un’altra serie. La somma di controllo pubblica rileva errori di associazione e non autentica chi la produce.",
+      "required": "Verificare commit, job, tentativo, architettura, ciclo e impronte dei moduli presso l’origine. Trattare i rapporti come osservazioni di un runner fidato. Non esportare i registri grezzi. Ripetere i controlli di revoca e di protezione dell’audit del server.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R655.md",
+        ".github/workflows/qualification-roles.yml",
+        "scripts/qualification/evidence.py",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/cloud.py",
+        "scripts/qualification/expansion.py",
+        "scripts/qualification/remote.py",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "tests/test_confidential_artifacts.py",
+        "tests/test_qualification_evidence.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti di dimensione e di tempo, interfaccia binaria e modello FC nel laboratorio Linux.",
+      "rationale": "Per 5.3.5, 6.5 e 6.5.5 ho verificato il controllo dei tipi interi esclusi i booleani, le soglie delle richieste HTTP di prova e il limite di 4 MiB per documento di evidenza. Richiesta e ricevuta ABI rimangono limitate a 64 KiB. Nel nuovo codice Rust il blocco unsafe legge soltanto lo UID effettivo. Per 5.5 ho ispezionato con readelf i due insiemi di 35 moduli e gli otto modelli. Tutti rispettano il limite di 16 MiB e i controlli ELF su stack, segmenti, RELRO e risoluzione immediata. Per 6.4.4 ho seguito limiti temporali e arresto del gruppo dei processi nel broker. Il limite complessivo del job è 65 minuti.",
+      "required": "Ripetere su ARM64 e x86-64 le prove native su richieste fuori limite e processi bloccati, inclusa la chiusura dei discendenti. Il controllo ELF eseguito non misura le protezioni di ogni singola funzione. Le dimensioni dei dati sintetici non qualificano il carico di produzione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R655.md",
+        ".github/workflows/qualification-roles.yml",
+        "scripts/qualification/storage-fc.rs",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/evidence.py",
+        "scripts/qualification/cloud.py",
+        "scripts/qualification/expansion.py",
+        "scripts/qualification/remote.py",
+        "rust/src/dynamic_task.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/operation_timeout.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_qualification_evidence.py",
+        "tests/test_lab_production.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Conservazione degli originali e verifica di quanto recuperato nei 118 ruoli offline.",
+      "rationale": "Per 5.1 e 5.2.6 ho ricostruito i due cicli locali x86-64 documentati, precedenti al rafforzamento della CA, dai record di 35 fornitori ciascuno. Ciascuna serie contiene 33 B-In, 25 B-Out, 25 R-In e 35 R-Out, con 87 esiti positivi sui moduli originali e 31 sui modelli. Per 6.1, 6.3, 5.8.6, 6.4 e 6.4.5 ho verificato i confronti dei byte, i controlli su versione, consenso e identità e i casi di conflitto. GitHub verifica entrambi i repository locali e i riferimenti. B2 conserva versioni distinte. FC esclude la scrittura grezza e usa il modulo originale per R-Out su immagine. PBS copre solo R-Out. Ho rieseguito con esito positivo 145 prove Python distinte, comprese le prove mappate dell’allegato B e le nuove regressioni del laboratorio.",
+      "required": "Riconciliare nuovamente tutti i record con CA rigorosa, token oVirt da file e vincolo di ciclo. Richiedere i due rapporti Linux del medesimo commit e le prove integrate di recupero delle due generazioni. Mantenere i 118 limiti di servizio. Il giudizio interno riguarda il laboratorio e non autorizza operazioni reali, certificazione o pubblicazione stabile.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/QUALIFICATION_R655.md",
+        "scripts/qualification/archive.py",
+        "scripts/qualification/cloud.py",
+        "scripts/qualification/expansion.py",
+        "scripts/qualification/remote.py",
+        "scripts/qualification/storage.py",
+        "scripts/qualification/storage-prepare.py",
+        "scripts/qualification/storage-fc.rs",
+        "scripts/qualification/evidence.py",
+        "tests/test_qualification_cloud.py",
+        "tests/test_qualification_expansion.py",
+        "tests/test_qualification_remote.py",
+        "tests/test_qualification_storage.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_qualification_ledger.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

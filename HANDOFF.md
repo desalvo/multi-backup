@@ -1,18 +1,20 @@
 # multi-backup — portable handoff
 
-**UAHP v1.0 • 2026-12-31**
+**UAHP v1.0 • 2027-01-01**
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [d03cefa7d224674df8b6ace7c3c00b1ac6347f01](https://github.com/desalvo/multi-backup/commit/d03cefa7d224674df8b6ace7c3c00b1ac6347f01).
+Baseline source commit: [5e3d610a839c2cca847d42dbb72c0fbddf8eed8f](https://github.com/desalvo/multi-backup/commit/5e3d610a839c2cca847d42dbb72c0fbddf8eed8f).
 
-r654 allows mapped tar to traverse PVE staging paths. Restrict changes to the disposable VM and keep dump archives and secrets private.
+r655 adds per-role offline operations for all 118 restricted roles. Local x86-64 results cover 87 positives on published RC3 modules and 31 on separately built test models. Preserve all service restrictions.
 
-r653 initialized the standalone PVE node, acquired the storage lock and reached Debian 12 extraction. Mapped tar failed before CT startup. No publication. Verify all r654 results before advancing Early. No merge, stable release or operator deployment.
+r654 passed Production CI, the integrated RC workflow, both PVE template restores and the laboratory Windows checks. RC3 was published on Early. Require fresh full CI and both native Linux reports on the new revision. No merge, service promotion, stable release or operator deployment.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [Offline provider operations and scope](docs/QUALIFICATION_R655.md)
 
 - [RC3 Early installation and rollback](docs/EARLY_RC3.md) · Verify signed evidence on the authorized source.
 - [RC2 Early installation and rollback](docs/EARLY_RC2.md) · Verify signed assets before testing. The 118 lab-only roles still require synthetic data.

@@ -1,0 +1,166 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-01",
+  "source_sha256": "5811f387c6f0ba764418c07786ad12b9a93bfd817014f737256fc8649c03d410",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione del laboratorio Linux introdotto dalla r655 rispetto a 5e3d610a839c2cca847d42dbb72c0fbddf8eed8f.",
+      "rationale": "Ho confrontato i riferimenti e le pagine di C e D nei due indici del progetto. Per C 5.2 e 5.2.2 il nuovo processo controlla namespace, propagazione privata e proprietario della directory prima delle prove. Ho riprodotto in un namespace utente la separazione fra due viste della stessa tmpfs. Gli identificativi di montaggio erano distinti, nodev, nosuid e noexec erano attivi e la scrittura dalla vista di lettura ha restituito EROFS senza alterare i dati. Per C 5.5 il servizio resta su loopback. Per C 5.6, 5.6.1 e 5.6.2 restano separati i pod del catalogo e delle API. Il controllo PostgreSQL continua a richiedere soglia configurata, mittenti distinti, TLS e conferma del replay.",
+      "required": "Controllare il lancio privilegiato effettivo sui due runner temporanei, compresi /mnt per AFS e i registri su disco. La prova locale usa un namespace utente. Ripetere separatamente i guasti PostgreSQL e le prove di rete fra pod nella CI integrata.",
+      "evidence": [
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/namespace.sh",
+        "scripts/qualification/storage-mount.sh",
+        "scripts/qualification/expansion-mount.sh",
+        "scripts/qualification/storage-fc.rs",
+        "scripts/qualification/laboratory.py",
+        "tests/test_qualification_storage.py",
+        "deploy/replica-network.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "tests/test_db_network_isolation_r081.py",
+        "tests/test_replica_network.py",
+        "docs/QUALIFICATION_R655.md",
+        ".github/workflows/qualification-roles.yml"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi e accesso alle operazioni dei 35 moduli nel profilo isolato.",
+      "rationale": "Per C 5.1 e 5.1.3 il workflow richiede soltanto accesso in lettura al repository sul ramo previsto, senza conservare le credenziali del checkout. Dopo setpriv ho riscontrato NoNewPrivs attivo e tutti e cinque gli insiemi di capacità vuoti nella mia prova locale. Per C 5.5.1 e 5.5.2 ho seguito la richiesta dal modulo firmato al servizio con segreti separati e controllo della conferma. In ciascun ciclo 114 ruoli usano la via amministrativa. Per le quattro scritture AFS e iCloud la richiesta approvata deve ricevere HTTP 403 prima della prova da CLI. Per C 5.6 il lettore isolato mantiene il solo ingresso dal gateway selezionato e nessuna uscita. Le regole delle repliche restano distinte.",
+      "required": "Verificare il cambio effettivo di UID e GID e la rimozione dei gruppi supplementari nella CI ospitata. Riservare il runner a codice fidato e dati sintetici. I namespace di rete e montaggio condividono ancora con il runner i file ordinari e non isolano processi ostili dello stesso utente.",
+      "evidence": [
+        "scripts/qualification/namespace.sh",
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/invoke.sh",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/expansion-client.py",
+        "scripts/qualification/remote-prepare.sh",
+        "scripts/qualification/storage-pve.py",
+        "tests/test_qualification_evidence.py",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        "tests/test_replica_network.py",
+        "docs/QUALIFICATION_R655.md",
+        ".github/workflows/qualification-roles.yml"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Identità dei moduli originali e delle varianti sperimentali, firma locale e limiti del canale Early.",
+      "rationale": "Per C 5.1 e 5.1.4 ho verificato con GnuPG la firma dell’indice RC3 rispetto all’impronta Early documentata, la revisione r654 e sette impronte di file disponibili, incluso RC3-roles.json. Tutte le 118 coppie fornitore e ruolo del primo ciclo corrispondono al registro per modulo originale e vincolo di accesso. Ho confrontato anche le impronte dei tre eseguibili con i file estratti. Per C 5.2, 5.4 e 5.4.9 le varianti hanno sorgenti e destinazione Cargo separati. La firma usa una chiave temporanea, l’installazione verifica l’identità e il percorso amministrativo prova la revoca del digest. Restano invariati i limiti di sequenza, scadenza e ritorno esplicito alla versione autorizzata.",
+      "required": "Riconciliare le due build Linux con commit, esecuzione, tentativo e artefatti originali. Verificare indipendentemente titolarità e validità delle chiavi prima del rilascio. La firma Early, le firme temporanee, i 31 risultati su modelli e la deroga MB-58 non conferiscono fiducia per la stabile.",
+      "evidence": [
+        "docs/EARLY_RC3.md",
+        "scripts/early/mb-early.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/expansion-prepare.py",
+        "scripts/qualification/storage-prepare.py",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/evidence.py",
+        "scripts/qualification/invoke.sh",
+        "tests/test_qualification_storage.py",
+        "tests/test_qualification_expansion.py",
+        "tests/test_qualification_evidence.py",
+        "docs/QUALIFICATION_R655.md",
+        ".github/workflows/qualification-roles.yml"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Minacce al recupero e all’attribuzione delle prove locali per i 118 ruoli limitati.",
+      "rationale": "Per D 5.4, 5.6, 6.1 e 6.1.3 ho tracciato il passaggio dal modulo installato al servizio simulato, al contenuto recuperato e al rapporto. Per D 5.7, 6.3 e 6.4 considero alta la gravità di una sostituzione del modulo o di un ripristino che sovrascriva dati. Ho ricostruito i due rapporti preliminari x86-64 dai 35 registri per ciclo. Ciascuno conta 87 operazioni su moduli originali, 31 su varianti, 443 richieste negative e 31 rifiuti aggiuntivi dei moduli originali. Nove impronte di ricevute di ripristino ricorrono fra i cicli. Ho verificato anche le 118 righe del nuovo ciclo RC3 1c9db946e888926813e70ee0a4f2b495 con gli stessi conteggi. In 35 prove, una per modulo, il controllo finale ha rifiutato una riga associata a un altro ciclo. Ho eseguito 157 test Python in 20 suite senza errori o esclusioni, compresi sostituzione, revoca, riuso, alterazione dei dati e rifiuto della sovrascrittura.",
+      "required": "Verificare la provenienza del job e l’identità dei moduli separatamente dalle ricevute. Un runner compromesso può ricalcolare le impronte delle osservazioni. Mantenere i limiti di servizio e ripetere le verifiche di partizione, replica obsoleta e recupero su due generazioni. Un rifiuto generico del modulo originale non identifica il controllo del kernel raggiunto.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "scripts/ci/signed-admin-task-fixture.sh",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/qualification/evidence.py",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/archive.py",
+        "scripts/qualification/remote.py",
+        "scripts/qualification/cloud.py",
+        "scripts/qualification/storage.py",
+        "scripts/qualification/expansion.py",
+        "tests/test_qualification_evidence.py",
+        "tests/test_qualification_remote.py",
+        "tests/test_qualification_storage.py",
+        "tests/test_qualification_cloud.py",
+        "tests/test_qualification_expansion.py",
+        "tests/test_verify_lab_pair.py",
+        "docs/QUALIFICATION_R655.md",
+        ".github/workflows/qualification-roles.yml"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione, durata e accesso alle osservazioni del laboratorio r655.",
+      "rationale": "Per D 5.8, 5.8.4 e 5.8.5 ho verificato dati generati, directory private, creazione esclusiva dei file, eliminazione della chiave CA e pulizia dello spazio temporaneo. Il processo oVirt riceve il percorso privato e carica internamente la credenziale sintetica. Il test della catena TLS verifica sia il nome ammesso sia il rifiuto del nome errato. Il workflow conserva per 14 giorni solo verified.json. Lo schema limita le osservazioni a identificatori tecnici, impronte, conteggi ed esiti. Sono esclusi credenziali, richieste, contenuti e log del servizio. Per D 6.5 le impronte e l’identificativo del ciclo consentono correlazioni tecniche. Il profilo non modifica i diritti del proprietario, la rettifica dei metadati o la conservazione degli archivi protetti.",
+      "required": "Limitare l’accesso anche ai log del runner e verificare lo smaltimento dopo interruzioni. Usare esclusivamente dati e valori privi di autorità esterna. In caso di incidente sospendere il job e conservare le prove riservate secondo la procedura del progetto.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "rust/src/cluster_access.rs",
+        "scripts/qualification/trial.sh",
+        "scripts/qualification/archive.py",
+        "scripts/qualification/laboratory.py",
+        "scripts/qualification/cloud.py",
+        "scripts/qualification/remote.py",
+        "scripts/qualification/expansion.py",
+        "scripts/qualification/evidence.py",
+        "tests/test_qualification_evidence.py",
+        "tests/test_qualification_cloud.py",
+        "tests/test_qualification_remote.py",
+        "docs/QUALIFICATION_R655.md",
+        ".github/workflows/qualification-roles.yml"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}
