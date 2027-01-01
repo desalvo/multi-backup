@@ -1,0 +1,22 @@
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="MultiBackupRust.exe" product-name="Multi Backup" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="multi-backup-native.exe" product-name="Multi Backup" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="multi-backup-agent.exe" product-name="Multi Backup" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="desktop-uninstall.exe" product-name="Multi Backup" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="agent-uninstall.exe" product-name="Multi Backup" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

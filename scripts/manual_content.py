@@ -575,7 +575,7 @@ CHAPTERS = {
       "Aggiornamenti, impostazioni e diagnosi",
       "Mantieni l'ambiente ripristinabile anche dopo un aggiornamento.",
       [
-        "In Aggiornamenti scegli il canale previsto e controlla disponibilità e checksum. Il download verificato non installa automaticamente il pacchetto; segui il percorso di attivazione/rollback per la piattaforma. Impostazioni conserva i parametri del client.",
+        "In Aggiornamenti controlla la versione su GitHub e verifica firma e hash. Per il controllo all’avvio attiva l’opzione in Impostazioni e salva. L’installazione rimane manuale. Su Windows la firma LAB vale per le prove.",
         "Per errori controlla permessi, credenziali, CA, spazio libero, mount esatti e journal del servizio. Una copia protetta della configurazione e una procedura di ritorno sono indispensabili."
       ],
       [
@@ -1146,7 +1146,7 @@ CHAPTERS = {
       "Updates, settings and troubleshooting",
       "Keep the environment recoverable after an update.",
       [
-        "In Updates choose the intended channel and check availability and checksum. Verified download does not automatically install the package; follow the platform activation/rollback procedure. Settings retains client parameters.",
+        "In Updates check GitHub for releases and verify the signature and hash. To check at startup, enable the option in Settings and save. Installation stays manual. The Windows LAB signature is for testing.",
         "For errors check permissions, credentials, CA, free space, exact mounts and the service journal. Keep protected configuration and a rollback procedure."
       ],
       [

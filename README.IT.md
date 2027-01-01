@@ -1,5 +1,9 @@
 # Multi Backup
 
+[Code signing policy](CODE_SIGNING.md) · [Privacy](PRIVACY.md) · [Windows RC3](docs/EARLY_RC3.md)
+
+Il desktop Rust interroga GitHub su richiesta. Per il controllo all’avvio, abilita l’opzione in Impostazioni e salva. La RC3 Windows usa un certificato temporaneo di laboratorio. Verifica gli hash firmati prima dei test.
+
 [Installazione e ripristino RC2 Early](docs/EARLY_RC2.md) · Verificare le firme prima delle prove. Per i 118 ruoli di laboratorio usare solo dati sintetici.
 
 ## Sviluppo 0.1.0 · Stato della RC

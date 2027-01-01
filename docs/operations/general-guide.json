@@ -315,8 +315,8 @@
           "en": "Updates"
         },
         "text": {
-          "it": "Usare stable solo per build qualificati e early-release per sviluppo; verificare firme e hash e conservare chiavi/configurazioni e dati persistenti. Il nuovo sistema di aggiornamento indipendente dei plugin resta candidato. Non confondere la versione di manuale con quella del software installato.",
-          "en": "Use stable only for qualified builds and early-release for development; verify signatures/hash and preserve keys/configuration and persistent data. New independent plugin update system remains candidate. Do not confuse manual version with installed software."
+          "it": "Usare stable solo per build qualificati e early-release per sviluppo; verificare firme e hash e conservare chiavi/configurazioni e dati persistenti. Il desktop interroga GitHub su richiesta. In Impostazioni si può attivare il controllo all’avvio e salvare. I nuovi server richiedono il consenso amministrativo in Aggiornamenti. I plugin restano candidati. Non confondere la versione di manuale con quella del software installato.",
+          "en": "Use stable only for qualified builds and early-release for development; verify signatures/hash and preserve keys/configuration and persistent data. Desktop queries GitHub on demand. Enable startup checks in Settings and save. New servers require an administrator to enable checks in Updates. Plugin updates remain candidates. Do not confuse manual version with installed software."
         }
       }
     ]

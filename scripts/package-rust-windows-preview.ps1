@@ -7,7 +7,9 @@ cargo build --locked --manifest-path rust/Cargo.toml --release
 if ($LASTEXITCODE -ne 0) { throw 'Rust core build failed' }
 cargo test --locked --manifest-path rust-desktop/Cargo.toml --all-targets
 if ($LASTEXITCODE -ne 0) { throw 'Native GUI unit tests failed' }
-cargo build --locked --manifest-path rust-desktop/Cargo.toml --release
+. "$PSScriptRoot/ci/windows-version.ps1"
+Build-VersionedProgram rust-desktop/Cargo.toml multi-backup-desktop
+Build-VersionedProgram rust/Cargo.toml multi-backup-native
 if ($LASTEXITCODE -ne 0) { throw 'Rust desktop build failed' }
 $gui = 'rust-desktop/target/release/multi-backup-desktop.exe'
 $cli = 'rust/target/release/multi-backup-native.exe'

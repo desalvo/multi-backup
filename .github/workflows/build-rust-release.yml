@@ -73,7 +73,7 @@ jobs:
           gh release view early-release >/dev/null 2>&1 || \
             gh release create early-release --target "$GITHUB_SHA" --prerelease \
             --title 'Multi Backup - Rust Native Early Release' \
-            --notes 'PREVIEW ONLY: native Rust Mac DMGs are ad-hoc signed, not notarized; Windows unsigned; RPM/DEB repository GPG signing pending. Do not deploy in production.'
+            --notes 'PREVIEW ONLY: native Rust Mac DMGs are ad-hoc signed, not notarized; Windows unsigned; RPM/DEB repository GPG signing pending. Do not deploy in production. [Code signing policy](https://github.com/desalvo/multi-backup/blob/main/CODE_SIGNING.md)'
           gh release upload early-release release/* --clobber
           mapfile -t existing < <(gh release view early-release --json assets -q '.assets[].name')
           for old in "${existing[@]}";do
@@ -83,7 +83,7 @@ jobs:
           done
           gh release edit early-release --prerelease \
             --title 'Multi Backup - Rust Native Early Release' \
-            --notes 'UNSIGNED TEST PREVIEW, NOT STABLE/RC CERTIFIED: Rust-native GUI/CLI/agent packages and matching IT/EN architecture and operational manuals from the same production-gated CI. macOS DMGs ad-hoc signed, not notarized. Windows/RPM signing pending; verify SHA256SUMS before any testing.'
+            --notes 'UNSIGNED TEST PREVIEW, NOT STABLE/RC CERTIFIED: Rust-native GUI/CLI/agent packages and matching IT/EN architecture and operational manuals from the same production-gated CI. macOS DMGs ad-hoc signed, not notarized. Windows/RPM signing pending; verify SHA256SUMS before any testing. [Code signing policy](https://github.com/desalvo/multi-backup/blob/main/CODE_SIGNING.md)'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rust-release-catalog-preview

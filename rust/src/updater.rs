@@ -251,7 +251,7 @@ impl NoticeSettings{
                 settings.validate()?;Ok(settings)
             },
             Err(e) if e.kind()==std::io::ErrorKind::NotFound=>
-                Ok(Self{channel:default_channel(default_ref).into(),enabled:true}),
+                Ok(Self{channel:default_channel(default_ref).into(),enabled:false}),
             Err(e)=>Err(e.into()),
         }
     }
@@ -497,6 +497,10 @@ mod tests {
         let path=dir.path().join("settings.json");
         let mut settings=NoticeSettings::load(&path,Some("refs/tags/v0.1.0")).unwrap();
         assert_eq!(settings.channel,"stable");
+        assert!(!settings.enabled);
+        settings.enabled=true;
+        settings.save(&path).unwrap();
+        assert!(NoticeSettings::load(&path,None).unwrap().enabled);
         settings.channel="early-release".into();settings.enabled=false;
         settings.save(&path).unwrap();
         assert_eq!(NoticeSettings::load(&path,None).unwrap(),settings);

@@ -29,7 +29,8 @@
       "checks": [
         "py:release_qualification_r235",
         "py:agid_security",
-        "py:technical_candidate"
+        "py:technical_candidate",
+        "py:signpath"
       ]
     },
     "A-02": {
@@ -44,7 +45,8 @@
         "py:review_history",
         "py:assurance_cycle",
         "py:verify_lab_pair",
-        "py:provider_recovery_join"
+        "py:provider_recovery_join",
+        "py:signpath"
       ]
     },
     "A-03": {
@@ -107,7 +109,8 @@
         "py:trial_sbom",
         "py:lab_production",
         "py:verify_lab_pair",
-        "py:provider_recovery_join"
+        "py:provider_recovery_join",
+        "py:signpath"
       ]
     },
     "B-01": {
@@ -127,7 +130,8 @@
         "py:ha_proxmox_vm",
         "py:github_recovery_field",
         "py:pve_pbs_field",
-        "py:provider_recovery_join"
+        "py:provider_recovery_join",
+        "py:signpath"
       ]
     },
     "B-02": {
@@ -167,7 +171,8 @@
         "core:vault::tests::encrypted_identity_rejects_aliases_and_insecure_permissions",
         "core:vault::tests::rejects_plaintext_and_oversized_vault",
         "py:github_recovery_field",
-        "py:pve_pbs_field"
+        "py:pve_pbs_field",
+        "py:signpath"
       ]
     },
     "B-04": {
@@ -185,7 +190,8 @@
         "server:oidc::tests::discovery_and_token_transport_deny_plaintext_before_connecting",
         "agent:tests::sequence_refuses_missing_state_aliases_and_corruption",
         "py:provider_recovery_join",
-        "py:python_wheel_inventory"
+        "py:python_wheel_inventory",
+        "py:signpath"
       ]
     },
     "B-05": {
@@ -206,7 +212,8 @@
         "py:github_recovery_field",
         "py:pve_pbs_field",
         "py:verify_lab_pair",
-        "py:provider_recovery_join"
+        "py:provider_recovery_join",
+        "py:signpath"
       ]
     },
     "B-06": {
@@ -225,7 +232,8 @@
         "py:confidential_artifacts",
         "server:monitoring::tests::readonly_monitor_cannot_list_database_recovery_manifests",
         "server:monitoring::tests::monitor_counts_exclude_identifiers_paths_and_future_fields",
-        "server:security_tests::audit_reads_and_appends_reject_links_and_public_files"
+        "server:security_tests::audit_reads_and_appends_reject_links_and_public_files",
+        "py:signpath"
       ]
     },
     "B-07": {
@@ -293,7 +301,8 @@
         "py:db_network_isolation_r081",
         "server:cluster::tests::cluster_schema_has_fencing_and_storage_affinity",
         "server:cluster::durability::tests::protection_is_a_configured_threshold_not_a_sender_count",
-        "server:cluster::tests::postgresql_tls_mode_is_structurally_enforced"
+        "server:cluster::tests::postgresql_tls_mode_is_structurally_enforced",
+        "py:signpath"
       ]
     },
     "C-02": {
@@ -310,7 +319,8 @@
         "server:security::tests::public_origin_never_silently_disables_the_private_gateway",
         "server:security::tests::hardened_mode_requires_two_independent_nonmissing_secrets",
         "server:security::tests::copy_check_requires_single_trusted_https_proxy_headers",
-        "py:replica_network"
+        "py:replica_network",
+        "py:signpath"
       ]
     },
     "C-03": {
@@ -336,7 +346,8 @@
         "py:native_payload_inventory",
         "py:verify_lab_pair",
         "py:provider_recovery_join",
-        "py:python_wheel_inventory"
+        "py:python_wheel_inventory",
+        "py:signpath"
       ]
     },
     "D-01": {
@@ -357,7 +368,8 @@
         "py:github_recovery_field",
         "py:pve_pbs_field",
         "py:verify_lab_pair",
-        "py:provider_recovery_join"
+        "py:provider_recovery_join",
+        "py:signpath"
       ]
     },
     "D-02": {
@@ -378,7 +390,8 @@
         "core:cluster_access::tests::metadata_correction_preserves_ownership_after_grant_revocation",
         "core:archive_management::tests::deletes_only_selected_local_archive_with_audit",
         "core:archive_management::tests::corrupt_or_symlink_protection_marker_fails_closed",
-        "py:lab_production"
+        "py:lab_production",
+        "py:signpath"
       ]
     }
   }

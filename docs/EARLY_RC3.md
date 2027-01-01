@@ -1,5 +1,7 @@
 # Multi Backup 0.1.0 RC3 · Early Release · r654
 
+[Code signing policy](https://github.com/desalvo/multi-backup/blob/feature/r423-independent-virtual-storage/CODE_SIGNING.md) · [Privacy](https://github.com/desalvo/multi-backup/blob/feature/r423-independent-virtual-storage/PRIVACY.md)
+
 Solo laboratorio con dati sacrificabili. Usare esclusivamente i file elencati nel manifesto firmato della RC3. Gli asset storici sul canale possono appartenere ad altre build. Nessun aggiornamento automatico della stabile.
 
 La versione dei pacchetti è RC3 r654. I comandi interni possono ancora mostrare le revisioni storiche r057 e r066. Verificare lo SHA della build nel manifesto.

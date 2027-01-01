@@ -1,0 +1,233 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-01",
+  "source_sha256": "8f5a06cd709156fb9adf7d4b92c2642c478edcafad3217c8f315e65d506ab6b3",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Ingressi della procedura di firma r658, nomi degli eseguibili, parametri manuali e validazione delle richieste.",
+      "rationale": "Per 6.1, 6.1.6 e 7.5 ho confrontato i due elenchi XML con i cinque eseguibili interni e i due installer. L’inventario rifiuta membri aggiunti o mancanti, percorsi imprevisti e sostituzioni. Ho eseguito il controllo Bash e jq con risposte locali. Un insieme coerente ha superato la verifica di origine e quattordici varianti di parametri e risposte sono state respinte. Gli ID sono numerici e i valori passano tramite ambiente e argomenti distinti. Per 6.1.3 e 7.5.9 ho controllato la lettura delle configurazioni con defusedxml e rieseguito i casi libvirt contro DTD ed entità. Per 6.1.7 le prove Proxmox separano il valore testimone dalle due query previste e rifiutano testo SQL estraneo prima di SSH.",
+      "required": "Convalidare sul servizio le configurazioni e riesaminare ogni variazione di nomi, versione, membri consentiti o parametri. Le risposte GitHub locali simulano soltanto i metadati di provenienza.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/signpath-windows.yml",
+        "tests/test_signpath.py",
+        "packaging/signpath/apps.xml",
+        "packaging/signpath/setup.xml",
+        "packaging/windows/product.rc",
+        "scripts/ci/windows-version.ps1",
+        "scripts/ci/signpath.py",
+        "scripts/ci/native-payload-inventory.py",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py",
+        "rust/src/archive.rs",
+        "tests/test_provider_recovery_join.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Separazione fra laboratorio su push, invio manuale futuro, approvazione umana e autorizzazioni delle sessioni applicative.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 il push completo conduce al laboratorio. L’invio richiede attore e promotore previsti, primo tentativo, ramo protetto, revisione esatta, opzioni esplicite e tre esecuzioni riuscite sulla medesima origine. Ho verificato il rifiuto della wheel MB-58 presente. Il flusso non dispone di permessi di pubblicazione. Per 6.2 e 6.2.1.3 ho esaminato la revoca condivisa fra repliche con cache residua, la separazione fra siti, il divieto di ripristino per il lettore e la verifica di sessione amministrativa, origine e token CSRF per modificare gli avvisi. La prova locale di revoca del permesso conserva la titolarità dei dati.",
+      "required": "Prima di ogni invio verificare sul servizio le protezioni effettive di ramo e ambiente, MFA, revisori e poteri del richiedente. Richiedere le prove PostgreSQL fra repliche nella CI completa. La decisione riguarda la predisposizione e non abilita richieste.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/signpath-windows.yml",
+        "tests/test_signpath.py",
+        "CODE_SIGNING.md",
+        "docs/SIGNPATH.md",
+        "scripts/ci/signpath.ps1",
+        "rust-server/src/release_status.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Custodia di certificati, chiavi e credenziali di invio, isolamento dei token e loro rimozione.",
+      "rationale": "Per 5.2.3 e 5.7 solo le due azioni di invio fissate per commit ricevono il token SignPath nell’ambiente dedicato. I relativi job non eseguono checkout o script del progetto. Il controllo delle esecuzioni usa credenziali di lettura. Per 5.8, 5.8.1 e 6.3.4 il laboratorio genera una chiave non esportabile di un giorno sul runner temporaneo. I due blocchi di pulizia rimuovono la fiducia locale e la chiave anche dopo un errore ordinario. Ho provato il rifiuto dei vault in chiaro e dei percorsi con alias e verificato che nel profilo pubblico la credenziale è assegnata a gh e rimane assente dall’ambiente Git ereditato da LFS.",
+      "required": "Limitare il token alla sola presentazione, definire rotazione e revoca e confermare la separazione dagli approvatori. Prima dell’uso verificare la rimozione della chiave sul runner Windows. In caso di interruzione forzata il laboratorio richiede la distruzione della macchina.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/signpath-windows.yml",
+        "tests/test_signpath.py",
+        "CODE_SIGNING.md",
+        "docs/SIGNPATH.md",
+        "scripts/ci/signpath.ps1",
+        "rust/plugins/github/src/github_native.rs",
+        "rust/src/vault.rs",
+        "rust-desktop/src/main.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità dei PE, identità del firmatario, controllo di origine e anti-riuso per i due passaggi di firma.",
+      "rationale": "Per 5.8 e 5.8.6 ho eseguito le prove PE32 e PE32+ sui campi modificabili e sui rifiuti di troncamento e sostituzione. Il confronto esclude solo checksum, directory dei certificati, allineamento e certificato nei limiti previsti. Windows deve verificare tutte le firme, prodotto, versione e impronta SHA-256 del certificato. Fuori dal laboratorio servono inoltre marca temporale e nome del firmatario. Per 6.3 e 6.3.1 ho provato il client Rust su loopback. La CA estranea è stata respinta prima della richiesta HTTP e la CA esplicita ha consentito la lettura. Ho ripetuto i rifiuti di replay, alterazione, sequenza corrotta e chiave age errata. Ho controllato la verifica della prova dell’agente prima della registrazione della sequenza.",
+      "required": "Esigere sullo stesso sorgente la prova Windows con esito HashMismatch sulla copia alterata e verificare separatamente catena, marca temporale, revoca e impronta indipendente prima di una futura firma pubblica. Nessuna validazione esterna è stata eseguita.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/signpath-windows.yml",
+        "tests/test_signpath.py",
+        "scripts/ci/signpath.py",
+        "scripts/ci/signpath.ps1",
+        "scripts/ci/windows-helpers.py",
+        "rust/src/http_tls.rs",
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_registry.rs",
+        "rust/src/bin/multi-backup-agent.rs",
+        "rust/src/updater.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Lettura e transito degli artefatti fra runner, installazione in cartelle nuove e salvataggio delle preferenze.",
+      "rationale": "Per 5.6 e 6.1 gli strumenti ammessi sono estratti sotto nomi fissi e creati in esclusiva. Per 6.4, 6.4.5 e 6.4.6 l’inventario respinge punti di reindirizzamento e file estranei, confronta l’identità del file aperto e ricontrolla dimensione e data dopo la lettura. Le verifiche successive confrontano le impronte prima del confezionamento e dopo l’installazione. Il desktop salva tramite creazione esclusiva, sincronizzazione e rinomina, con rimozione del temporaneo in caso di errore. Ho ripetuto le prove di link, concorrenza sulla destinazione, annullamento della copia e ripristino della versione portabile dopo un controllo fallito.",
+      "required": "Usare solo runner temporanei isolati. La verifica dei metadati non protegge da un amministratore ostile. Ripetere su NTFS le prove di interruzione, permessi, installazione e rimozione prima di accettare gli artefatti.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/signpath-windows.yml",
+        "tests/test_signpath.py",
+        "scripts/ci/signpath.py",
+        "scripts/ci/signpath.ps1",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/windows-helpers.py",
+        "tests/test_windows_helpers.py",
+        "rust-desktop/src/main.rs",
+        "rust/src/updater.rs",
+        "rust/src/agent_protocol/copy.rs",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust/src/archive.rs"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Consenso alle verifiche di versione, comunicazioni verso GitHub, avvisi e informazioni conservate nelle ricevute.",
+      "rationale": "Per 5.4 e 5.4.4 ho controllato l’avviso prima dell’installazione e provato il salvataggio del consenso, la successiva revoca e il caricamento senza preferenze. Solo il booleano esplicito nel formato nativo abilita la verifica al successivo avvio del desktop. La migrazione scarta il campo e la scelta del canale da sola non avvia la richiesta. Il server conserva la scelta salvata e parte disabilitato se manca il file. Per 6.4, 6.4.2, 6.6, 6.6.1 e 6.6.2 ho esaminato campioni sintetici e schema delle ricevute. Il laboratorio esporta per tre giorni inventario e controlli con identificativi della compilazione e impronte. Non vi figurano token, archivi personali o chiavi private. I test sugli artefatti riservati sono riusciti.",
+      "required": "Verificare i rapporti e i log Windows redatti prima di condividerli. Conservare separatamente lo storico delle approvazioni e proteggere il manifesto definitivo. La disabilitazione non ritira richieste di rete già trasmesse.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/signpath-windows.yml",
+        "tests/test_signpath.py",
+        "PRIVACY.md",
+        "packaging/windows/privacy.txt",
+        "rust-desktop/src/main.rs",
+        "rust/src/updater.rs",
+        "rust-server/src/release_status.rs",
+        "scripts/ci/signpath.py",
+        "scripts/ci/signpath.ps1",
+        "tests/test_confidential_artifacts.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti e gestione degli errori del lettore PE, dei trasferimenti, delle preferenze e del confine fra host e moduli.",
+      "rationale": "Per 5.3.5, 5.5, 6.5 e 6.5.5 il lettore controlla gli offset e la disponibilità dei campi prima delle letture. Ogni file è limitato a 128 MiB e la tabella del certificato a 1 MiB. Ho provato formati non riconosciuti, dimensioni incoerenti e dati in coda. La revisione non aggiunge blocchi Rust unsafe. Per 6.4 e 6.4.4 ho esaminato le soglie curl, i termini dei job, il limite di 128 KiB per le preferenze e quello di 2 MiB per i metadati di versione. Il protocollo dei moduli mantiene 64 KiB per richiesta e ricevuta e prevede la terminazione del gruppo di processi. Sono riuscite le prove di decodifica limitata, decompressione, cancellazione e processo silenzioso.",
+      "required": "Ripetere le verifiche di durata e memoria sulla piattaforma Windows con i pacchetti effettivi. Le soglie per file e per job non sostituiscono il controllo di capacità dell’intero runner.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/signpath-windows.yml",
+        "tests/test_signpath.py",
+        "scripts/ci/signpath.py",
+        "scripts/ci/windows-helpers.py",
+        "scripts/ci/native-payload-inventory.py",
+        "rust/src/updater.rs",
+        "rust-desktop/src/main.rs",
+        "rust/src/dynamic_task.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/operation_timeout.rs",
+        "rust/src/chunk_store.rs"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Preservazione degli archivi e dei dati ripristinati durante le prove r658 e separazione dalla qualifica dei servizi.",
+      "rationale": "Per 5.1, 5.2.6 e 5.8.6 i controlli Windows confrontano i programmi restituiti con quelli iniziali e verificano componenti, disinstallatori e file installati prima della rimozione. Il laboratorio usa percorsi nuovi e non avvia l’agente registrandolo su servizi. Per 6.1, 6.3, 6.4 e 6.4.5 ho ripetuto la prova locale di backup cifrato e recupero Dropbox con age 1.4.0 verificato. Revisione errata, alterazione e destinazione occupata sono state respinte. Le modifiche locali e le impronte dell’originale sono rimaste integre al secondo ripristino in una cartella nuova. Le cinque prove FC, iSCSI, LVM e NVMe-oF su file temporanei hanno confermato il rifiuto della sovrascrittura e, per l’immagine FC, della chiave errata.",
+      "required": "Richiedere entrambi i cicli Windows di installazione e rimozione ed entrambe le matrici native sul commit definitivo. Restano separati i 118 ruoli di laboratorio, i limiti dei 166 ruoli e le qualifiche esterne. Nessun dispositivo reale o servizio del titolare è stato usato.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        ".github/workflows/signpath-windows.yml",
+        "tests/test_signpath.py",
+        "scripts/ci/signpath.py",
+        "scripts/ci/signpath.ps1",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/package-rust-agent-windows.ps1",
+        "rust/src/dropbox_client.rs",
+        "rust/src/archive.rs",
+        "rust/plugins/san-common/fc_snapshot.rs",
+        "rust/plugins/fc/src/lib.rs",
+        "rust/plugins/iscsi/src/lib.rs",
+        "rust/plugins/lvm/src/lib.rs",
+        "rust/plugins/nvmeof/src/lib.rs",
+        "tests/test_provider_recovery_join.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

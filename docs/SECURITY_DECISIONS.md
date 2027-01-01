@@ -1,5 +1,11 @@
 # Security decisions for 0.1.0 / Decisioni di sicurezza per la 0.1.0
 
+## r658 · Windows trust boundaries / Confini della firma Windows
+
+Protect signing authority, installer contents and network preferences. Reject unreviewed sources, substituted helpers, new paths, wrong leaf certificate and changed PE contents. Only dedicated submission jobs receive a scoped token. The owner approves each request and handles revocation. Test consent, origin and integrity before use. A matching inventory does not rule out a compromised compiler. Keep independent control over runner images, build inputs and trusted certificates.
+
+Proteggere il token di invio, il contenuto degli installer e le preferenze di rete. Rifiutare sorgenti non approvati, file aggiuntivi, alterazioni, certificati diversi e firme di laboratorio in produzione. Sospendere la distribuzione se il compilatore o la catena di fiducia risultano compromessi. Consultare il [piano operativo](SIGNPATH.md) per revoca e verifica.
+
 ## Ownership and acceptance
 
 The repository owner defines scope and accepts residual risk. Each maintainer owns implementation and must demonstrate the skills below on a disposable fixture before changing the corresponding boundary. The release operator verifies provenance, access controls and original receipts. A separate AI session checks each control using the assignments in [internal qualification](INTERNAL_QUALIFICATION.md). Withhold acceptance when evidence is unavailable. The project owner retains publication authority. No reviewer handles private signing material.

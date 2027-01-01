@@ -1,5 +1,9 @@
 # Multi Backup
 
+[Code signing policy](CODE_SIGNING.md) · [Privacy](PRIVACY.md) · [Windows RC3](docs/EARLY_RC3.md)
+
+The Rust desktop checks GitHub when you ask. To check on startup, enable the option in Settings and save. Windows RC3 uses a temporary laboratory certificate. Verify the signed checksums before testing.
+
 [RC2 Early installation and rollback](docs/EARLY_RC2.md) · Verify signed assets before testing. The 118 lab-only roles still require synthetic data.
 
 ## 0.1.0 development · RC status

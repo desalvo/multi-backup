@@ -66,12 +66,14 @@ def regular(path):
     return item
 
 
-def stage(folder):
+def stage(folder, agent=False):
     if not stat.S_ISDIR(regular(folder).st_mode):
         raise ValueError("Missing Windows build directory")
     programs = {}
     with tempfile.TemporaryDirectory() as work:
         for key, pin in ARCHIVES.items():
+            if agent and key != "age":
+                continue
             dest = Path(work) / (key + ".zip")
             subprocess.run(["curl.exe", "--disable", "--fail", "--silent", "--show-error", "--location",
                             "--proto", "=https", "--proto-redir", "=https", "--max-time", "120",
@@ -81,7 +83,8 @@ def stage(folder):
             if not stat.S_ISREG(meta.st_mode) or meta.st_size != pin["bytes"]:
                 raise ValueError("Unexpected release archive size")
             programs.update(unpack(dest.read_bytes(), pin))
-    if set(programs) != PROGRAMS.keys() - {"git-lfs.exe"}:
+    expected = {"age.exe", "age-keygen.exe"} if agent else PROGRAMS.keys() - {"git-lfs.exe"}
+    if set(programs) != expected:
         raise ValueError("Incomplete Windows helpers")
     for name, content in programs.items():
         with (folder / name).open("xb") as out:
@@ -101,7 +104,10 @@ def verify(folder):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("stage", "verify"))
+    parser.add_argument("operation", choices=("stage", "verify", "agent"))
     parser.add_argument("folder", type=Path)
     args = parser.parse_args()
-    (stage if args.operation == "stage" else verify)(args.folder)
+    if args.operation == "verify":
+        verify(args.folder)
+    else:
+        stage(args.folder, agent=args.operation == "agent")

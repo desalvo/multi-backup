@@ -1,5 +1,9 @@
 #define MyAppName "Multi Backup Agent Preview"
+#ifdef MB_RC3_SIGN
 #define MyAppVersion "0.1.0-rc3-r654"
+#else
+#define MyAppVersion "0.1.0-r658"
+#endif
 
 [Setup]
 #ifdef MB_RC3_SIGN
@@ -21,9 +25,23 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 LicenseFile=..\..\LICENSE
+InfoBeforeFile=..\..\packaging\windows\privacy.txt
+VersionInfoProductName=Multi Backup
+#ifdef MB_RC3_SIGN
 VersionInfoVersion=0.1.0.654
+#else
+VersionInfoVersion=0.1.0.658
+VersionInfoProductVersion=0.1.0.658
+VersionInfoProductTextVersion=0.1.0.658
+#endif
+#ifdef MB_EXTERNAL
+SignedUninstaller=yes
+SignedUninstallerDir={#MB_EXTERNAL}
+#endif
 
 [Files]
+Source: "..\..\dist-agent-windows\LICENSE.age"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\dist-agent-windows\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\dist-agent-windows\Pillow-13.0.0.zip"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\dist-agent-windows\multi-backup-agent.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\dist-agent-windows\age.exe"; DestDir: "{app}"; Flags: ignoreversion

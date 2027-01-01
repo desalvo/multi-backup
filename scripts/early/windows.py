@@ -18,6 +18,8 @@ AGENT = {
     "Pillow-13.0.0.zip",
     "multi-backup-agent.exe",
     "AGENT-README.md",
+    "LICENSE",
+    "LICENSE.age",
     "age.exe",
     "age-keygen.exe",
 }

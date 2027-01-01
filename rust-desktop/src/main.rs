@@ -229,6 +229,7 @@ struct Fields {
     recovery_path: String,
     dropbox_path: String,
     max_runs: String,
+    automatic_updates: bool,
     remote_repo: String,
     remote_file: String,
     delete_confirm: String,
@@ -323,8 +324,20 @@ fn read_legacy_settings() -> Result<serde_json::Value, String> {
     let data: serde_json::Value =
         serde_json::from_reader(input).map_err(|e|e.to_string())?;
     if !data.is_object() { return Err("Invalid legacy settings JSON object".into()); }
-    Ok(data)
+    Ok(strip_legacy_consent(data))
 }
+
+fn strip_legacy_consent(mut data: serde_json::Value) -> serde_json::Value {
+    if let Some(obj) = data.as_object_mut() {
+        obj.remove("automatic_updates");
+    }
+    data
+}
+
+fn automatic_updates(prefs: &serde_json::Value) -> bool {
+    prefs["automatic_updates"].as_bool() == Some(true)
+}
+
 /// Native app preferences are always a non-secret allowlist. In particular
 /// neither the decrypted vault identity nor tokens/passwords are serialized.
 fn native_settings_path()->PathBuf{
@@ -349,6 +362,7 @@ fn build_native_prefs(fields:&Fields,provider:&str,channel:&str)
         "enabled_backends":[provider],
         "backup_ci_runs":runs,
         "dropbox_path":fields.dropbox_path,
+        "automatic_updates":fields.automatic_updates,
         "update_channel":channel
     }))
 }
@@ -464,7 +478,7 @@ struct NativeApp {
     update_channel: String,
     update_info: Option<updater::ReleaseInfo>,
     update_receiver: Option<Receiver<Result<updater::ReleaseInfo,String>>>,
-    update_checked: bool,
+    startup_check_pending: bool,
     chunk_backups: Vec<chunk_store::LogicalBackup>,
     chunk_selected: String,
     /// (action, immutable backup id) captured when confirmation opens.
@@ -508,6 +522,7 @@ impl NativeApp {
             _ => updater::default_channel(option_env!("GITHUB_REF")),
         };
         let provider = imported_provider(prefs);
+        let startup_check_pending = automatic_updates(prefs);
         let fields = Fields {
             output: default_output_path.clone(),
             recipient: age_recipient,
@@ -516,6 +531,7 @@ impl NativeApp {
             immutable_vault_source: String::new(),
             immutable_vault_snapshot: String::new(),
             max_runs: max_runs.to_string(),
+            automatic_updates: startup_check_pending,
             chunk_root: default_output_path.clone(),
             chunk_label: "Backup completo".into(),
             chunk_mode: "full".into(),
@@ -551,7 +567,7 @@ impl NativeApp {
             update_channel: update_channel.into(),
             update_info: None,
             update_receiver: None,
-            update_checked: false,
+            startup_check_pending,
             chunk_backups: Vec::new(),
             chunk_selected: String::new(),
             chunk_confirmation: None,
@@ -721,7 +737,7 @@ impl NativeApp {
     }
     fn check_native_updates(&mut self) {
         if self.update_receiver.is_some(){return;}
-        self.update_checked=true;
+        self.startup_check_pending=false;
         let channel=self.update_channel.clone();
         let (tx,rx)=mpsc::channel();
         self.update_receiver=Some(rx);
@@ -1674,19 +1690,19 @@ impl NativeApp {
                 "early-release".to_string(), "Early release").changed() {
                 self.update_info = None;
                 self.update_receiver = None;
-                self.update_checked = false;
+                self.startup_check_pending = false;
             }
             if ui.selectable_value(&mut self.update_channel,
                 "rc".to_string(), "RC").changed() {
                 self.update_info = None;
                 self.update_receiver = None;
-                self.update_checked = false;
+                self.startup_check_pending = false;
             }
             if ui.selectable_value(&mut self.update_channel,
                 "stable".to_string(), "Stable").changed() {
                 self.update_info = None;
                 self.update_receiver = None;
-                self.update_checked = false;
+                self.startup_check_pending = false;
             }
         });
         if ui.add_enabled(self.update_receiver.is_none(), egui::Button::new("Controlla aggiornamenti"))
@@ -2160,6 +2176,9 @@ impl NativeApp {
         ui.text_edit_singleline(&mut self.fields.max_runs);
         ui.label("Cartella Dropbox di origine");
         ui.text_edit_singleline(&mut self.fields.dropbox_path);
+        ui.checkbox(&mut self.fields.automatic_updates,
+            "Controlla gli aggiornamenti su GitHub all’avvio");
+        ui.label("Salva per applicare dal prossimo avvio. Il controllo manuale resta disponibile.");
         ui.label("Le impostazioni salvate contengono soltanto preferenze NON segrete.");
         if ui.add_enabled(!self.active,egui::Button::new("Salva impostazioni")).clicked(){
             match build_native_prefs(&self.fields,&self.provider,&self.update_channel)
@@ -2286,7 +2305,9 @@ impl eframe::App for NativeApp {
             if self.about { self.about(ctx); }
             return;
         }
-        if self.smoke_frames.is_none()&&!self.update_checked{self.check_native_updates();}
+        if self.smoke_frames.is_none() && self.startup_check_pending {
+            self.check_native_updates();
+        }
         self.poll_native_updates(ctx);
         if let Some(info)=&self.update_info{
             if BUILD_SHA.len()==40&&info.source_commit!=BUILD_SHA&&info.asset.is_some(){
@@ -2642,6 +2663,23 @@ mod provider_gui_tests{
             assert!(matching_providers(id).iter().any(|d|d.id==id));
         }
     }
+    #[test]
+    fn update_check_requires_explicit_native_consent() {
+        for invalid in [serde_json::Value::Null, serde_json::json!({}),
+                        serde_json::json!({"automatic_updates":"true"}),
+                        serde_json::json!({"automatic_updates":1})] {
+            assert!(!automatic_updates(&invalid));
+        }
+        let mut fields = Fields::default();
+        fields.max_runs = "5".into();
+        for enabled in [false, true, false] {
+            fields.automatic_updates = enabled;
+            let prefs = build_native_prefs(&fields, "github", "stable").unwrap();
+            assert_eq!(automatic_updates(&prefs), enabled);
+            assert!(!automatic_updates(&strip_legacy_consent(prefs)));
+        }
+    }
+
     #[test]
     fn native_settings_include_no_secret_and_are_privately_written(){
         let mut fields=Fields::default();

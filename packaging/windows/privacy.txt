@@ -1,0 +1,13 @@
+Multi Backup | Windows x64 | Informazioni prima di installare
+
+Il desktop installa i file per il singolo utente. L'agente richiede i privilegi di amministratore e rimane inattivo fino alla configurazione. Il programma registra la disinstallazione e crea i collegamenti previsti. Per rimuoverlo usa Impostazioni > App > App installate. Conserva separatamente le chiavi e gli archivi.
+
+Il controllo automatico delle versioni su GitHub e' disattivato per impostazione iniziale. Per attivarlo o disattivarlo usa Impostazioni sul desktop e salva. I servizi scelti per i backup ricevono i dati previsti dal profilo. Consulta PRIVACY.md e CODE_SIGNING.md nel repository prima dell'uso. Non installare certificati di laboratorio tra le autorita' attendibili.
+
+Multi Backup | Windows x64 | Before installation
+
+The desktop installs for the current user. The agent requires administrator privileges and stays idle until configured. Setup registers an uninstaller and creates shortcuts. Use Settings > Apps > Installed apps to remove the program. Keep your keys and archives separately.
+
+Automatic GitHub release checks start disabled. Change the desktop option in Settings and save. Backup services receive the data configured for each profile. Read PRIVACY.md and CODE_SIGNING.md in the repository before use. Never trust a lab certificate as a root.
+
+https://github.com/desalvo/multi-backup

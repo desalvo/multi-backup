@@ -876,5 +876,21 @@
       "docs/SECURITY_CREDENTIALS_AND_RISK.md",
       ".github/workflows/build-rust-release.yml"
     ]
+  },
+  {
+    "id": "MB-14",
+    "status": "in_progress",
+    "title": "Verify the two Windows signing stages and negative controls. Foundation submission is outside the authorized scope. Require explicit acceptance of both Inno uninstallers, license review and closure of MB-58 before public signing.",
+    "evidence": [
+      "docs/SIGNPATH.md",
+      "CODE_SIGNING.md",
+      "PRIVACY.md",
+      ".github/workflows/signpath-windows.yml",
+      "packaging/signpath/apps.xml",
+      "packaging/signpath/setup.xml",
+      "scripts/ci/signpath.ps1",
+      "scripts/ci/signpath.py",
+      "tests/test_signpath.py"
+    ]
   }
 ]

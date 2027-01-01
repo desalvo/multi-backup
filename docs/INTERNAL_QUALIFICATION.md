@@ -1,5 +1,11 @@
 # Internal review and qualification / Revisione e qualifica interne
 
+## r658 · [Windows signing and update checks / Firma Windows e controlli degli aggiornamenti](SIGNPATH.md)
+
+Verify both Inno installers and their removal, the three Rust applications and two generated uninstallers. Require the exact reviewed SHA, matching payloads and negative tamper test. New server and desktop settings require explicit consent for automatic release checks. Keep lab and public identities separate.
+
+Verificare i sette programmi, le due disinstallazioni, i componenti esterni e il rifiuto della copia alterata. Il desktop e i nuovi server richiedono consenso per i controlli automatici. Nessuna candidatura, firma pubblica o pubblicazione. Restano aperti MB-58 e i requisiti della stabile.
+
 ## r657 · [Recovery before use / Ripristino prima dell’uso](QUALIFICATION_R657.md)
 
 Require both native post-recovery reports before accepting each full candidate matrix. Verify the twelve original archives from the two runs. Keep 118 roles in the isolated lab and 166 under their existing limits. Recheck the reviewed wheel bytes and notices at collection after the r656 pycparser mismatch. The RC3 package recovery results are separate.

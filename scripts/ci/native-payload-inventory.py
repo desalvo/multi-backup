@@ -308,7 +308,8 @@ def source_inputs(platform, commit):
                        ".github/workflows/cluster-vault-native.yml", ".github/workflows/rc-preflight-r218.yml"])
     elif platform == "windows-x64":
         inputs.update(WIN_NOTICES.values())
-        inputs.update(["packaging/windows/rust-native-preview.iss", "scripts/package-rust-windows-preview.ps1",
+        inputs.update(["packaging/windows/product.rc", "packaging/windows/privacy.txt",
+                       "scripts/ci/windows-version.ps1", "packaging/windows/rust-native-preview.iss", "scripts/package-rust-windows-preview.ps1",
                        "scripts/ci/windows-helpers.py", "scripts/ci/run-installed-cli-qualification.py"])
     else:
         inputs.add("scripts/ci/package-ubuntu24-r217.sh")

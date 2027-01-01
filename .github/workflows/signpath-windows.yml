@@ -1,0 +1,272 @@
+name: Windows signing preparation
+on:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+  workflow_dispatch:
+    inputs:
+      production_run:
+        description: Successful full Production CI run ID on this commit
+        required: true
+        type: string
+      lab_run:
+        description: Successful Windows signing lab push run ID on this commit
+        required: true
+        type: string
+      candidate_run:
+        description: Successful integrated candidate run ID on this commit
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+env:
+  REVIEWED_SHA: ${{ vars.SIGNPATH_REVIEWED_SHA }}
+  EXPECTED_CERT_SHA256: ${{ vars.SIGNPATH_CERT_SHA256 }}
+jobs:
+  lab:
+    if: github.event_name == 'push' && github.repository == 'desalvo/multi-backup' && contains(github.event.head_commit.message, '[full-ci]')
+    runs-on: windows-2025
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile desktop, CLI and agent from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/package-rust-windows-preview.ps1
+          ./scripts/package-rust-agent-windows.ps1
+      - name: Test two signing rounds with a disposable key and remove both installations
+        shell: pwsh
+        run: ./scripts/ci/signpath.ps1 -Phase Lab
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-lab-receipt
+          path: |
+            evidence/
+          if-no-files-found: error
+          retention-days: 3
+
+  preflight:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'desalvo/multi-backup' &&
+      github.actor == 'desalvo' && github.triggering_actor == 'desalvo' && github.run_attempt == 1 &&
+      github.ref == 'refs/heads/feature/r423-independent-virtual-storage' && github.ref_protected &&
+      vars.SIGNPATH_FOUNDATION_ENABLED == 'true' && vars.SIGNPATH_INNO_APPROVED == 'true' &&
+      vars.SIGNPATH_REVIEWED_SHA == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check approved identity and source-bound full CI
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROD: ${{ inputs.production_run }}
+          LAB: ${{ inputs.lab_run }}
+          CANDIDATE: ${{ inputs.candidate_run }}
+          APPS: ${{ vars.SIGNPATH_APPS_CONFIG_SLUG }}
+          SETUP: ${{ vars.SIGNPATH_SETUP_CONFIG_SLUG }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVIEWED_SHA"
+          [[ "$EXPECTED_CERT_SHA256" =~ ^[a-fA-F0-9]{64}$ && "$APPS" != "$SETUP" ]]
+          for value in "$ORG" "$PROJECT" "$APPS" "$SETUP" "$POLICY"; do
+            [[ "$value" =~ ^[a-zA-Z0-9_.-]+$ ]]
+          done
+          check_run() {
+            [[ "$1" =~ ^[1-9][0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" |
+              jq -e --arg sha "$GITHUB_SHA" --arg path ".github/workflows/$2.yml" --arg ref "$GITHUB_REF_NAME" '
+                .event=="push" and .head_repository.full_name=="desalvo/multi-backup" and
+                .head_branch==$ref and .head_sha==$sha and .path==$path and
+                .status=="completed" and .conclusion=="success" and
+                (.head_commit.message | contains("[full-ci]"))'
+          }
+          check_run "$PROD" ci
+          check_run "$CANDIDATE" rc-qualification
+          check_run "$LAB" signpath-windows
+          python3 scripts/ci/check-agid-security.py --require-complete
+          python3 -m pip install 'PyYAML>=6,<7' 'defusedxml==0.7.1' --disable-pip-version-check
+          python3 -m unittest discover -s tests -p test_signpath.py
+          # Never request a public signature on the known lab-only MB-58 payload.
+          python3 -c 'import json,sys; sys.exit("MB-58 lab wheel blocked") if json.load(open("scripts/early/pillow.json"))["windows-x64"]["wheel"] == "ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b" else None'
+
+  prepare:
+    needs: preflight
+    runs-on: windows-2025
+    timeout-minutes: 80
+    outputs:
+      input: ${{ steps.inputs.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile desktop, CLI and agent from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/package-rust-windows-preview.ps1
+          ./scripts/package-rust-agent-windows.ps1
+      - run: ./scripts/ci/signpath.ps1 -Phase Prepare
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: inputs
+        with:
+          name: input-apps
+          path: |
+            input-apps/
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: payload
+          path: |
+            dist-rust-win/
+            dist-agent-windows/
+            engines/
+            evidence/
+          if-no-files-found: error
+          retention-days: 3
+
+  sign-apps:
+    needs: prepare
+    if: github.event_name == 'workflow_dispatch' && github.ref_protected && github.run_attempt == 1 && vars.SIGNPATH_REVIEWED_SHA == github.sha
+    environment: windows-production-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Request manual approval for apps
+        id: request
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_APPS_CONFIG_SLUG }}
+          github-artifact-id: ${{ needs.prepare.outputs.input }}
+          parameters: |
+            version: "0.1.0.658"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-apps
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-apps
+          path: |
+            signed-apps/
+          if-no-files-found: error
+          retention-days: 3
+
+  package:
+    needs: sign-apps
+    runs-on: windows-2025
+    timeout-minutes: 25
+    outputs:
+      input: ${{ steps.inputs.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: payload
+          path: ./
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: input-apps
+          path: input-apps
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: signed-apps
+          path: signed-apps
+      - run: ./scripts/ci/signpath.ps1 -Phase Package
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: inputs
+        with:
+          name: input-setup
+          path: |
+            input-setup/
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: packaged-payload
+          path: |
+            dist-rust-win/
+            dist-agent-windows/
+            evidence/
+          if-no-files-found: error
+          retention-days: 3
+
+  sign-setup:
+    needs: package
+    if: github.event_name == 'workflow_dispatch' && github.ref_protected && github.run_attempt == 1 && vars.SIGNPATH_REVIEWED_SHA == github.sha
+    environment: windows-production-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Request manual approval for setup
+        id: request
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_SETUP_CONFIG_SLUG }}
+          github-artifact-id: ${{ needs.package.outputs.input }}
+          parameters: |
+            version: "0.1.0.658"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-setup
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-setup
+          path: |
+            signed-setup/
+          if-no-files-found: error
+          retention-days: 3
+
+  verify:
+    needs: sign-setup
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: packaged-payload
+          path: ./
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: input-apps
+          path: input-apps
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: signed-apps
+          path: signed-apps
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: input-setup
+          path: input-setup
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: signed-setup
+          path: signed-setup
+      - run: ./scripts/ci/signpath.ps1 -Phase Verify
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-windows-candidate
+          path: |
+            verified/
+            evidence/
+          if-no-files-found: error
+          retention-days: 3

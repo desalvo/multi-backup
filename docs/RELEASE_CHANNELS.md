@@ -1,5 +1,11 @@
 # Native releases, channels, and trust
 
+[Code signing policy](../CODE_SIGNING.md) · [Privacy](../PRIVACY.md)
+
+**Rust desktop and server, r658 onwards.** Check manually or save startup consent in desktop Settings. New servers require an administrator to enable periodic release checks. Previously saved server choices remain effective. The older schedules below apply to earlier implementations.
+
+**Desktop e server Rust dalla r658.** Il controllo all’avvio richiede consenso salvato sul desktop. Sui nuovi server l’amministratore abilita i controlli periodici. Le configurazioni server preesistenti restano valide. Le cadenze precedenti sono storiche.
+
 **Current r235 qualification rule (2 December 2026):** [release qualification policy](RELEASE_QUALIFICATION_POLICY.md) supersedes any earlier physical-hardware release blockers. RC and production require passing software/virtual acceptance; unavailable physical devices are optional field qualification. Stable artifact trust/signing and explicit publication rules remain separate.
 
 **Current baseline (r038, 2026-11-14):** the published release remains Python/Tk r018. Rust-native r038 is a draft PR #10 development preview, NOT a certified RC. Historical r010–r012 headings below record earlier packaging decisions. Source: `desalvo/multi-backup`.
