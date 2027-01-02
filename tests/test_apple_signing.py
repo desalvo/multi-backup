@@ -258,6 +258,56 @@ class AppleSigning(unittest.TestCase):
         with self.assertRaises(ValueError):
             PACKAGE["validate"]({name: b"not Mach-O"}, "agent", "arm64")
 
+    def test_installer_chain_and_leaf_fingerprint(self):
+        check = PACKAGE["check_installer"]
+        row = {"name": "Developer ID Installer: Example (LAB0000000)", "fingerprint": "ab" * 32}
+        status = "Status: signed by a developer certificate issued by Apple for distribution"
+        proof = "\n".join([
+            'Package "candidate.pkg":', "   " + status,
+            "   Signed with a trusted timestamp on: 2027-01-01 01:00:00 +0000",
+            "   Certificate Chain:", "    1. " + row["name"], "       Expires: later",
+            "       SHA256 Fingerprint:", "          " + "AB " * 22, "          " + "AB " * 10,
+            "       " + "-" * 72, "    2. Developer ID Certification Authority",
+            "       SHA256 Fingerprint: " + "BC" * 32, "    3. Apple Root CA",
+            "       SHA256 Fingerprint: " + "DE" * 32,
+        ])
+        check(proof, row)
+        for system in ("macOS", "Mac OS X"):
+            check(proof.replace(status, "Status: signed by a certificate trusted by " + system), row)
+        for bad in (
+            proof.replace(status, status + " (expired)"),
+            proof.replace(status, "Status: no signature"),
+            proof.replace(status, "Status: signed by a certificate trusted by a different service"),
+            proof.replace(status, "Status: invalid\n" + status),
+            proof.replace("Installer:", "Application:"),
+            proof.replace("LAB0000000", "LAB0000001"),
+            proof.replace("Apple Root CA", "Other Apple Root CA"),
+            proof.replace("2. Developer", "3. Developer"),
+            proof.replace("AB ", "AC ", 1),
+            proof.replace("AB ", "", 1),
+            proof.replace("AB ", "AB AB ", 1),
+            proof.replace("SHA256 Fingerprint:", "SHA256 Fingerprint:\nSHA256 Fingerprint:", 1),
+        ):
+            with self.assertRaises(ValueError):
+                check(bad, row)
+        for other in ("bc", "de"):
+            with self.assertRaises(ValueError):
+                check(proof, dict(row, fingerprint=other * 32))
+
+    def test_signing_diagnostic_keeps_only_safe_locations(self):
+        canary = "private-credential-never-print"
+        fn = PACKAGE["check_installer"]
+        with patch.dict(fn.__globals__, {"require": lambda *_: (_ for _ in ()).throw(ValueError(canary))}):
+            try:
+                fn(canary, {})
+            except ValueError as exc:
+                message = PACKAGE["diagnostic"](exc)
+            else:
+                self.fail("invalid package accepted")
+        self.assertRegex(message, r"^Apple signing stopped \(ValueError\) at check_installer line [0-9]+$")
+        self.assertNotIn(canary, message)
+        self.assertNotIn(canary, PACKAGE["diagnostic"](type(canary, (Exception,), {})(canary)))
+
     def test_only_accepted_notarizations(self):
         val = "12345678-9999-9999-9999-123456789abc"
         self.assertEqual(PACKAGE["accepted"]({"status": "Accepted", "id": val}), val)
@@ -273,7 +323,10 @@ class AppleSigning(unittest.TestCase):
         self.assertEqual(workflow[True], {"push": {"branches": [CONTROL["BRANCH"]]}})
         jobs = workflow["jobs"]
         self.assertEqual(jobs["register"]["environment"], "apple-signing")
-        for job in ("register", "plan"):
+        self.assertNotIn("environment", jobs["instructions"])
+        self.assertEqual(jobs["instructions"]["permissions"], {})
+        self.assertIn("sign-$GITHUB_RUN_ID-2", str(jobs["instructions"]["steps"]))
+        for job in ("register", "plan", "instructions"):
             self.assertNotIn("secrets.", str(jobs[job]))
         for job in ("candidate", "identities"):
             self.assertEqual(jobs[job]["needs"], "plan")

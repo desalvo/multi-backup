@@ -1,5 +1,15 @@
 # Security decisions for 0.1.0 / Decisioni di sicurezza per la 0.1.0
 
+## r661 · [Apple Developer ID](./APPLE_SIGNING.md)
+
+r661 checks the exact Developer ID Installer status, certificate chain and leaf fingerprint. A signing failure reports only the exception category and source locations. The first run explains how to sign with existing identities without reading secrets.
+
+La r661 riconosce lo stato valido di Developer ID Installer e verifica la catena e l’impronta del certificato finale. Gli errori di firma indicano solo la categoria e le righe del codice. Il primo tentativo spiega come riutilizzare le identità senza leggere segreti.
+
+Do not trust a status fragment or a fingerprint taken from another certificate. Keep the system verification, timestamped signing, expanded payload comparison, Apple acceptance and Gatekeeper checks. Diagnostic output excludes arguments, subprocess output, local variables and exception text. The initial instructions job has no environment or token permissions.
+
+Rifiutare esiti parziali, certificati scaduti e impronte della CA al posto del certificato foglia. Mantenere i controlli di sistema, le firme con marca temporale, il confronto del contenuto e la verifica Apple e Gatekeeper. Nessun argomento, output dei programmi, variabile locale o testo di eccezione nei messaggi. Il job informativo non accede all’ambiente di firma.
+
 ## r660 · Developer ID
 
 Protect two private keys, the notarization key, environment writer and signed outputs. A public push or an unrelated re-run must never obtain signing access. Require the maintainer, an exact branch restriction, a human environment review, a single operation bound to a run attempt and current source. Limit the temporary writer to this environment operation. No registration job consumes secrets. Treat project builds, ZIP entries and certificate inputs as untrusted. Do not execute a payload in the signing job. Require distinct certificate purposes, matching public keys and team, fresh Apple trust checks, exact CI artifact digests, approved filenames and notarization. Reject replay, substitutions and partial success. Stop for unexpected changes. Revoke the writer and affected Apple credentials and review the Actions audit trail before starting again.

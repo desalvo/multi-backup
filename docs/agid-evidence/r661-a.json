@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Responsabilità di diagnosi e ripetizione del collaudo dopo il diniego della firma macOS, limitate allo sviluppo r661.",
+      "rationale": "Ho confrontato la nuova procedura bilingue con le operazioni del titolare e del manutentore. Il primo tentativo informativo sul push completo non inizializza credenziali, non accede all’ambiente Apple e non richiede permessi del token. Il riepilogo indica come formulare la richiesta successiva. Il titolare controlla i due esiti completi, verifica il commit e approva il tentativo. La distinzione tra certificato Application e Installer rimane esplicita. Chi assiste l’operatore può localizzare il controllo fallito usando il sorgente esatto senza chiedere chiavi o log di debug. Il nuovo controllo riguarda desktop e agente e lascia immutate le responsabilità sul server e sui moduli. Superate le 41 prove mappate.",
+      "required": "Provare con il titolare la gestione di un rifiuto e di un invio interrotto. Verificare lo stato delle richieste presso Apple prima di ripetere una prova autorizzata. Proteggere ramo, ambiente e registri, mantenere revocato il token temporaneo dopo l’importazione e richiedere le due ricevute complete prima di valutare la distribuzione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/APPLE_SIGNING.md",
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_signing.py",
+        "AGENTS.md",
+        "CODE_SIGNING.md",
+        "PRIVACY.md",
+        "scripts/ci/apple-keys.py",
+        "scripts/ci/apple-lab.py",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Revisione indipendente del digest r661 e provenienza dei risultati storici su 52f5abc8aa324f1ce695a6b3ab3929c27c7e116c.",
+      "rationale": "Ho verificato l’impronta dell’allegato A, le pagine delle dieci sezioni e il digest indicizzato. Su r660 ho riscontrato i successi delle CI 53212009948 e 53212010130 e confrontato le impronte di dodici ZIP con Actions. I job Apple 164827229294 e 164827229331 dell’esecuzione 53212009731 hanno riscontrato gli stessi quattro artefatti di ingresso che ho controllato. Entrambi si sono fermati con ValueError. I log non identificano l’istruzione responsabile. La r661 conserva il vincolo al commit corrente, alle due CI del primo tentativo e alla richiesta specifica per esecuzione e tentativo. I test rifiutano anche risultati riferiti a un altro sorgente. Superate le 55 prove mappate.",
+      "required": "Controllare le nuove CI e l’origine dei quattro ingressi r661. In caso di errore associare categoria e posizione al commit effettivamente eseguito. Verificare a parte protezioni dell’ambiente, provenienza della revisione e autorizzazione del titolare. Il successo delle CI precedenti non sostituisce le due prove di firma e notarizzazione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/APPLE_SIGNING.md",
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_signing.py",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/agid-sections.py",
+        "scripts/ci/agid-automation.py",
+        "scripts/ci/agid-review-index.py",
+        "scripts/ci/check-agid-security.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/rc-qualification.yml",
+        "scripts/ci/verify-lab-pair.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_review_history.py",
+        "tests/test_assurance_cycle.py",
+        "tests/test_verify_lab_pair.py",
+        "tests/test_provider_recovery_join.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "APPROVE",
+      "scope": "Regressioni delle interfacce già esaminate e controllo locale del nuovo interprete della risposta di pkgutil e della diagnostica.",
+      "rationale": "Ho riesaminato i tre rapporti r632 sulla conservazione delle copie nel client, sulla revoca delle sessioni tra repliche e sui dinieghi prima dell’avvio dei moduli. La modifica r661 riguarda la verifica del pacchetto agente e la descrizione degli errori. Con risposte simulate ho riprodotto il rifiuto della dicitura Developer ID nella r660 e l’accettazione erronea di un’impronta presente solo nell’intermedio. I nuovi controlli distinguono i due casi e respingono anche 32 variazioni dell’impronta della foglia. Ho verificato la diagnosi per errore di validazione e scadenza del tempo di esecuzione senza propagare il testo privato. Superate le 96 prove mappate e le 13 dedicate ad Apple. Actionlint accetta il workflow modificato.",
+      "required": "Ripetere su entrambe le architetture il controllo nativo di pkgutil, firma con marca temporale, espansione e confronto del PKG, notarizzazione e Gatekeeper. Le simulazioni non determinano la causa dei due errori storici. Restano esclusi accesso alle credenziali reali, prove esterne di penetrazione e promozione dei ruoli.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/APPLE_SIGNING.md",
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_signing.py",
+        "docs/reviews/r632-client.md",
+        "docs/reviews/r632-server.md",
+        "docs/reviews/r632-modules.md",
+        "scripts/ci/apple-lab.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/stage-macos-helpers.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_rc_security_r214.py",
+        "tests/test_agid_security.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Supporto in seguito a errori di firma e validità residua del trattamento MB-58.",
+      "rationale": "Ho verificato che la diagnostica selezioni categorie note e posizioni nel solo script di firma. I messaggi di errore, le variabili e l’output dei sottoprocessi restano esclusi. I due manifesti ammettono ancora Pillow 13.0.0. PyPI e GitHub riportano GHSA-rr9w-vmjp-9cg9 senza versione corretta indicata e il controllo locale non ha individuato uso diretto. Ho riscontrato l’assenza del contenitore Pillow nei quattro ingressi Apple r660. La r661 non modifica l’esclusione o la deroga per i pacchetti di laboratorio. Superate le 18 prove mappate, incluse le invalidazioni per versione, avviso aggiuntivo, correzione e scadenza.",
+      "required": "Ripetere entrambi gli audit sul nuovo commit. Ritirare la deroga a ogni cambiamento del rischio e al più tardi alle 00 UTC del 6 gennaio 2027. Sostituire insieme dipendenze, impronte, inventari e pacchetti. In caso di esposizione arrestare le richieste, revocare le credenziali coinvolte, conservare le evidenze private e informare i soggetti interessati.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/APPLE_SIGNING.md",
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_signing.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "scripts/early/pillow_rc.py",
+        "scripts/early/pillow.json",
+        "scripts/early/PILLOW-NOTICE.txt",
+        "packaging/trial/archive-pins.json",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_security_audit_summary.py"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "APPROVE",
+      "scope": "Confronto della distinta integrata r660 e dei quattro ZIP macOS prodotti separatamente con i controlli di ingresso r661.",
+      "rationale": "Ho riconciliato i tre lockfile e la distinta CycloneDX con 555 dipendenze Rust e 16 wheel. Ho riscontrato i 180 digest dei moduli tra le due CI, 97 elementi OCI e 168 e 160 voci dei due sistemi LXC, inclusi age e age-keygen. I quattro ZIP Apple originali superano i controlli r661 senza eseguire il contenuto. Ogni architettura presenta 14 file desktop e il solo eseguibile agente. La verifica respinge l’architettura opposta. Confrontando i percorsi comuni dei desktop con gli inventari della CI integrata cambia Info.plist su entrambi i sistemi. Su ARM64 cambiano anche le impronte della GUI e della CLI. Sono prodotti di compilazioni distinte. I quattro digest usati dai job di firma coincidono con gli originali della Production CI. Superate le 149 prove mappate.",
+      "required": "Produrre l’inventario effettivo della r661 e distinguere i digest delle due CI. Documentare le differenze tra compilazioni prima della distribuzione. Confrontare gli ZIP di Production con i file da firmare e verificare separatamente il contenuto dei candidati finali, le licenze, le ricevute per ogni architettura e le impronte successive alla firma. La distinta integrata non attesta l’identità dei pacchetti Apple.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/APPLE_SIGNING.md",
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_signing.py",
+        ".github/workflows/ci.yml",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "packaging/trial/archive-pins.json",
+        "packaging/trial/component-pins.json",
+        "scripts/ci/locked-component-inventory.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/component-notices.py",
+        "scripts/ci/trial-sbom.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/stage-macos-helpers.py",
+        "scripts/package-rust-macos-preview.sh",
+        "scripts/ci/build-native-dmg.sh",
+        "tests/test_macos_helpers.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_component_notices.py",
+        "tests/test_windows_helpers.py",
+        "tests/test_trial_sbom.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

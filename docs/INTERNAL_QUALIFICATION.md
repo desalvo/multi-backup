@@ -1,5 +1,11 @@
 # Internal review and qualification / Revisione e qualifica interne
 
+## r661 · [Apple Developer ID](./APPLE_SIGNING.md)
+
+r661 checks the exact Developer ID Installer status, certificate chain and leaf fingerprint. A signing failure reports only the exception category and source locations. The first run explains how to sign with existing identities without reading secrets.
+
+La r661 riconosce lo stato valido di Developer ID Installer e verifica la catena e l’impronta del certificato finale. Gli errori di firma indicano solo la categoria e le righe del codice. Il primo tentativo spiega come riutilizzare le identità senza leggere segreti.
+
 ## r660 · [Apple Developer ID](./APPLE_SIGNING.md)
 
 r660 prepares an owner-controlled Apple Developer ID workflow, paired CSRs and key recovery, Rust DMG and agent PKG signing and notarization for both Mac architectures. A push registers the environment without provisioning private identities.

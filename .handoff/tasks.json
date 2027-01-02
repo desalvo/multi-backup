@@ -899,8 +899,12 @@
   {
     "id": "MB-15",
     "status": "in_progress",
-    "title": "Protect apple-signing with the owner and selected branch. Obtain both Developer ID certificates from Apple and test the two approved builds and notarization before distribution.",
+    "title": "Verify updated Apple package checks in full CI. Reuse the imported identities. Obtain and check Intel and Apple Silicon signing and notarization receipts with owner approval.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/53212009948",
+      "https://github.com/desalvo/multi-backup/actions/runs/53212010130",
+      "https://github.com/desalvo/multi-backup/actions/runs/53212009731/attempts/3",
+      "https://github.com/desalvo/multi-backup/actions/runs/53212009731/attempts/4",
       "docs/APPLE_SIGNING.md",
       ".github/workflows/apple-signing.yml",
       "scripts/ci/apple-control.py",

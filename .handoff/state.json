@@ -2,15 +2,20 @@
   "schema_version": "1.0",
   "repository": "desalvo/multi-backup",
   "work_branch": "feature/r423-independent-virtual-storage",
-  "baseline_source_commit": "9b6fa2ff0a75fdf0abc031ae87021cf89f02bb14",
+  "baseline_source_commit": "52f5abc8aa324f1ce695a6b3ab3929c27c7e116c",
   "status": "active",
-  "updated_at": "2027-01-01",
+  "updated_at": "2027-01-02",
   "last_agent": "ChatGPT",
-  "summary": "r660 prepares an owner-controlled Apple Developer ID workflow, paired CSRs and key recovery, Rust DMG and agent PKG signing and notarization for both Mac architectures. A push registers the environment without provisioning private identities.",
+  "summary": "r661 checks the exact Developer ID Installer status, certificate chain and leaf fingerprint. A signing failure reports only the exception category and source locations. The first run explains how to sign with existing identities without reading secrets.",
   "progress_percent": null,
   "progress_basis": "Use project role and evidence matrices; do not aggregate different denominators.",
-  "ci_status": "r659 passed both full runs, twelve original archive checks, 180 matching module digests and the seven-image Windows trial. Verify full CI and the Apple registration for r660. Require owner-controlled setup before a live test. Stable remains blocked on MB-58, operational evidence and production signers.",
+  "ci_status": "Both r660 workflows passed on attempt 1. Twelve original archives and 180 module hashes matched. The owner completed registration, CSR generation and certificate import. Both signing jobs on attempt 4 stopped with ValueError. The exact cause is unknown. Require full CI on r661 and two approved Apple receipts before any distribution. Stable remains blocked.",
   "evidence": [
+    "https://github.com/desalvo/multi-backup/commit/52f5abc8aa324f1ce695a6b3ab3929c27c7e116c",
+    "https://github.com/desalvo/multi-backup/actions/runs/53212009948",
+    "https://github.com/desalvo/multi-backup/actions/runs/53212010130",
+    "https://github.com/desalvo/multi-backup/actions/runs/53212009731/attempts/3",
+    "https://github.com/desalvo/multi-backup/actions/runs/53212009731/attempts/4",
     "https://github.com/desalvo/multi-backup/commit/9b6fa2ff0a75fdf0abc031ae87021cf89f02bb14",
     "https://github.com/desalvo/multi-backup/actions/runs/53183968609",
     "https://github.com/desalvo/multi-backup/actions/runs/53183968600",
@@ -561,7 +566,10 @@
     "docs/APPLE_SIGNING.md",
     "docs/agid-evidence/r660-a.json",
     "docs/agid-evidence/r660-b.json",
-    "docs/agid-evidence/r660-c.json"
+    "docs/agid-evidence/r660-c.json",
+    "docs/agid-evidence/r661-a.json",
+    "docs/agid-evidence/r661-b.json",
+    "docs/agid-evidence/r661-c.json"
   ],
   "library_backup_filename": "Multi-Backup-HANDOFF-GitHub.md"
 }

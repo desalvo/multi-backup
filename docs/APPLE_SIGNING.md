@@ -1,10 +1,14 @@
-# Apple Developer ID · Multi Backup r660
+# Apple Developer ID · Multi Backup r661
 
 [GitHub Actions](https://github.com/desalvo/multi-backup/actions/workflows/apple-signing.yml) · [Environments](https://github.com/desalvo/multi-backup/settings/environments) · [Actions variables](https://github.com/desalvo/multi-backup/settings/variables/actions) · [Apple certificates](https://developer.apple.com/account/resources/certificates/list) · [Team](https://developer.apple.com/account) · [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api)
 
 ## Italiano · Procedura da iPhone
 
 Usa Safari, se necessario nella versione desktop. Usa solo il repository `desalvo/multi-backup` e la voce **Apple Developer ID** di GitHub Actions. La prima esecuzione registra l’ambiente vuoto. Nessuna chiave viene generata al push. GitHub può creare automaticamente un ambiente vuoto, mentre il proprietario deve configurare le protezioni prima di aggiungere credenziali.
+
+### Se hai già importato i certificati
+
+Con `MB_APPLE_IDENTITIES` presente, passa al punto 4. Dopo un nuovo push con CI completa usa l’esecuzione del nuovo commit. Se entrambe le pipeline hanno avuto successo al primo tentativo, copia il valore `sign-ID-2` dal riepilogo di **instructions** per il secondo tentativo. Mantieni i segreti della notarizzazione e il Team ID. Non ripetere la generazione delle chiavi. In caso di errore controlla le righe di codice indicate sul commit eseguito. Non attivare i log di debug. Se la firma si interrompe durante l’invio ad Apple, controlla prima lo stato delle richieste già inviate.
 
 ### 1 · Proteggi l’ambiente
 
@@ -46,6 +50,8 @@ Apri l’esecuzione di **Apple Developer ID** relativa all’attuale commit di s
 4. Cancella `APPLE_REQUEST`. I candidati firmati restano per tre giorni negli artifact di Actions, accessibili agli utenti autorizzati a leggere gli artifact del repository pubblico. Non vengono creati tag o release. Usa il risultato solo per il collaudo autorizzato. La qualifica stabile resta distinta.
 
 ## English · Operator checklist
+
+With existing `MB_APPLE_IDENTITIES`, skip creation and import. Retain the Team ID and notarization secrets. On the new commit wait for both full runs to pass at the first attempt. Copy `sign-ID-2` from **instructions** to request signing on the first re-run. Check source locations against the exact run commit on failure. Keep debugging off and check any previous Apple submissions before retrying.
 
 1. In Safari use the desktop view as necessary. A push marked `[apple-init]` registers the empty environment. Require only `desalvo` to review `apple-signing`, allow the sole maintainer to review their own operation, turn off administrator bypass, and allow exactly one selected branch `feature/r423-independent-virtual-storage`. Review the source and reject unexpected deployments. Reserve all credential names for this environment.
 2. Create a one-day fine-grained token restricted to this repository with **Environments read and write** plus mandatory metadata read. It can write secrets across environments in this repository. Store it as `APPLE_SETUP_TOKEN` in this environment only. Never send credentials in issues, logs, chat or workflow inputs.

@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "R661, isolamento dei runner di firma, del server e delle repliche PostgreSQL. Revisione interna della configurazione.",
+      "rationale": "Il nuovo job informativo usa un runner Ubuntu ospitato e non esegue il codice del repository. La verifica del PKG resta sul Mac dell’architettura prevista e usa lo strumento di sistema. Ho controllato i permessi temporanei restrittivi e il ripristino dell’elenco dei portachiavi con rimozione di quello creato. Il laboratorio locale ha verificato la generazione e il recupero dei CSR e dei contenitori PKCS#12. I test di isolamento del database sono passati. Le regole di rete selezionano namespace e pod e il controllo della replica sincrona continua a richiedere TLS e applicazione del WAL fino alla posizione richiesta.",
+      "required": "Verificare sui runner Mac la pulizia delle identità temporanee anche in caso di interruzione. Verificare su infrastruttura reale l’applicazione delle regole di rete, l’aggiornamento degli host e il comportamento durante un guasto di replica.",
+      "evidence": [
+        "deploy/replica-network.yaml",
+        "rust-server/src/cluster_durability.rs",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-lab.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "R661, minimo privilegio del primo tentativo, riuso delle identità Apple e segregazione dei servizi.",
+      "rationale": "Il job instructions non chiede permessi al token, non usa l’ambiente di firma e scrive nel riepilogo solo indicazioni basate su identificativi di GitHub. Un nuovo tentativo è vincolato a operazione, esecuzione, numero di tentativo, titolare, ramo e commit corrente. La firma conserva la verifica delle due CI e il controllo successivo all’approvazione. La modifica non estende al candidato l’accesso al token di configurazione. Il modello Helm limita il gateway per namespace e pod e mantiene isolato il lettore. Ho verificato i test di rete delle repliche e quelli di rifiuto di attori e regole di ambiente errati.",
+      "required": "Controllare le protezioni effettive del ramo e dell’ambiente e la disattivazione del bypass amministrativo. Per il riuso delle identità verificare la rimozione del token temporaneo e dei segreti di importazione. Approvare solo il commit e l’operazione attesi.",
+      "evidence": [
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "tests/test_apple_signing.py",
+        "docs/APPLE_SIGNING.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "R661, validazione dell’installer Developer ID, integrità, revoche e ripristino. Nessuna attestazione di firma avvenuta.",
+      "rationale": "La verifica richiede l’esito positivo di pkgutil e un solo stato fra tre messaggi interi ammessi. Confronta in ordine il nome dell’installer, l’autorità Developer ID e la radice Apple. Estrae una sola impronta SHA-256 nel segmento del certificato foglia e la confronta con quella dell’identità importata. Ho rieseguito i test per esiti scaduti o duplicati, ruolo e team errati, lunghezza, sostituzione con impronte della CA e catena inattesa. Restano la firma con marca temporale, il confronto del contenuto espanso, i tre esiti di notarizzazione, la convalida dei ticket e Gatekeeper. I test locali di catalogo e aggiornamento hanno confermato il rifiuto dei firmatari revocati e delle regressioni e il recupero dopo attivazione fallita.",
+      "required": "Confermare sullo stesso sorgente i risultati di entrambe le CI, la risposta reale di pkgutil sulle due architetture e le due ricevute complete. Verificare le richieste Apple pregresse prima di riprovare. In caso di compromissione sospendere l’uso delle identità, revocarle e riconvalidare i pacchetti sicuri.",
+      "evidence": [
+        "rust/src/plugin_catalog.rs",
+        "rust/src/updater.rs",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-control.py",
+        "tests/test_apple_signing.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/APPLE_SIGNING.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "R661, minacce ai confini fra runner, servizio Apple, verifica dei certificati e sistema di recupero.",
+      "rationale": "Un falso esito di fiducia o l’attribuzione alla foglia dell’impronta della CA può autorizzare il firmatario errato e ha impatto elevato sugli utenti. Il formato esplicito, l’identità attesa e la verifica indipendente dei byte del contenuto riducono questo rischio. La sostituzione di un archivio è contrastata dal vincolo alle CI dello stesso commit e dall’impronta del download. Una variazione del testo di pkgutil può interrompere la firma. I riferimenti alle righe del sorgente permettono di localizzare il punto di arresto senza abbassare i controlli. Ho rieseguito le prove di partizione su tre, cinque e sette votanti, rifiuto degli scrittori obsoleti e alterazione dei dati locali cifrati.",
+      "required": "La causa del ValueError precedente resta da accertare. Mantenere separati i risultati delle due architetture e fermarsi se uno manca. Il controllo si affida al runner e agli strumenti di sistema. Riesaminare i cambiamenti di formato e di catena Apple prima di accettarli.",
+      "evidence": [
+        "rust/src/cluster_control.rs",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_signing.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "R661, minimizzazione dei dati nella diagnostica di firma, conservazione delle prove e diritti sui dati protetti.",
+      "rationale": "Il gestore delle eccezioni di firma limita la categoria a un elenco fisso e registra solo funzioni e numeri di riga dello script. Ho verificato che un testo riservato inserito nell’errore o nel nome di una classe anomala non compaia nel risultato. Una prova aggiuntiva con timeout simulato ha escluso argomenti e output del sottoprocesso. Il passaggio di preparazione senza identità mantiene la diagnostica ordinaria. Restano distinguibili i metadati di attività e gli identificativi delle richieste che possono collegare esecuzioni diverse. I test confermano che la rettifica preserva la titolarità dopo la revoca di una delega e che conservazione WORM e protezione degli archivi impediscono la cancellazione impropria.",
+      "required": "Lasciare disattivato il debug dei lavori con credenziali. Limitare accesso e conservazione dei dati di incidente e verificare la visibilità degli artefatti nel repository pubblico. Il termine di tre giorni per i candidati non determina la conservazione dei log GitHub o delle richieste presso Apple.",
+      "evidence": [
+        "PRIVACY.md",
+        "docs/APPLE_SIGNING.md",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_signing.py",
+        "rust/src/cluster_access.rs",
+        "rust/src/archive_management.rs",
+        "rust/src/backup_policy.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

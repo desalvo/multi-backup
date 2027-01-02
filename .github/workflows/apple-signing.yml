@@ -10,6 +10,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  instructions:
+    if: >-
+      github.repository == 'desalvo/multi-backup' && github.actor == 'desalvo' &&
+      github.run_attempt == 1 && contains(github.event.head_commit.message, '[full-ci]') &&
+      !contains(github.event.head_commit.message, '[apple-init]')
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Show the next request without accessing the signing environment
+        run: |
+          echo "No credentials accessed. Wait for both full runs on $GITHUB_SHA to succeed." >> "$GITHUB_STEP_SUMMARY"
+          echo "With identities already installed, set APPLE_REQUEST to sign-$GITHUB_RUN_ID-2 and re-run all jobs here." >> "$GITHUB_STEP_SUMMARY"
+
   register:
     # First execution only. Make the empty environment visible in Settings,
     # even before this workflow exists on main. Never reference signing secrets.

@@ -143,17 +143,40 @@ def prepare(kind, files, arch, work, identity=None):
     return root
 
 
+def check_installer(proof, installer):
+    # pkgutil has distinct, successful trust messages for Developer ID and system trust.
+    # Never accept a substring of a negative, expired or otherwise qualified verdict.
+    lines = [line.strip() for line in proof.splitlines()]
+    statuses = [line for line in lines if line.startswith("Status:")]
+    require(len(statuses) == 1 and statuses[0] in {
+        "Status: signed by a developer certificate issued by Apple for distribution",
+        "Status: signed by a certificate trusted by macOS",
+        "Status: signed by a certificate trusted by Mac OS X",
+    }, "Untrusted PKG status")
+    require(lines.count("Certificate Chain:") == 1, "Missing PKG chain")
+    chain = lines[lines.index("Certificate Chain:") + 1:]
+    names = [line for line in chain if re.match(r"^\d+\.", line)]
+    require(names == ["1. " + installer["name"], "2. Developer ID Certification Authority",
+                      "3. Apple Root CA"], "Wrong PKG identity")
+    # Match the first certificate only, never an intermediate or a root fingerprint.
+    leaf = chain[chain.index(names[0]) + 1:chain.index(names[1])]
+    labels = [i for i, line in enumerate(leaf) if line.startswith("SHA256 Fingerprint:")]
+    require(len(labels) == 1, "Missing installer fingerprint")
+    pos = labels[0]
+    raw = leaf[pos].removeprefix("SHA256 Fingerprint:") + "".join(
+        line for line in leaf[pos + 1:] if not re.fullmatch(r"-{3,}", line))
+    fingerprint = "".join(raw.split()).replace(":", "").lower()
+    require(re.fullmatch(r"[a-f0-9]{64}", fingerprint) and fingerprint == installer["fingerprint"],
+            "Installer certificate mismatch")
+
+
 def package(root, dest, installer=None, keychain=None):
     opts = ["--sign", installer["name"], "--keychain", str(keychain), "--timestamp"] if installer else []
     execute("/usr/bin/pkgbuild", "--root", root, "--identifier", PKG_ID, "--version", "0.1.0.660",
             "--install-location", "/", "--ownership", "recommended", *opts, dest)
     if installer:
         proof = execute("/usr/sbin/pkgutil", "--check-signature", dest).decode()
-        require(installer["name"] in proof and "signed by a certificate trusted" in proof.lower()
-                and "Developer ID Certification Authority" in proof and "Apple Root CA" in proof,
-                "Wrong PKG identity")
-        compact = "".join(proof.lower().split()).replace(":", "")
-        require(installer["fingerprint"] in compact, "Installer certificate mismatch")
+        check_installer(proof, installer)
     expanded = root.parent / "expanded"
     execute("/usr/sbin/pkgutil", "--expand-full", dest, expanded)
     expected = {"usr/local/bin/" + BIN} | {"usr/local/share/multi-backup-agent/" + k for k in DOCS}
@@ -303,11 +326,26 @@ def main():
                     execute(security, "delete-keychain", chain)
 
 
+def diagnostic(error):
+    # Only source locations in this checked-in script. Never format exception text,
+    # subprocess arguments, local variables, tool output or credential material.
+    steps = []
+    frame = error.__traceback__
+    while frame is not None:
+        code = frame.tb_frame.f_code
+        if code.co_filename == __file__ and code.co_name != "<module>":
+            steps.append(f"{code.co_name} line {frame.tb_lineno}")
+        frame = frame.tb_next
+    category = type(error).__name__ if type(error) in {
+        ValueError, KeyError, OSError, FileNotFoundError, subprocess.TimeoutExpired, json.JSONDecodeError,
+    } else "Error"
+    return f"Apple signing stopped ({category}) at " + (" -> ".join(steps) or "entry")
+
+
 if __name__ == "__main__":
     try:
         main()
     except Exception as error:
         if sys.argv[1:2] == ["stage"]:
             raise
-        sys.exit("Apple signing stopped, check trust, package inputs and the notary submission status. " +
-                 type(error).__name__)
+        sys.exit(diagnostic(error))

@@ -205,12 +205,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r660-a.json",
-        "record_sha256": "6c088b0810f47d447acc23c21b2bb10ee58c0d7fe77406d993cbf913f8b55038",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Ho confrontato la guida bilingue con le operazioni riservate al titolare. Il primo push contrassegnato registra l’ambiente senza usare credenziali Apple. Le due richieste pubbliche richiedono un’azione separata e le chiavi restano distinte per applicazione e installer. Il titolare protegge il ramo, verifica il commit, approva l’operazione e controlla la revoca del token temporaneo. L’informativa distingue i pacchetti inviati ad Apple dai backup degli utenti. Il nuovo PKG include un esempio di configurazione e non avvia il servizio. Restano invariati i permessi di server e moduli. Superate le 39 prove mappate."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-a.json",
+        "record_sha256": "05bab54d276963c4487833d85290a9b6e820e954a3cd92e580016d84ce65053c",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Ho confrontato la nuova procedura bilingue con le operazioni del titolare e del manutentore. Il primo tentativo informativo sul push completo non inizializza credenziali, non accede all’ambiente Apple e non richiede permessi del token. Il riepilogo indica come formulare la richiesta successiva. Il titolare controlla i due esiti completi, verifica il commit e approva il tentativo. La distinzione tra certificato Application e Installer rimane esplicita. Chi assiste l’operatore può localizzare il controllo fallito usando il sorgente esatto senza chiedere chiavi o log di debug. Il nuovo controllo riguarda desktop e agente e lascia immutate le responsabilità sul server e sui moduli. Superate le 41 prove mappate."
       }
     },
     {
@@ -460,12 +460,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r660-a.json",
-        "record_sha256": "6c088b0810f47d447acc23c21b2bb10ee58c0d7fe77406d993cbf913f8b55038",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Ho ricalcolato il digest degli stessi file indicizzati e verificato i riferimenti dell’allegato A. Su 9b6fa2ff0a75fdf0abc031ae87021cf89f02bb14 risultano riuscite le CI 53183968609, 53183968600 e 53183968372. Ho riscontrato l’impronta dell’archivio Windows con la ricevuta di sette eseguibili, due disinstallazioni e HashMismatch. Il nuovo percorso richiede una variabile riferita all’operazione, al run e al tentativo successivo. Verifica proprietario, origine, ambiente e punta del ramo anche dopo l’approvazione. La firma richiede un solo esito positivo al primo tentativo per ciascuna delle due CI complete. Le prove respingono rapporti di commit e rami diversi. Superati i 53 test mappati."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-a.json",
+        "record_sha256": "05bab54d276963c4487833d85290a9b6e820e954a3cd92e580016d84ce65053c",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Ho verificato l’impronta dell’allegato A, le pagine delle dieci sezioni e il digest indicizzato. Su r660 ho riscontrato i successi delle CI 53212009948 e 53212010130 e confrontato le impronte di dodici ZIP con Actions. I job Apple 164827229294 e 164827229331 dell’esecuzione 53212009731 hanno riscontrato gli stessi quattro artefatti di ingresso che ho controllato. Entrambi si sono fermati con ValueError. I log non identificano l’istruzione responsabile. La r661 conserva il vincolo al commit corrente, alle due CI del primo tentativo e alla richiesta specifica per esecuzione e tentativo. I test rifiutano anche risultati riferiti a un altro sorgente. Superate le 55 prove mappate."
       }
     },
     {
@@ -773,12 +773,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r660-a.json",
-        "record_sha256": "6c088b0810f47d447acc23c21b2bb10ee58c0d7fe77406d993cbf913f8b55038",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Ho riesaminato i rapporti r632 sulla conservazione delle copie nel client, sulla revoca delle sessioni tra repliche e sui dinieghi prima dell’avvio dei moduli. La r660 modifica il confezionamento e non delega ai programmi ricevuti l’uso delle credenziali. Il laboratorio locale ha ricostruito le due richieste con chiavi temporanee, controllato i due PKCS#12 e respinto sei combinazioni errate. Ho confrontato i nomi degli emittenti con i certificati intermedi Developer ID e G2 pubblicati da Apple. Le prove coprono anche rifiuto della fiducia simulato, percorso esterno, collegamento, digest errato e notarizzazione non accettata. Superati i 96 test mappati e gli undici aggiuntivi Apple. Actionlint accetta il nuovo workflow e segnala nella CI generale le stesse tre direttive queue già presenti sulla r659."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-a.json",
+        "record_sha256": "05bab54d276963c4487833d85290a9b6e820e954a3cd92e580016d84ce65053c",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Ho riesaminato i tre rapporti r632 sulla conservazione delle copie nel client, sulla revoca delle sessioni tra repliche e sui dinieghi prima dell’avvio dei moduli. La modifica r661 riguarda la verifica del pacchetto agente e la descrizione degli errori. Con risposte simulate ho riprodotto il rifiuto della dicitura Developer ID nella r660 e l’accettazione erronea di un’impronta presente solo nell’intermedio. I nuovi controlli distinguono i due casi e respingono anche 32 variazioni dell’impronta della foglia. Ho verificato la diagnosi per errore di validazione e scadenza del tempo di esecuzione senza propagare il testo privato. Superate le 96 prove mappate e le 13 dedicate ad Apple. Actionlint accetta il workflow modificato."
       }
     },
     {
@@ -973,12 +973,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r660-a.json",
-        "record_sha256": "6c088b0810f47d447acc23c21b2bb10ee58c0d7fe77406d993cbf913f8b55038",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Ho ricontrollato entrambi i manifesti Python, l’assenza di uso diretto rilevato e i metadati PyPI e GitHub. Pillow 13.0.0 rimane soggetto a GHSA-rr9w-vmjp-9cg9 senza versione corretta indicata. La preparazione del desktop verifica l’impronta del contenitore storico e lo esclude. Per l’agente ammette il solo eseguibile in ingresso. La deroga dei pacchetti storici resta circoscritta. Ho controllato la separazione tra token di configurazione e chiave di notarizzazione, la selezione degli artefatti esportati, gli errori privi dei dati privati e la pulizia del portachiavi. Superate le 18 prove mappate, incluse le invalidazioni per aggiornamento, nuovo avviso, correzione e scadenza."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-a.json",
+        "record_sha256": "05bab54d276963c4487833d85290a9b6e820e954a3cd92e580016d84ce65053c",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Ho verificato che la diagnostica selezioni categorie note e posizioni nel solo script di firma. I messaggi di errore, le variabili e l’output dei sottoprocessi restano esclusi. I due manifesti ammettono ancora Pillow 13.0.0. PyPI e GitHub riportano GHSA-rr9w-vmjp-9cg9 senza versione corretta indicata e il controllo locale non ha individuato uso diretto. Ho riscontrato l’assenza del contenitore Pillow nei quattro ingressi Apple r660. La r661 non modifica l’esclusione o la deroga per i pacchetti di laboratorio. Superate le 18 prove mappate, incluse le invalidazioni per versione, avviso aggiuntivo, correzione e scadenza."
       }
     },
     {
@@ -1235,12 +1235,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r660-a.json",
-        "record_sha256": "6c088b0810f47d447acc23c21b2bb10ee58c0d7fe77406d993cbf913f8b55038",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Ho verificato le impronte di sette ZIP delle due CI r659 e riconciliato la distinta CycloneDX con le matrici Linux e gli inventari nativi. Concordano 180 moduli tra le due prove, 97 elementi OCI e 168 e 160 voci dei due sistemi LXC inclusi age e age-keygen. Le 555 dipendenze Rust dei tre lockfile e le 16 wheel mantengono le dichiarazioni e impronte registrate. Per ogni architettura Mac ho confrontato i 16 file, i tre font e i riscontri dei programmi Go. I 14 percorsi di ingresso del nuovo desktop corrispondono alla rimozione della wheel e delle vecchie risorse di firma. La preparazione aggiorna la versione del bundle e controlla gli import nativi. Superate le 147 prove mappate."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-a.json",
+        "record_sha256": "05bab54d276963c4487833d85290a9b6e820e954a3cd92e580016d84ce65053c",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Ho riconciliato i tre lockfile e la distinta CycloneDX con 555 dipendenze Rust e 16 wheel. Ho riscontrato i 180 digest dei moduli tra le due CI, 97 elementi OCI e 168 e 160 voci dei due sistemi LXC, inclusi age e age-keygen. I quattro ZIP Apple originali superano i controlli r661 senza eseguire il contenuto. Ogni architettura presenta 14 file desktop e il solo eseguibile agente. La verifica respinge l’architettura opposta. Confrontando i percorsi comuni dei desktop con gli inventari della CI integrata cambia Info.plist su entrambi i sistemi. Su ARM64 cambiano anche le impronte della GUI e della CLI. Sono prodotti di compilazioni distinte. I quattro digest usati dai job di firma coincidono con gli originali della Production CI. Superate le 149 prove mappate."
       }
     },
     {
@@ -1513,12 +1513,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r660-b.json",
-        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Per 6.1, 6.1.6 e 7.5 ho controllato la selezione delle quattro operazioni, i formati di Team ID e UUID e la separazione degli argomenti senza shell. Ogni ZIP deve contenere il solo insieme previsto con percorsi esatti, file regolari distinti e dimensioni limitate. Ho provato rifiuti per nomi estranei, collegamenti, file assenti, contenuto non Mach-O e Base64 non valido. Per 6.1.3 e 7.5.9 ho esaminato la lettura del plist con plistlib e rieseguito i test di rifiuto di DTD ed entità in libvirt. Per 6.1.7 le prove Proxmox mantengono le due query fisse separate dal valore testimone e rifiutano testo inatteso prima di SSH."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-b.json",
+        "record_sha256": "8e4ae90f4d854515e3fe257a17b847122fcf189309a9e05bd1a162d14aa8f662",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Per 6.1, 6.1.6 e 7.5 il controllo richiede una sola riga di stato fra tre forme complete, una sola catena e i tre soggetti attesi in ordine. Il testo della risposta non determina comandi o percorsi. Ho provato un’impronta separata da due punti e dieci ulteriori risposte non valide, comprese catene duplicate, soggetti aggiunti, impronte irregolari e caratteri estranei. Restano gli elenchi esatti dei membri ZIP e il rifiuto dei collegamenti. Per 6.1.3 e 7.5.9 ho rieseguito i test libvirt contro DTD ed entità esterne. Per 6.1.7 le prove Proxmox separano il parametro testimone dalle due query previste e rifiutano altre istruzioni prima di SSH."
       }
     },
     {
@@ -1790,12 +1790,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r660-b.json",
-        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Per 5.7, 5.7.1 e 5.7.5 la registrazione iniziale non richiede segreti Apple. Per ogni altra operazione sono verificati attore, promotore, ID, origine, ramo, tentativo e revisore. L’operazione è legata a esecuzione e tentativo e ricontrollata dopo il passaggio dell’ambiente. La firma richiede due CI univoche riuscite al primo tentativo. Ho provato l’autorizzazione su risposte simulate, verificando il rifiuto di revisore, sorgente, debug, tentativo CI e deroga amministrativa esplicita non ammessi. Per 6.2 e 6.2.1.3 ho ricontrollato l’isolamento dei siti, il divieto di ripristino per il lettore e la revoca fra repliche. La prova locale della revoca di un permesso conserva la titolarità dei dati."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-b.json",
+        "record_sha256": "8e4ae90f4d854515e3fe257a17b847122fcf189309a9e05bd1a162d14aa8f662",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Per 5.7, 5.7.1 e 5.7.5 il nuovo job informativo usa permessi vuoti e nessun ambiente. Scrive il valore di esempio nel riepilogo, senza impostarlo e senza avviare operazioni. La firma richiede un altro tentativo, il titolare, il ramo corrente, il controllo dell’ambiente e due CI univoche riuscite al primo tentativo. Ho provato la decisione su risposte simulate e il rifiuto di revisore, sorgente, debug, tentativo CI e deroga amministrativa esplicita non ammessi. Per 6.2 e 6.2.1.3 ho ricontrollato l’isolamento dei siti, il divieto di ripristino per il lettore e la prova prevista di revoca fra repliche. Il test locale sulla revoca di un permesso conserva la titolarità."
       }
     },
     {
@@ -2068,12 +2068,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r660-b.json",
-        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Per 5.2.3 e 5.7 i job di registrazione e piano hanno permessi GitHub in lettura. Il token che scrive i segreti è circoscritto alla configurazione e non compare nella firma dei candidati. Ho verificato la rimozione delle credenziali ereditate dai processi di laboratorio e confezionamento e il test Rust che lascia il token pubblico a gh senza trasmetterlo a Git o LFS. Per 5.8, 5.8.1 e 6.3.4 due coppie distinte producono richieste recuperabili e identità PKCS#12 con password casuali. La persistenza dipende dalla cifratura dei segreti GitHub. I dati temporanei sono privati e la pulizia del portachiavi è prevista anche su errore. Una scrittura fallita simulata ha conservato lo stato in attesa."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-b.json",
+        "record_sha256": "8e4ae90f4d854515e3fe257a17b847122fcf189309a9e05bd1a162d14aa8f662",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Per 5.2.3 e 5.7 il job iniziale non richiede segreti, checkout o accesso all’ambiente di firma. La fase candidata riceve le identità e i dati per la notarizzazione separatamente dal token che può scrivere i segreti. Ho verificato con valori sintetici il filtro applicato all’ambiente dei processi e ho rieseguito la prova che riserva il token GitHub pubblico a gh senza passarlo a Git o LFS. Per 5.8, 5.8.1 e 6.3.4 il riuso delle identità evita una nuova generazione. La protezione persistente dipende dalla cifratura di GitHub. I dati temporanei sono privati e la pulizia del portachiavi resta prevista anche in errore. La prova locale dei due CSR e PKCS#12 ha usato solo materiale temporaneo."
       }
     },
     {
@@ -2346,12 +2346,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r660-b.json",
-        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Per 5.8 e 5.8.6 ho verificato il vincolo fra SHA, esecuzione e digest GitHub e le prove locali di generazione e recupero dei CSR e dei due PKCS#12. Sei combinazioni errate di scopo, chiave e team sono state respinte. Il flusso reale richiede anche emittente e fiducia del sistema, impronta del firmatario, esito Accepted e identificativo valido prima dei ticket e di Gatekeeper. Per 6.3 e 6.3.1 la prova del client Rust su loopback ha rifiutato la CA estranea prima di HTTP e accettato quella esplicita. Ho ripetuto i rifiuti di replay, alterazione, sequenza corrotta e identità age errata e ricontrollato la verifica della prova dell’agente prima della registrazione della sequenza."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-b.json",
+        "record_sha256": "8e4ae90f4d854515e3fe257a17b847122fcf189309a9e05bd1a162d14aa8f662",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Per 5.8 e 5.8.6 il sistema deve completare pkgutil con successo. Il nuovo controllo verifica il nome del firmatario e confronta le 64 cifre esadecimali SHA-256 presenti nel solo blocco del certificato finale con l’impronta importata. Ho confermato il rifiuto di impronte della CA, del ruolo Application, di Team ID estraneo e di esiti scaduti o duplicati. La firma con marca temporale, i controlli Apple e Gatekeeper restano necessari. Per 6.3 e 6.3.1 la prova del client Rust su loopback ha respinto una CA estranea prima di HTTP e accettato quella esplicita. Ho ripetuto i rifiuti di replay, alterazione, sequenza corrotta e identità age errata e verificato la precedenza del controllo della prova dell’agente sulla registrazione della sequenza."
       }
     },
     {
@@ -2605,12 +2605,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r660-b.json",
-        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Per 5.6 e 6.1 la creazione dei file parte da cartelle riservate e da un elenco esplicito, senza estrazione indiscriminata degli ZIP. Ho provato il rifiuto di una directory di destinazione già esistente e di un collegamento al file privato, verificando che i contenuti restassero intatti. Per 6.4, 6.4.5 e 6.4.6 il workflow serializza le richieste, controlla il nome del segreto prima e dopo la scrittura ed elimina lo stato in attesa solo dopo quella verifica. Ho simulato il fallimento della scrittura. Sul codice di copia ho ripetuto i controlli contro link, creazione concorrente della destinazione e annullamento."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-b.json",
+        "record_sha256": "8e4ae90f4d854515e3fe257a17b847122fcf189309a9e05bd1a162d14aa8f662",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Per 5.6 e 6.1 la lettura del responso di firma opera in memoria e non genera percorsi da campi del certificato. Con strumenti simulati ho verificato che il rifiuto interrompe il confezionamento prima dell’espansione. In caso positivo resta il confronto degli insiemi e dei contenuti nella directory separata. Per 6.4, 6.4.5 e 6.4.6 ho provato il rifiuto di una directory già occupata e di un collegamento al file privato, controllando che il contenuto rimanesse intatto. Ho rieseguito i test su alias, creazione concorrente della destinazione e annullamento della copia. Le sezioni di pulizia mantengono ripristino dell’elenco dei portachiavi e cancellazione di quello temporaneo."
       }
     },
     {
@@ -2856,12 +2856,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r660-b.json",
-        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Per 5.4 e 5.4.4 ho verificato gli errori sintetici, le impronte pubbliche previste e la procedura di sospensione e revoca. Per 6.4, 6.4.2, 6.6, 6.6.1 e 6.6.2 le fasi con credenziali catturano gli output degli strumenti ed evitano di riportarne gli argomenti in caso di errore. I file esportabili sono i CSR pubblici per sette giorni o i candidati e la ricevuta per tre. I dati della ricevuta collegano esecuzione, architettura, certificati, richieste Apple e impronte finali. Le prove degli artefatti riservati e dei filtri di ambiente sono riuscite su dati sintetici. L’informativa distingue l’invio ad Apple dall’uso quotidiano dell’app."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-b.json",
+        "record_sha256": "8e4ae90f4d854515e3fe257a17b847122fcf189309a9e05bd1a162d14aa8f662",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Per 5.4 e 5.4.4 la diagnostica riporta la categoria ammessa e il nome della funzione con la riga del solo script di firma. Le classi non previste diventano Error. Per 6.4 e 6.4.2 ho simulato sette tipi di errore, inclusi scadenza del processo, dati JSON errati e classe con nome controllato. I marcatori inseriti in testo, argomenti, output e nome della classe non sono comparsi nel messaggio. Per 6.6, 6.6.1 e 6.6.2 il riepilogo iniziale riporta commit e richiesta suggerita e le ricevute collegano esecuzione, tentativo, architettura, certificati, esiti Apple e impronte finali. Le prove degli artefatti riservati sono riuscite."
       }
     },
     {
@@ -3103,12 +3103,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r660-b.json",
-        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Per 5.3.5, 5.5, 6.5 e 6.5.5 ho esaminato i limiti di 46.000 caratteri del materiale codificato, 300 MiB dichiarati per artefatto e 96 MiB per membro ZIP. Ho verificato il rifiuto di valori vuoti, eccessivi o malformati. La lettura Mach-O confronta architettura, numero, dimensione e posizione dei comandi. Non si aggiungono blocchi Rust unsafe. Per 6.4 e 6.4.4 i comandi e i job hanno scadenze. Restano i limiti di 64 KiB per richiesta e ricevuta dei moduli e la terminazione del gruppo di processi. Le prove di decompressione, decodifica limitata, processo silenzioso e cancellazione sono riuscite."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-b.json",
+        "record_sha256": "8e4ae90f4d854515e3fe257a17b847122fcf189309a9e05bd1a162d14aa8f662",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Per 5.3.5, 5.5, 6.5 e 6.5.5 gli indici della foglia vengono usati dopo il controllo dell’elenco ordinato. La presenza di una sola etichetta e l’impronta di lunghezza esatta sono obbligatorie. Ho provato campi mancanti, corti, lunghi, duplicati e caratteri non esadecimali. La modifica non introduce codice nativo non sicuro. Per 6.4 e 6.4.4 restano i termini dei comandi e dei job, i limiti dichiarati per gli archivi e 96 MiB per membro ZIP. Ho ricontrollato 64 KiB per richiesta e ricevuta dei moduli e la terminazione del gruppo di processi. Sono riuscite le prove di decompressione, decodifica limitata, processo silenzioso e cancellazione."
       }
     },
     {
@@ -3462,12 +3462,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r660-b.json",
-        "record_sha256": "b8c5d52130f3a73e1d74dba7d6b4da4949f38968fad9fa3690b2b9c5e3bddd97",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Per 5.1, 5.2.6 e 5.8.6 i candidati usano componenti separati dalla Preview storica ed escludono la wheel di laboratorio. Il job con chiavi non avvia il software ricevuto. La procedura confronta il contenuto del PKG espanso con il payload firmato e prevede un test di manomissione dell’app nella CI senza credenziali. Per 6.1, 6.3, 6.4 e 6.4.5 ho ripetuto la prova locale di backup e ripristino Dropbox con age 1.4.0 verificato. Revisione errata, alterazione e destinazione occupata sono state rifiutate e un secondo recupero ha preservato le modifiche locali. Cinque prove su file FC, iSCSI, LVM e NVMe-oF hanno confermato il rifiuto di scritture distruttive e, per l’immagine FC, della chiave errata."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-b.json",
+        "record_sha256": "8e4ae90f4d854515e3fe257a17b847122fcf189309a9e05bd1a162d14aa8f662",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Per 5.1, 5.2.6 e 5.8.6 la revisione conserva il confronto del contenuto espanso con il payload firmato e non esegue i programmi ricevuti nel job con credenziali. Il riepilogo non pubblica né promuove i pacchetti. Per 6.1, 6.3, 6.4 e 6.4.5 ho ripetuto la prova locale Dropbox con age 1.4.0 verificato. Revisione errata, contenuto alterato e destinazione occupata sono stati rifiutati. Un nuovo recupero ha preservato sia le modifiche locali sia le impronte del file originale. Cinque prove su file per FC, iSCSI, LVM e NVMe-oF hanno confermato il divieto di sovrascrittura e, per l’immagine FC, il rifiuto dell’identità errata."
       }
     },
     {
@@ -3701,12 +3701,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r660-c.json",
-        "record_sha256": "bc387bb1748364f8b44ae54442df5c40ee591ed49ac438b7066764fb64fa6be8",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "La CI prepara gli input Apple senza identità di produzione. Il flusso dedicato richiede un runner GitHub, la piattaforma nativa corretta per la firma e un portachiavi separato. La maschera 077 limita i file temporanei. In uscita il codice tenta il ripristino dell’elenco dei portachiavi e la rimozione di quello creato. I comandi per firmare e verificare ricevono un ambiente ristretto e non avviano i binari candidati. Restano invariati l’isolamento di rete del catalogo, il vincolo di replica su TLS e l’attesa dell’applicazione del WAL. Ho rieseguito i test di isolamento del database e il laboratorio con due credenziali usa e getta su Linux."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-c.json",
+        "record_sha256": "4a8bdf5b68e5416eb687782cdb1d74d3de3ec5b5a42d054657bc2fe571d06385",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Il nuovo job informativo usa un runner Ubuntu ospitato e non esegue il codice del repository. La verifica del PKG resta sul Mac dell’architettura prevista e usa lo strumento di sistema. Ho controllato i permessi temporanei restrittivi e il ripristino dell’elenco dei portachiavi con rimozione di quello creato. Il laboratorio locale ha verificato la generazione e il recupero dei CSR e dei contenitori PKCS#12. I test di isolamento del database sono passati. Le regole di rete selezionano namespace e pod e il controllo della replica sincrona continua a richiedere TLS e applicazione del WAL fino alla posizione richiesta."
       }
     },
     {
@@ -3912,12 +3912,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r660-c.json",
-        "record_sha256": "bc387bb1748364f8b44ae54442df5c40ee591ed49ac438b7066764fb64fa6be8",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Ho verificato che il primo tentativo non usi segreti Apple. La registrazione è distinta dalla generazione delle chiavi. Le richieste successive controllano identificativo del titolare, attori, percorso del workflow, sorgente corrente, ambiente, revisore, singolo ramo e operazione legata a esecuzione e tentativo. La CI conserva permessi nativi di lettura. Il token temporaneo di scrittura riguarda la preparazione delle identità e non raggiunge il lavoro di firma. La chiave notarile è separata. Il modello Helm continua a limitare l’ingresso al gateway e vieta l’esposizione diretta del lettore isolato. Le prove locali hanno rifiutato intento, ambiente, ramo e attori errati."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-c.json",
+        "record_sha256": "4a8bdf5b68e5416eb687782cdb1d74d3de3ec5b5a42d054657bc2fe571d06385",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Il job instructions non chiede permessi al token, non usa l’ambiente di firma e scrive nel riepilogo solo indicazioni basate su identificativi di GitHub. Un nuovo tentativo è vincolato a operazione, esecuzione, numero di tentativo, titolare, ramo e commit corrente. La firma conserva la verifica delle due CI e il controllo successivo all’approvazione. La modifica non estende al candidato l’accesso al token di configurazione. Il modello Helm limita il gateway per namespace e pod e mantiene isolato il lettore. Ho verificato i test di rete delle repliche e quelli di rifiuto di attori e regole di ambiente errati."
       }
     },
     {
@@ -4148,12 +4148,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r660-c.json",
-        "record_sha256": "bc387bb1748364f8b44ae54442df5c40ee591ed49ac438b7066764fb64fa6be8",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Ho eseguito il laboratorio locale con richieste RSA a 2048 bit, recupero, PKCS#12 e sei combinazioni non valide. L’importazione prevista confronta chiave pubblica, scadenza, team, ruolo, emittente e fiducia del sistema. Il percorso di firma richiede due CI sullo stesso sorgente e verifica SHA-256, elenco dei file, architettura e dipendenze Mach-O. La wheel di laboratorio viene esclusa. Le verifiche riguardano il certificato effettivo, i contenuti del PKG, i tre esiti Accepted, i ticket e Gatekeeper. Ho rieseguito i test di revoca e blocco delle regressioni del catalogo, di recupero dopo attivazione fallita e di separazione del laboratorio Windows dal percorso pubblico."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-c.json",
+        "record_sha256": "4a8bdf5b68e5416eb687782cdb1d74d3de3ec5b5a42d054657bc2fe571d06385",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "La verifica richiede l’esito positivo di pkgutil e un solo stato fra tre messaggi interi ammessi. Confronta in ordine il nome dell’installer, l’autorità Developer ID e la radice Apple. Estrae una sola impronta SHA-256 nel segmento del certificato foglia e la confronta con quella dell’identità importata. Ho rieseguito i test per esiti scaduti o duplicati, ruolo e team errati, lunghezza, sostituzione con impronte della CA e catena inattesa. Restano la firma con marca temporale, il confronto del contenuto espanso, i tre esiti di notarizzazione, la convalida dei ticket e Gatekeeper. I test locali di catalogo e aggiornamento hanno confermato il rifiuto dei firmatari revocati e delle regressioni e il recupero dopo attivazione fallita."
       }
     },
     {
@@ -4478,12 +4478,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r660-c.json",
-        "record_sha256": "bc387bb1748364f8b44ae54442df5c40ee591ed49ac438b7066764fb64fa6be8",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "Ho considerato impersonificazione del titolare, riuso di una richiesta, sostituzione del pacchetto e perdita di chiavi. L’abuso di un’identità ha impatto elevato per il numero di installazioni raggiungibili. Un artefatto scaduto ferma il processo e ne riduce la disponibilità. Il controllo dopo l’approvazione, la verifica del commit e delle due CI, il vincolo su impronta e nomi dei file e il rifiuto di voci collegate riducono le possibilità di sostituzione. Le prove locali includono rifiuto di artefatti ambigui, certificati non attendibili e stato delle chiavi incompatibile. Restano nel perimetro di fiducia titolare, runner e amministrazione del repository. Il segreto attivo contiene anche le password dei PKCS#12. Ho inoltre rieseguito le prove di partizione del cluster, scritture prive di lease e dati locali alterati."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-c.json",
+        "record_sha256": "4a8bdf5b68e5416eb687782cdb1d74d3de3ec5b5a42d054657bc2fe571d06385",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Un falso esito di fiducia o l’attribuzione alla foglia dell’impronta della CA può autorizzare il firmatario errato e ha impatto elevato sugli utenti. Il formato esplicito, l’identità attesa e la verifica indipendente dei byte del contenuto riducono questo rischio. La sostituzione di un archivio è contrastata dal vincolo alle CI dello stesso commit e dall’impronta del download. Una variazione del testo di pkgutil può interrompere la firma. I riferimenti alle righe del sorgente permettono di localizzare il punto di arresto senza abbassare i controlli. Ho rieseguito le prove di partizione su tre, cinque e sette votanti, rifiuto degli scrittori obsoleti e alterazione dei dati locali cifrati."
       }
     },
     {
@@ -4664,12 +4664,12 @@
         "tests/test_apple_signing.py"
       ],
       "review": {
-        "date": "2027-01-01",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r660-c.json",
-        "record_sha256": "bc387bb1748364f8b44ae54442df5c40ee591ed49ac438b7066764fb64fa6be8",
-        "source_sha256": "5c825159ca5f9cd8d27c1a0c47cdbb3c2defabdf93e9306c6377d7ec473d481b",
-        "rationale": "L’informativa distingue la notarizzazione dalla normale esecuzione. La procedura autorizzata invia ad Apple app, DMG, PKG e metadati di presentazione. Gli elenchi di input escludono backup e configurazioni degli utenti. Gli artefatti ammessi comprendono input di CI per 14 giorni, richieste pubbliche per 7 giorni, candidati e ricevute per 3 giorni. Impronte, identificativi di esecuzione e di notarizzazione possono rendere correlabili attività diverse. Le chiavi private non sono fra i file esportati. Le prove di consenso agli aggiornamenti, conservazione WORM, protezione degli archivi e titolarità dopo la revoca sono rimaste positive."
+        "date": "2027-01-02",
+        "record": "docs/agid-evidence/r661-c.json",
+        "record_sha256": "4a8bdf5b68e5416eb687782cdb1d74d3de3ec5b5a42d054657bc2fe571d06385",
+        "source_sha256": "86b8c067a0c7def6702fcc26ba122a1ca4040bd4a79f775726ae863ec6de237e",
+        "rationale": "Il gestore delle eccezioni di firma limita la categoria a un elenco fisso e registra solo funzioni e numeri di riga dello script. Ho verificato che un testo riservato inserito nell’errore o nel nome di una classe anomala non compaia nel risultato. Una prova aggiuntiva con timeout simulato ha escluso argomenti e output del sottoprocesso. Il passaggio di preparazione senza identità mantiene la diagnostica ordinaria. Restano distinguibili i metadati di attività e gli identificativi delle richieste che possono collegare esecuzioni diverse. I test confermano che la rettifica preserva la titolarità dopo la revoca di una delega e che conservazione WORM e protezione degli archivi impediscono la cancellazione impropria."
       }
     }
   ]

@@ -1,18 +1,20 @@
 # multi-backup — portable handoff
 
-**UAHP v1.0 • 2027-01-01**
+**UAHP v1.0 • 2027-01-02**
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [9b6fa2ff0a75fdf0abc031ae87021cf89f02bb14](https://github.com/desalvo/multi-backup/commit/9b6fa2ff0a75fdf0abc031ae87021cf89f02bb14).
+Baseline source commit: [52f5abc8aa324f1ce695a6b3ab3929c27c7e116c](https://github.com/desalvo/multi-backup/commit/52f5abc8aa324f1ce695a6b3ab3929c27c7e116c).
 
-r660 prepares an owner-controlled Apple Developer ID workflow, paired CSRs and key recovery, Rust DMG and agent PKG signing and notarization for both Mac architectures. A push registers the environment without provisioning private identities.
+r661 checks the exact Developer ID Installer status, certificate chain and leaf fingerprint. A signing failure reports only the exception category and source locations. The first run explains how to sign with existing identities without reading secrets.
 
-r659 passed both full runs, twelve original archive checks, 180 matching module digests and the seven-image Windows trial. Verify full CI and the Apple registration for r660. Require owner-controlled setup before a live test. Stable remains blocked on MB-58, operational evidence and production signers.
+Both r660 workflows passed on attempt 1. Twelve original archives and 180 module hashes matched. The owner completed registration, CSR generation and certificate import. Both signing jobs on attempt 4 stopped with ValueError. The exact cause is unknown. Require full CI on r661 and two approved Apple receipts before any distribution. Stable remains blocked.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- r660 [Production CI](https://github.com/desalvo/multi-backup/actions/runs/53212009948) · [Integrated verification](https://github.com/desalvo/multi-backup/actions/runs/53212010130) · [Apple import](https://github.com/desalvo/multi-backup/actions/runs/53212009731/attempts/3) · [Apple signing failure](https://github.com/desalvo/multi-backup/actions/runs/53212009731/attempts/4)
 
 - [Apple Developer ID](docs/APPLE_SIGNING.md) · [r659 run 53183968609](https://github.com/desalvo/multi-backup/actions/runs/53183968609) · [r659 run 53183968600](https://github.com/desalvo/multi-backup/actions/runs/53183968600) · [r659 run 53183968372](https://github.com/desalvo/multi-backup/actions/runs/53183968372)
 
