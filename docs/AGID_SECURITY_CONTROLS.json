@@ -240,10 +240,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-a.json",
-        "record_sha256": "a86d7644c05b8307af4755cdae96f88f96fa80e0e9ea3fcfd1355eed58bb236b",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Ho confrontato le istruzioni nelle due lingue con la procedura r665. Le architetture richieste sono esplicite e verificate sia dal costruttore sia dal controllo di esportazione. La guida impone di attendere la nuova CI senza riutilizzare la richiesta precedente. Il ruolo del titolare nella verifica dell’origine e nell’approvazione del singolo tentativo resta quello esaminato su r664. Ho rieseguito con esito positivo 41 prove mappate."
+        "record": "docs/agid-evidence/r666-a.json",
+        "record_sha256": "6d65c424b618bf581a3c8718cb2c9f0b0d6e2c4f33a715bb0eca025be25ce2e2",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Ho confrontato le guide aggiornate con il controllo applicato in compilazione e prima dell’esportazione. Il manutentore richiede unicamente sandbox e connessioni client in uscita. La procedura tecnica Apple indica la richiesta esplicita di XML al comando di ispezione. Il titolare deve verificare il piano della nuova esecuzione prima di autorizzare il collaudo interno. La modifica non estende le facoltà dell’agente o del server. Superate 41 prove mappate."
       }
     },
     {
@@ -526,10 +526,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-a.json",
-        "record_sha256": "a86d7644c05b8307af4755cdae96f88f96fa80e0e9ea3fcfd1355eed58bb236b",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Ho verificato l’impronta dell’allegato A, le sezioni mappate e il delta sulla base b264024. In Actions 53233378083 sono riusciti il controllo sorgente e il job Android. Il log 164851518414 mostra due archiviazioni riuscite seguite dall’errore di lipo sul numero di file di ingresso. Il job è fallito prima del confezionamento. Gli archivi di quella prova non costituiscono una coppia idonea all’invio. Restano il controllo delle revisioni interne, il legame al tentativo e il confronto del digest dell’artefatto. Superate 55 prove mappate."
+        "record": "docs/agid-evidence/r666-a.json",
+        "record_sha256": "6d65c424b618bf581a3c8718cb2c9f0b0d6e2c4f33a715bb0eca025be25ce2e2",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Ho ricontrollato l’impronta dell’allegato A, le sezioni mappate e la differenza indicizzata. Il job 164857266245 dell’esecuzione 53235140927 ha prodotto entrambi gli archivi per poi interrompersi interpretando la risposta di codesign con plistlib. Il log non contiene i byte di tale risposta. La prova Android riuscita rimane distinta. Il nuovo controllo richiede XML e continua a bloccare dati indecifrabili. La procedura di invio richiede una nuova CI riuscita sullo stesso sorgente e la conferma dell’identità degli archivi. Superate 55 prove mappate."
       }
     },
     {
@@ -869,10 +869,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-a.json",
-        "record_sha256": "a86d7644c05b8307af4755cdae96f88f96fa80e0e9ea3fcfd1355eed58bb236b",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Ho confrontato le tre analisi specialistiche r632 sull’integrità delle copie, la revoca lato server e l’esecuzione autorizzata dei moduli con il delta limitato ai controlli degli archivi Apple. Il percorso dell’eseguibile passa come singolo argomento senza shell. Ho provato 170 combinazioni simulate fra piattaforme e liste di architetture, compresi duplicati e valori inattesi. Sono accettati soltanto arm64 su iOS e la coppia arm64 e x86_64 in entrambi gli ordini su macOS. Una terminazione anomala simulata del comando interrompe la verifica. Superate 96 prove mappate, 14 prove mobili e due controlli Xcode."
+        "record": "docs/agid-evidence/r666-a.json",
+        "record_sha256": "6d65c424b618bf581a3c8718cb2c9f0b0d6e2c4f33a715bb0eca025be25ce2e2",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Ho confrontato i tre rapporti r632 su ripristino, sessioni e moduli con la modifica alla sola ispezione della console Mac. Restano obbligatori i controlli delle architetture e della firma. Ho provato separatamente 64 coppie di valori XML simulando la risposta per sandbox e accesso client. Soltanto due booleani veri insieme sono accettati. Vengono respinti anche gli interi e i reali pari a uno. La suite rigetta inoltre testo leggibile, dati vuoti, plist binari, XML troncato e permessi aggiuntivi o assenti. Superate 96 prove mappate, 14 prove mobili e due controlli Xcode."
       }
     },
     {
@@ -1100,10 +1100,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-a.json",
-        "record_sha256": "a86d7644c05b8307af4755cdae96f88f96fa80e0e9ea3fcfd1355eed58bb236b",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "In caso di errore dello strumento o lista incompatibile la procedura si arresta prima dell’esportazione. Il processo di verifica riceve solo le variabili operative selezionate. Ho controllato l’esclusione delle credenziali simulate dai comandi lipo e codesign. La revisione lascia invariati i due manifesti Python e il perimetro di MB-58. Il controllo locale di uso diretto è negativo. Superate 18 prove mappate."
+        "record": "docs/agid-evidence/r666-a.json",
+        "record_sha256": "6d65c424b618bf581a3c8718cb2c9f0b0d6e2c4f33a715bb0eca025be25ce2e2",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "La verifica richiede il formato XML, produce un errore in caso di interpretazione fallita e mantiene l’arresto se il comando fallisce. Ho verificato con valori fittizi che i sottoprocessi di ispezione non acquisiscano il token GitHub o la chiave API Apple. Il controllo locale di uso diretto resta negativo e i due manifesti Python e il trattamento limitato MB-58 sono invariati. Superate 18 prove mappate."
       }
     },
     {
@@ -1393,10 +1393,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-a.json",
-        "record_sha256": "a86d7644c05b8307af4755cdae96f88f96fa80e0e9ea3fcfd1355eed58bb236b",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Restano invariati i tre lockfile Rust, i due inventari di riferimento e la configurazione delle dipendenze Android. La modifica usa lo strumento del sistema senza aggiungere librerie al prodotto. La verifica distingue il percorso dell’eseguibile Mac da quello iOS e richiede una corrispondenza esatta prima di procedere. I controlli di piattaforma, SDK, versione del bundle e manifesto di riservatezza restano attivi. Il caricamento ispeziona gli stessi file dopo la verifica della provenienza. Superate 149 prove mappate."
+        "record": "docs/agid-evidence/r666-a.json",
+        "record_sha256": "6d65c424b618bf581a3c8718cb2c9f0b0d6e2c4f33a715bb0eca025be25ce2e2",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Il confronto con r665 lascia invariati i tre lockfile Rust, i due inventari di riferimento e la configurazione delle dipendenze Android. Sono usati plistlib e lo strumento di sistema già presente. I due permessi richiesti corrispondono al file di autorizzazioni della console. Restano i vincoli a percorso, identità, architetture, piattaforma, SDK e manifesto di riservatezza. Il controllo viene eseguito anche sull’archivio riestratto dopo il confronto dell’impronta. Superate 149 prove mappate."
       }
     },
     {
@@ -1703,10 +1703,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-b.json",
-        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Per 6.1, 6.1.6 e 7.5 il controllo usa il percorso dell’eseguibile predefinito come singolo argomento del programma di sistema. Non interpreta la risposta come istruzioni. Il confronto esatto respinge anche nomi ulteriori, sottotipi diversi e voci duplicate. Le 109 prove Python ripetute comprendono i dinieghi per risalita nell’archivio, le verifiche di DTD ed entità esterne per 6.1.3 e 7.5.9 e i controlli sulla separazione dei parametri SQL Proxmox per 6.1.7."
+        "record": "docs/agid-evidence/r666-b.json",
+        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Per 6.1, 6.1.6 e 7.5 il percorso dell’applicazione è un argomento separato. Ho confrontato la nuova chiamata con la procedura di distribuzione Apple. Per 6.1.3 e 7.5.9 la lettura usa il formato XML esplicito di plistlib. I test rifiutano dati binari, testo descrittivo, XML troncato e strutture diverse dal dizionario richiesto. Per 6.1.7 le 109 prove Python ripetute includono anche la separazione fra query e dati Proxmox e il rifiuto delle entità esterne in libvirt."
       }
     },
     {
@@ -2012,10 +2012,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-b.json",
-        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Per 5.7, 5.7.1 e 5.7.5 il rilievo originario sul filtro Android resta documentato. Ho ripetuto i 56 casi di intercettazione con metodi Java della revisione e tipi Android simulati. Sedici richieste sulla stessa origine passano e quaranta richieste inammissibili, incluse POST, ricevono 403. Per 6.2 e 6.2.1.3 resta vincolante la CSP del server e l’autorizzazione del servizio. Il controllo sulle architetture non modifica la sessione né consente il riuso della richiesta della r664."
+        "record": "docs/agid-evidence/r666-b.json",
+        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Per 5.7, 5.7.1 e 5.7.5 è richiesto il solo insieme di permessi sandbox e rete in uscita. Il controllo respinge anche l’aggiunta di rete in ingresso. Per 6.2 e 6.2.1.3 le autorizzazioni sul server e la revoca fra repliche restano distinte dal controllo del pacchetto. Ho ripetuto i 56 casi di filtro con metodi Java della revisione e tipi Android simulati. Sedici richieste sulla stessa origine passano e quaranta richieste inammissibili, incluse POST, ricevono 403."
       }
     },
     {
@@ -2323,10 +2323,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-b.json",
-        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Per 5.2.3 e 5.7 il controllo dell’architettura eredita il medesimo elenco minimo di variabili di codesign. Per 5.8, 5.8.1 e 6.3.4 i test con credenziali fittizie coprono lipo e le due chiamate di verifica della firma. Ho ricontrollato l’ambiente ridotto di gh e xcodebuild e la rimozione della chiave locale con permessi 0600 anche dopo un errore simulato. La verifica di entrambi gli archivi precede la materializzazione della chiave. Il precedente rilievo B-03 sui processi figli rimane risolto."
+        "record": "docs/agid-evidence/r666-b.json",
+        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Per 5.2.3 e 5.7 la lettura XML conserva il percorso assoluto di codesign e l’ambiente ridotto. Per 5.8, 5.8.1 e 6.3.4 ho ripetuto con valori fittizi la verifica dell’ambiente di lipo e di entrambe le chiamate codesign. Ho verificato la separazione tra gh e xcodebuild e la pulizia dopo errore e timeout simulati. La chiave temporanea viene scritta dopo il controllo degli archivi. Non ricompare il problema B-03 della proposta r662."
       }
     },
     {
@@ -2633,10 +2633,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-b.json",
-        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Per 5.8 e 5.8.6 il medesimo verificatore esamina gli eseguibili prima del confezionamento e dopo il controllo di impronta e sorgente durante l’estrazione. Richiede solo arm64 per iOS e arm64 più x86_64 in qualunque ordine sul Mac. Per 6.3 e 6.3.1 i controlli di piattaforma, trasporto HTTPS e firma locale restano separati. Ho ripetuto dieci rifiuti su metadati fittizi di provenienza, scadenza, dimensioni e identificativi degli artefatti. La presenza delle architetture non certifica l’editore."
+        "record": "docs/agid-evidence/r666-b.json",
+        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Per 5.8 e 5.8.6 il controllo di firma rigoroso precede l’ispezione e il confronto con le sole chiavi previste. Con comandi simulati ho usato il file di permessi del progetto come caso valido. Ho confermato il rifiuto di quattordici valori o tipi errati sui due campi. Per 6.3 e 6.3.1 restano la protezione HTTPS, i controlli di provenienza e la nuova verifica prima dell’invio. Ho ripetuto dieci rifiuti sui metadati degli artefatti."
       }
     },
     {
@@ -2924,10 +2924,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-b.json",
-        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Per 5.6 e 6.1 il programma seleziona l’unico prodotto previsto ed esclude collegamenti e file vuoti prima di invocare lipo. Per 6.4, 6.4.5 e 6.4.6 il flusso di estrazione usa file esclusivi in una directory privata e rifiuta i tipi speciali. I test verificano il percorso della console iOS e quello specifico di Contents/MacOS. Il controllo include i permessi della sandbox dopo la verifica delle architetture. Il test di una capacità in ingresso non prevista fallisce come richiesto."
+        "record": "docs/agid-evidence/r666-b.json",
+        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Per 5.6 e 6.1 il programma seleziona l’unica applicazione prevista e rifiuta i collegamenti. Per 6.4, 6.4.5 e 6.4.6 l’output XML passa al lettore in memoria. Non viene introdotto alcun nuovo file condiviso. Rimangono l’estrazione in directory privata, l’apertura esclusiva e la verifica dei percorsi al momento della preparazione e prima dell’esportazione."
       }
     },
     {
@@ -3208,10 +3208,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-b.json",
-        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 il rifiuto per insieme non valido delle architetture indica solo la piattaforma. Ho verificato la risposta su sette varianti ulteriori dell’output simulato e un ritorno non nullo dello strumento. Per 6.6, 6.6.1 e 6.6.2 rimane il riepilogo di revisione, tentativo e piattaforme. Ho ripetuto la prova di errore di esportazione con dato fittizio riservato e i test di esclusione degli artefatti privati."
+        "record": "docs/agid-evidence/r666-b.json",
+        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 sono distinti il guasto del programma, il formato illeggibile e la mancata corrispondenza dei permessi. Il nuovo testo d’errore non concatena il documento. Per 6.6, 6.6.1 e 6.6.2 ho ripetuto le prove di esclusione dei dati privati dagli artefatti e di errore di esportazione con testo riservato fittizio."
       }
     },
     {
@@ -3486,10 +3486,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-b.json",
-        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Per 5.5 e 5.3.5 la nuova prova controlla nomi completi e molteplicità, senza conversioni numeriche dell’output. Per 6.5 e 6.5.5 i controlli sulla versione escludono valori fuori intervallo. Ho verificato il rifiuto di architetture ripetute, campi mancanti, forme inattese e risposta vuota. Per 6.4 e 6.4.4 restano i limiti di 4000 voci e 256 MiB sull’archivio interno e le scadenze dei job. Il codice non introduce nuove chiamate FFI."
+        "record": "docs/agid-evidence/r666-b.json",
+        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Per 5.5 e 5.3.5 restano i controlli sulle architetture e sui numeri di build. Per 6.5 e 6.5.5 il confronto per identità impone veri booleani. Ho provato separatamente su ciascun permesso falso, intero, reale, stringa, dati, lista e dizionario. Tutti i casi errati sono stati respinti. Per 6.4 e 6.4.4 il processo opera su archivi con limiti di dimensione e numero di voci ed entro la durata massima del job."
       }
     },
     {
@@ -3877,10 +3877,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-b.json",
-        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Per 5.1 e 5.2.6 il delta interessa esclusivamente i programmi di ispezione e le relative prove e registrazioni. Non introduce nuove operazioni sui dati degli utenti. Per 6.1, 5.8.6 e 6.3 il percorso di esportazione ammette solo la build approvata. Per 6.4 e 6.4.5 il controllo negativo interrompe il processo prima dell’invio. Restano invariati i controlli del nucleo sulle destinazioni concorrenti. Ho rieseguito i test Python sulle verifiche di recupero."
+        "record": "docs/agid-evidence/r666-b.json",
+        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Per 5.1 e 5.2.6 il nuovo lettore opera sui permessi della console e non aggiunge ruoli, accesso ai depositi o istruzioni di ripristino. Per 6.1, 6.3 e 5.8.6 l’interruzione precede qualsiasi esportazione di un prodotto con permessi inattesi. Per 6.4 e 6.4.5 ho rieseguito i test sulle evidenze di recupero. Restano invariati i controlli sulle copie e sulle destinazioni concorrenti."
       }
     },
     {
@@ -4149,10 +4149,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-c.json",
-        "record_sha256": "9e5075431c82c8d3a823422a162c55dfc108da74b0c677f6f9059a6f9e88f156",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "L’archivio seleziona l’eseguibile atteso nel prodotto iOS o nella directory MacOS dell’app. L’ispezione invoca il programma di sistema tramite percorso assoluto e un solo argomento per il file, senza shell. I test verificano anche un percorso con spazi e l’arresto in caso di errore dello strumento. I controlli delle versioni degli SDK e della sandbox restano attivi. Il delta non modifica la replica sincrona o la separazione dei pod, di cui ho ripetuto i controlli locali di rete."
+        "record": "docs/agid-evidence/r666-c.json",
+        "record_sha256": "1411d921b1eec59cd6f4cd21275e012b8df58e80042e2028dd0187e42091b087",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "La lettura dei permessi usa lo strumento di sistema con opzione XML esplicita, argomenti distinti e ambiente ridotto. La prova locale copre indisponibilità dello strumento e formato inatteso. L’architettura dell’eseguibile e la firma rigorosa restano obbligatorie. Invariati i vincoli TLS e di replay delle repliche. Ho rieseguito i test di isolamento del database."
       }
     },
     {
@@ -4393,10 +4393,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-c.json",
-        "record_sha256": "9e5075431c82c8d3a823422a162c55dfc108da74b0c677f6f9059a6f9e88f156",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "I comandi lipo e codesign ricevono il medesimo ambiente ridotto. La prova con valori fittizi esclude credenziali Apple e token GitHub da queste chiamate. Il nuovo controllo non richiede accesso di scrittura al repository o nuovi permessi di rete. Il job interno riesamina l’identità della build dopo l’approvazione del proprietario. Ho verificato il rifiuto di richieste fuori ramo, tentativi e revisori errati. Il lettore isolato mantiene i vincoli del gateway e il divieto di uscite."
+        "record": "docs/agid-evidence/r666-c.json",
+        "record_sha256": "1411d921b1eec59cd6f4cd21275e012b8df58e80042e2028dd0187e42091b087",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Il dizionario letto deve contenere esattamente sandbox e rete in uscita, abilitate con valori booleani veri. Ho verificato il rifiuto di un’ulteriore facoltà di ascolto. Le prove con variabili fittizie confermano che lipo e codesign restano separati dalle credenziali Apple e GitHub. I controlli di titolare, ramo, tentativo e ambiente restano efficaci nelle simulazioni. Il lettore isolato mantiene le restrizioni di rete."
       }
     },
     {
@@ -4662,10 +4662,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-c.json",
-        "record_sha256": "9e5075431c82c8d3a823422a162c55dfc108da74b0c677f6f9059a6f9e88f156",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Il log della r664 mostra due archiviazioni riuscite seguite dal rifiuto degli argomenti di verify_arch. La nuova verifica usa l’elenco delle architetture dell’eseguibile. Il confronto ordinato mantiene le ripetizioni e ammette arm64 su iOS e solo la coppia arm64 e x86_64 su Mac, in entrambi gli ordini. I test locali confermano il rifiuto di elementi assenti, extra e duplicati. Ho verificato le chiamate dalla build e dallo script di esportazione. Restano distinti i controlli di firma locale, integrità dello ZIP e provenienza dalla CI."
+        "record": "docs/agid-evidence/r666-c.json",
+        "record_sha256": "1411d921b1eec59cd6f4cd21275e012b8df58e80042e2028dd0187e42091b087",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Il log della r665 mostra due archiviazioni riuscite e InvalidFileException durante la lettura delle autorizzazioni. Ho confrontato la nuova invocazione con l’esempio Apple e verificato che la firma venga controllata prima di leggere i dati. Un fallimento simulato di codesign interrompe il percorso prima dell’ispezione. La build e la verifica prima dell’invio usano la stessa funzione, con vincoli su impronta, identità, piattaforma e CPU. Le prove locali escludono dati binari, testo di presentazione, XML troncato e permessi mancanti."
       }
     },
     {
@@ -5024,10 +5024,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-c.json",
-        "record_sha256": "9e5075431c82c8d3a823422a162c55dfc108da74b0c677f6f9059a6f9e88f156",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "Una build apparentemente universale può perdere una CPU o includere un eseguibile imprevisto. Il controllo riguarda il file effettivo dopo l’archiviazione e dopo la verifica della copia scaricata. Ho simulato separatamente un rifiuto iOS e un rifiuto Mac nel flusso di esportazione. Entrambi interrompono la procedura prima della preparazione della chiave e del primo invio. Le simulazioni di ammissione rifiutano anche un risultato CI cancellato o artefatti ambigui. Il delta non altera il quorum o il controllo sulle repliche obsolete."
+        "record": "docs/agid-evidence/r666-c.json",
+        "record_sha256": "1411d921b1eec59cd6f4cd21275e012b8df58e80042e2028dd0187e42091b087",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Una conversione permissiva dei permessi può nascondere una configurazione errata. Ho simulato chiavi valide in ordine inverso e dieci sostituzioni di valore sulle due chiavi. Interi, numeri reali, testo, dati binari e falso sono rifiutati. Un errore di formato impedisce di proseguire con l’esportazione. Il piano vincola gli archivi al commit e alla CI della console. Restano distinti i rischi di stato obsoleto del server e di interruzione tra i due invii."
       }
     },
     {
@@ -5242,10 +5242,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r665-c.json",
-        "record_sha256": "9e5075431c82c8d3a823422a162c55dfc108da74b0c677f6f9059a6f9e88f156",
-        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
-        "rationale": "La lettura delle architetture riguarda file di compilazione locali e non riguarda dati dei backup. Il confronto non copia il contenuto dell’eseguibile nei log. Un rifiuto del formato indica la piattaforma. Ho verificato le prove di ambiente minimo e rimozione della chiave dopo un’interruzione simulata. Restano le sessioni WebKit effimere, le istruzioni di uscita prima del cambio server e i limiti di conservazione in Actions. La trasmissione dei simboli ad Apple è un trattamento distinto."
+        "record": "docs/agid-evidence/r666-c.json",
+        "record_sha256": "1411d921b1eec59cd6f4cd21275e012b8df58e80042e2028dd0187e42091b087",
+        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+        "rationale": "Il verificatore analizza localmente l’output dello strumento. Il messaggio applicativo di rifiuto non incorpora il documento. Non vengono aggiunte copie di permessi, credenziali o dati degli utenti agli artefatti. La prova sul timeout simulato conferma la rimozione della chiave temporanea. Invariati la sessione WebKit temporanea, l’obbligo di logout prima del cambio di server e i limiti di conservazione dei prodotti nei job."
       }
     }
   ]

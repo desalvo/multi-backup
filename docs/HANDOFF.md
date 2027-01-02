@@ -1,5 +1,13 @@
 # Multi Backup - portable project handoff
 
+## r666 · MB-17 · [Xcode 27](https://github.com/desalvo/multi-backup/actions/runs/53235140927/job/164857266245)
+
+r666 requests XML from codesign when inspecting the Mac console. The signed entitlements must enable only the sandbox and outbound client access.
+
+La r666 richiede a codesign i permessi della console Mac in formato XML. La firma deve consentire solo la sandbox e le connessioni in uscita.
+
+On r665 both archives built and passed architecture checks. Mac entitlement parsing failed before packaging. The 14 local mobile tests now pass. Require fresh console CI and native jobs, then owner approval for internal TestFlight. No public release.
+
 ## r665 · MB-17 · [Xcode 27](https://github.com/desalvo/multi-backup/actions/runs/53233378083/job/164851518414)
 
 r665 verifies executable architectures when creating the console archives and again before TestFlight export. Require exactly arm64 on iOS and both arm64 and x86_64 on Mac.

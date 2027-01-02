@@ -1,5 +1,15 @@
 # Security decisions for 0.1.0 / Decisioni di sicurezza per la 0.1.0
 
+## r666 · MB-17 · [Xcode 27](https://github.com/desalvo/multi-backup/actions/runs/53235140927/job/164857266245)
+
+r666 requests XML from codesign when inspecting the Mac console. The signed entitlements must enable only the sandbox and outbound client access.
+
+La r666 richiede a codesign i permessi della console Mac in formato XML. La firma deve consentire solo la sandbox e le connessioni in uscita.
+
+The [Apple distribution procedure](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac) specifies XML for entitlement inspection. The console rejects tool errors, malformed and non-XML output, missing or additional keys and incorrect types before export. No new privileges or environment access.
+
+I controlli escludono errori dello strumento, formati diversi da XML, permessi mancanti o in eccesso e valori numerici al posto dei booleani. Nessun nuovo privilegio o accesso alle credenziali.
+
 ## r665 · MB-17 · [Xcode 27](https://github.com/desalvo/multi-backup/actions/runs/53233378083/job/164851518414)
 
 r665 verifies executable architectures when creating the console archives and again before TestFlight export. Require exactly arm64 on iOS and both arm64 and x86_64 on Mac.

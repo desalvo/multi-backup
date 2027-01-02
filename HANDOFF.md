@@ -4,7 +4,15 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `ci/xcode-27`
-Baseline source commit: [b264024b453ebd85cd1dc26042171c04c3c30e91](https://github.com/desalvo/multi-backup/commit/b264024b453ebd85cd1dc26042171c04c3c30e91).
+Baseline source commit: [92dac14a6f373b3ab8edce39db698a5c92200570](https://github.com/desalvo/multi-backup/commit/92dac14a6f373b3ab8edce39db698a5c92200570).
+
+## r666 · MB-17 · [Xcode 27](https://github.com/desalvo/multi-backup/actions/runs/53235140927/job/164857266245)
+
+r666 requests XML from codesign when inspecting the Mac console. The signed entitlements must enable only the sandbox and outbound client access.
+
+La r666 richiede a codesign i permessi della console Mac in formato XML. La firma deve consentire solo la sandbox e le connessioni in uscita.
+
+On r665 both archives built and passed architecture checks. Mac entitlement parsing failed before packaging. The 14 local mobile tests now pass. Require fresh console CI and native jobs, then owner approval for internal TestFlight. No public release.
 
 ## r665 · MB-17 · [Xcode 27](https://github.com/desalvo/multi-backup/actions/runs/53233378083/job/164851518414)
 

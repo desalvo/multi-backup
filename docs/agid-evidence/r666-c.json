@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "r666. Configurazione della verifica Mac e protezione degli host.",
+      "rationale": "La lettura dei permessi usa lo strumento di sistema con opzione XML esplicita, argomenti distinti e ambiente ridotto. La prova locale copre indisponibilità dello strumento e formato inatteso. L’architettura dell’eseguibile e la firma rigorosa restano obbligatorie. Invariati i vincoli TLS e di replay delle repliche. Ho rieseguito i test di isolamento del database.",
+      "required": "Verificare il formato effettivo su Xcode 27 e le build native sulle due CPU. Confermare in ambiente autorizzato l’applicazione delle regole di rete durante un guasto.",
+      "evidence": [
+        "mobile/ios/archive.py",
+        "mobile/ios/archive.sh",
+        "tests/test_mobile_console.py",
+        "rust-server/src/cluster_durability.rs",
+        "tests/test_db_network_isolation_r081.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "r666. Privilegi concessi alla console e separazione dell’ambiente di firma.",
+      "rationale": "Il dizionario letto deve contenere esattamente sandbox e rete in uscita, abilitate con valori booleani veri. Ho verificato il rifiuto di un’ulteriore facoltà di ascolto. Le prove con variabili fittizie confermano che lipo e codesign restano separati dalle credenziali Apple e GitHub. I controlli di titolare, ramo, tentativo e ambiente restano efficaci nelle simulazioni. Il lettore isolato mantiene le restrizioni di rete.",
+      "required": "Conservare il ramo esclusivo e l’approvazione del proprietario, verificare la configurazione del bypass e controllare i permessi della versione esportata prima della distribuzione.",
+      "evidence": [
+        "mobile/ios/Mac/Console.entitlements",
+        "mobile/ios/archive.py",
+        "mobile/ios/testflight.py",
+        ".github/workflows/mobile-testflight.yml",
+        "tests/test_mobile_console.py",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "tests/test_replica_network.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "r666. Provenienza delle autorizzazioni della console e verifica di integrità.",
+      "rationale": "Il log della r665 mostra due archiviazioni riuscite e InvalidFileException durante la lettura delle autorizzazioni. Ho confrontato la nuova invocazione con l’esempio Apple e verificato che la firma venga controllata prima di leggere i dati. Un fallimento simulato di codesign interrompe il percorso prima dell’ispezione. La build e la verifica prima dell’invio usano la stessa funzione, con vincoli su impronta, identità, piattaforma e CPU. Le prove locali escludono dati binari, testo di presentazione, XML troncato e permessi mancanti.",
+      "required": "Confermare sul runner l’ispezione dell’app effettivamente firmata. Verificare a parte le identità di distribuzione e la revoca. La firma ad hoc è una verifica locale.",
+      "evidence": [
+        "mobile/ios/archive.py",
+        "mobile/ios/archive.sh",
+        "mobile/ios/testflight.py",
+        "tests/test_mobile_console.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "r666. Ambiguità dei tipi, indisponibilità del formato e sostituzione del prodotto.",
+      "rationale": "Una conversione permissiva dei permessi può nascondere una configurazione errata. Ho simulato chiavi valide in ordine inverso e dieci sostituzioni di valore sulle due chiavi. Interi, numeri reali, testo, dati binari e falso sono rifiutati. Un errore di formato impedisce di proseguire con l’esportazione. Il piano vincola gli archivi al commit e alla CI della console. Restano distinti i rischi di stato obsoleto del server e di interruzione tra i due invii.",
+      "required": "La verifica si affida allo strumento di sistema e al runner. Riesaminare il formato in caso di variazioni. Riconciliare gli invii esistenti prima di un nuovo tentativo e ripetere a parte le prove di partizione.",
+      "evidence": [
+        "mobile/ios/archive.py",
+        "tests/test_mobile_console.py",
+        "mobile/ios/testflight.py",
+        "docs/SECURITY_DECISIONS.md",
+        "rust/src/cluster_control.rs",
+        "rust-server/src/cluster_durability.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "r666. Dati di ispezione e conservazione delle informazioni transitorie.",
+      "rationale": "Il verificatore analizza localmente l’output dello strumento. Il messaggio applicativo di rifiuto non incorpora il documento. Non vengono aggiunte copie di permessi, credenziali o dati degli utenti agli artefatti. La prova sul timeout simulato conferma la rimozione della chiave temporanea. Invariati la sessione WebKit temporanea, l’obbligo di logout prima del cambio di server e i limiti di conservazione dei prodotti nei job.",
+      "required": "I messaggi di sistema e le eccezioni concatenate possono riportare dettagli del runner. Controllare i log, la durata di conservazione dei simboli e le autorizzazioni dei tester. Verificare il logout sui dispositivi.",
+      "evidence": [
+        "mobile/ios/archive.py",
+        "mobile/ios/testflight.py",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "tests/test_mobile_console.py",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "rust/src/cluster_access.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

@@ -215,9 +215,20 @@ class Console(unittest.TestCase):
                 self.assertLessEqual(set(first.kwargs["env"]), {"PATH", "HOME", "LANG", "TMPDIR"})
                 for call in (verify, inspect):
                     self.assertLessEqual(set(call.call_args.kwargs["env"]), {"PATH", "HOME", "LANG", "TMPDIR"})
-                inspect.side_effect = ["arm64 x86_64", plistlib.dumps(
-                    {**ARC["ENTITLEMENTS"], "com.apple.security.network.server": True})]
-                with self.assertRaises(ValueError):
+                self.assertEqual(inspect.call_args.args[0],
+                                 ["/usr/bin/codesign", "-d", "--entitlements", "-", "--xml", app])
+                sandbox = "com.apple.security.app-sandbox"
+                for bad in [b"", b"[Dict]\n[Key] com.apple.security.app-sandbox\n[Bool] true",
+                            b"<plist><dict>", plistlib.dumps(ARC["ENTITLEMENTS"], fmt=plistlib.FMT_BINARY),
+                            plistlib.dumps([sandbox]), plistlib.dumps({sandbox: True}),
+                            plistlib.dumps({**ARC["ENTITLEMENTS"], sandbox: 1}),
+                            plistlib.dumps({**ARC["ENTITLEMENTS"], sandbox: False}),
+                            plistlib.dumps({**ARC["ENTITLEMENTS"], "com.apple.security.network.server": True})]:
+                    inspect.side_effect = ["arm64 x86_64", bad]
+                    with self.subTest(data=bad[:25]), self.assertRaises(ValueError):
+                        ARC["verify"](root, "mac", "663.1")
+                inspect.side_effect = ["arm64 x86_64", OSError("codesign unavailable")]
+                with self.assertRaises(OSError):
                     ARC["verify"](root, "mac", "663.1")
 
     def test_isolated_ci_and_android(self):

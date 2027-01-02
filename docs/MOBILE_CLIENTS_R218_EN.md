@@ -4,6 +4,8 @@ Use a trusted HTTPS server origin. Log in using the existing server account and 
 
 r665 verifies executable architectures when creating the console archives and again before TestFlight export. Require exactly arm64 on iOS and both arm64 and x86_64 on Mac. If verification fails, wait for a successful rebuild. Never reuse the TestFlight request from r664.
 
+r666 requests XML from codesign when inspecting the Mac console. The signed entitlements must enable only the sandbox and outbound client access. Use only the request associated with the commit that passed the entire console workflow.
+
 ## Build and internal testing
 
 The console build workflow checks the Xcode 27 SDK, iOS 16+ device and simulator apps, a native sandboxed macOS 13+ app for Intel and Apple Silicon, and Android 8+ packages. Use XcodeGen after running `xcrun swift mobile/ios/icons.swift` from the repository root. See the [Italian guide](MOBILE_CLIENTS_R218_IT.md) for commands and detailed iPhone instructions.

@@ -62,8 +62,14 @@ def verify(archive, platform, build):
         if data.get("LSApplicationCategoryType") != "public.app-category.utilities":
             raise ValueError("Wrong Mac app category")
         subprocess.run(["/usr/bin/codesign", "--verify", "--strict", app], check=True, env=safe)
-        raw = subprocess.check_output(["/usr/bin/codesign", "-d", "--entitlements", "-", app], env=safe)
-        if plistlib.loads(raw) != ENTITLEMENTS:
+        # Request a machine-readable plist explicitly. The display default can be human-readable.
+        raw = subprocess.check_output(["/usr/bin/codesign", "-d", "--entitlements", "-", "--xml", app], env=safe)
+        try:
+            entitlements = plistlib.loads(raw, fmt=plistlib.FMT_XML)
+        except Exception as exc:
+            raise ValueError("Unreadable Mac sandbox entitlement XML") from exc
+        if (not isinstance(entitlements, dict) or entitlements.keys() != ENTITLEMENTS.keys()
+                or any(entitlements[k] is not enabled for k, enabled in ENTITLEMENTS.items())):
             raise ValueError("Mac sandbox entitlements differ")
     elif set(data.get("UIDeviceFamily", [])) != {1, 2}:
         raise ValueError("Expected iPhone and iPad")

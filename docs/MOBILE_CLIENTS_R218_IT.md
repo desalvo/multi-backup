@@ -10,6 +10,8 @@ La console visualizza la pagina iniziale del server Rust. I lavori, i plugin e l
 
 La r665 controlla le architetture degli eseguibili sia alla creazione degli archivi sia prima dell’invio a TestFlight. Sono obbligatori arm64 per iPhone e iPad ed entrambe le architetture arm64 e x86_64 per Mac. Se la verifica fallisce, attendere una nuova compilazione riuscita. Non riutilizzare la richiesta TestFlight della r664.
 
+La r666 richiede a codesign i permessi della console Mac in formato XML. La firma deve consentire solo la sandbox e le connessioni in uscita. Per la prova interna usare sempre la richiesta del commit che ha superato la verifica completa della console.
+
 ## Attivazione da iPhone
 
 1. In Safari apri [Identificatori Apple](https://developer.apple.com/account/resources/identifiers/list) e registra l’App ID esplicito `eu.desalvo.multibackup.mobile` se manca. In [App Store Connect](https://appstoreconnect.apple.com/apps) crea una sola scheda Multi Backup per iOS e macOS con quello stesso ID e uno SKU univoco. Aggiungi un gruppo di tester interni in TestFlight.
