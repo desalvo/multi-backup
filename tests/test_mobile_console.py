@@ -208,6 +208,70 @@ class Console(unittest.TestCase):
         with patch("subprocess.check_output", side_effect=OSError), self.assertRaises(OSError):
             ARC["verify_slices"](binary, "mac", {})
 
+    def test_native_welcome_is_offline_and_uses_local_art(self):
+        photo = (ROOT / "mobile/welcome.jpg").read_bytes()
+        self.assertTrue(photo.startswith(b"\xff\xd8\xff") and photo.endswith(b"\xff\xd9"))
+        self.assertEqual(hashlib.sha256(photo).hexdigest(),
+                         "91b2ab77fca2f78e6653925eee0d397b4e2259fa0a934b424f709c13b37e2687")
+        ios = (IOS / "App/WelcomeView.swift").read_text()
+        android = ROOT / "mobile/android/app"
+        java = android / "src/main/java/eu/desalvo/multibackup/mobile"
+        welcome = (java / "Welcome.java").read_text()
+        self.assertIn("mobile/welcome.jpg", (IOS / "icons.swift").read_text())
+        self.assertIn("../welcome.jpg", (android / "build.gradle").read_text())
+        self.assertIn('Image("ServerRoom")', ios)
+        self.assertIn("R.drawable.welcome", welcome)
+        for screen in (ios, welcome):
+            for control in ("Guida rapida", "Quick guide", "Informazioni", "About Multi Backup",
+                            "Server address", "Indirizzo del server", "welcomeLanguage", "ScrollView"):
+                self.assertIn(control, screen)
+            for unsafe in ("URLSession", "loadUrl(", "loadRequest(", "HttpURLConnection", "AsyncImage(",
+                           "startActivity(", "putString(SERVER", "addJavascriptInterface(", "http://"):
+                self.assertNotIn(unsafe, screen)
+        self.assertIn("canonicalOrigin(input)", (IOS / "App/MultiBackupApp.swift").read_text())
+        self.assertIn("origin = normalizeOrigin(input)", (java / "MainActivity.java").read_text())
+        self.assertIn("address.setSaveEnabled(false)", welcome)
+        self.assertNotIn("@AppStorage(\"address", ios)
+
+    def test_welcome_check_uses_clean_simulators(self):
+        select = runpy.run_path(str(ROOT / "mobile/checks/welcome-ios.py"))["select"]
+        key = "com.apple.CoreSimulator.SimRuntime.iOS-27-1"
+        kind = "com.apple.CoreSimulator.SimDeviceType.iPhone-17"
+        phone = dict(isAvailable=True, deviceTypeIdentifier=kind)
+        self.assertEqual(select({key: [phone]}, "iPhone"), (kind, key))
+        for devices, name in (({}, "iPhone"), ({key: [phone]}, "iPad"),
+                              ({key: [dict(phone, isAvailable=False)]}, "iPhone"),
+                              ({key.replace("27", "26"): [phone]}, "iPhone")):
+            with self.assertRaises(RuntimeError):
+                select(devices, name)
+        flow = (ROOT / ".github/workflows/mobile-unsigned-preview.yml").read_text()
+        self.assertIn("mobile/checks/welcome-ios.py", flow)
+        self.assertIn("mobile/checks/welcome-android.sh", flow)
+        self.assertNotIn("welcome-check", (ROOT / ".github/workflows/mobile-testflight.yml").read_text())
+
+    def test_console_export_declarations_in_source(self):
+        project = (IOS / "project.yml").read_text()
+        for target, path in (("MultiBackupMobile", "App/Info.plist"), ("MultiBackupMac", "Mac/Info.plist")):
+            with self.subTest(target=target):
+                spec = project.split("  " + target + ":", 1)[1].split("    scheme:", 1)[0]
+                self.assertIn("INFOPLIST_FILE: " + path, spec)
+                info = plistlib.loads((IOS / path).read_bytes())
+                self.assertIs(info.get("ITSAppUsesNonExemptEncryption"), False)
+                self.assertNotIn("ITSEncryptionExportComplianceCode", info)
+
+    def check_export_errors(self, root, platform, path, data):
+        key = "ITSAppUsesNonExemptEncryption"
+        missing = data.copy()
+        del missing[key]
+        invalid = [missing, dict(data, ITSEncryptionExportComplianceCode="stale")]
+        invalid.extend({**data, key: value} for value in (True, 0, "NO", "false"))
+        for props in invalid:
+            with self.subTest(platform=platform, value=props.get(key)):
+                path.write_bytes(plistlib.dumps(props, fmt=plistlib.FMT_BINARY))
+                with self.assertRaisesRegex(ValueError, "console encryption"):
+                    ARC["verify"](root, platform, "663.1")
+        path.write_bytes(plistlib.dumps(data))
+
     @patch("subprocess.check_output", return_value="arm64\n")
     def test_check_archive_device_identity(self, lipo):
         with tempfile.TemporaryDirectory() as dest:
@@ -220,13 +284,15 @@ class Console(unittest.TestCase):
                 data, ApplicationPath="Applications/" + app.name))))
             data.update(CFBundleExecutable="MultiBackupMobile", CFBundlePackageType="APPL",
                         CFBundleSupportedPlatforms=["iPhoneOS"], DTSDKName="iphoneos27.1", DTXcode="2710",
-                        UIDeviceFamily=[1, 2], NSLocalNetworkUsageDescription="local")
+                        UIDeviceFamily=[1, 2], NSLocalNetworkUsageDescription="local",
+                        ITSAppUsesNonExemptEncryption=False)
             (app / "PrivacyInfo.xcprivacy").write_bytes((IOS / "App/PrivacyInfo.xcprivacy").read_bytes())
             for file in ("Assets.car", "MultiBackupMobile"):
                 (app / file).write_bytes(b"fixture")
             (app / "Info.plist").write_bytes(plistlib.dumps(data))
             ARC["verify"](root, "ios", "663.1")
             self.assertEqual(lipo.call_args.args[0][-1], app / "MultiBackupMobile")
+            self.check_export_errors(root, "ios", app / "Info.plist", data)
             for override in [dict(CFBundleIdentifier="other"), dict(DTSDKName="iphoneos26.5"),
                              dict(UIDeviceFamily=[1]), dict(CFBundleVersion="662.1"), dict(DTXcode="2600")]:
                 (app / "Info.plist").write_bytes(plistlib.dumps(dict(data, **override)))
@@ -312,7 +378,8 @@ class Console(unittest.TestCase):
                 common, ApplicationPath="Applications/" + app.name))))
             data = dict(common, CFBundleExecutable="MultiBackupMac", CFBundlePackageType="APPL",
                         CFBundleSupportedPlatforms=["MacOSX"], DTSDKName="macosx27.1", DTXcode="2710",
-                        LSApplicationCategoryType="public.app-category.utilities", NSLocalNetworkUsageDescription="local")
+                        LSApplicationCategoryType="public.app-category.utilities", NSLocalNetworkUsageDescription="local",
+                        ITSAppUsesNonExemptEncryption=False)
             (contents / "Info.plist").write_bytes(plistlib.dumps(data))
             with patch.dict(os.environ, GH_TOKEN="fixture", ASC_PRIVATE_KEY_BASE64="fixture"), \
                     patch("subprocess.run") as verify, patch("subprocess.check_output") as inspect:
@@ -326,6 +393,8 @@ class Console(unittest.TestCase):
                 self.assertEqual(inspect.call_args.args[0],
                                  ["/usr/bin/codesign", "-d", "--entitlements", "-", "--xml", app])
                 sandbox = "com.apple.security.app-sandbox"
+                inspect.side_effect = ["arm64 x86_64", plistlib.dumps(ARC["ENTITLEMENTS"])] * 6
+                self.check_export_errors(root, "mac", contents / "Info.plist", data)
                 for bad in [b"", b"[Dict]\n[Key] com.apple.security.app-sandbox\n[Bool] true",
                             b"<plist><dict>", plistlib.dumps(ARC["ENTITLEMENTS"], fmt=plistlib.FMT_BINARY),
                             plistlib.dumps([sandbox]), plistlib.dumps({sandbox: True}),

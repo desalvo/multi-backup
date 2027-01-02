@@ -100,6 +100,17 @@ jobs:
           path: mobile-artifacts/
           retention-days: 14
           if-no-files-found: error
+      - name: Capture the android welcome screen on clean devices
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[welcome-check]')
+        timeout-minutes: 18
+        run: bash mobile/checks/welcome-android.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[welcome-check]')
+        with:
+          name: welcome-android
+          path: welcome-android/
+          retention-days: 7
+          if-no-files-found: error
 
   ios-ipados-unsigned:
     runs-on: xcode-27
@@ -158,5 +169,16 @@ jobs:
         with:
           name: console-archives-${{ github.run_attempt }}
           path: ${{ runner.temp }}/console/console.zip
+          retention-days: 7
+          if-no-files-found: error
+      - name: Capture the apple welcome screen on clean devices
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[welcome-check]')
+        timeout-minutes: 18
+        run: python3 -I mobile/checks/welcome-ios.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[welcome-check]')
+        with:
+          name: welcome-apple
+          path: welcome-apple/
           retention-days: 7
           if-no-files-found: error

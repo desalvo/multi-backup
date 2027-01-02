@@ -62,7 +62,7 @@ TEXT = {
         "platforms": [
             ("Desktop", "Windows x64, macOS Apple Silicon / Intel, Linux"),
             ("Server", "Linux, Docker / Podman, Kubernetes, Proxmox LXC Debian 12/13; OpenShift / OKD in anteprima"),
-            ("Accesso remoto", "Browser responsive, client iOS / iPadOS e Android in anteprima"),
+            ("Accesso remoto", "Browser, app iOS / iPadOS e Android con guida offline in anteprima"),
         ],
         "connect_title": "Un catalogo per infrastrutture reali",
         "connect": [
@@ -97,7 +97,7 @@ TEXT = {
         "platforms": [
             ("Desktop", "Windows x64, macOS Apple Silicon / Intel, Linux"),
             ("Server", "Linux, Docker / Podman, Kubernetes, Proxmox LXC Debian 12/13; OpenShift / OKD preview"),
-            ("Remote access", "Responsive browser, iOS / iPadOS and Android clients in preview"),
+            ("Remote access", "Browser, iOS / iPadOS and Android apps with offline guide in preview"),
         ],
         "connect_title": "A catalogue for real infrastructure",
         "connect": [

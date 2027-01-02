@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "r669, indirizzo del server e ingressi della verifica degli archivi.",
+      "rationale": "Per 6.1 e 6.1.6 le due schermate inoltrano l'indirizzo ai validatori nativi prima del salvataggio. Ho controllato il percorso Swift e ripetuto 30 verifiche sui metodi Java con un tipo Uri simulato. Fra i rifiuti figurano credenziali, query, frammenti, percorsi e porte fuori intervallo. Per 6.1.3, 7.5 e 7.5.9 ho ripetuto i rifiuti di DTD ed entità libvirt negli interpreti isolati e provato le proprietà Apple in XML e binario. Per 6.1.7 ho rieseguito i test di separazione tra istruzioni SQL e dati Proxmox.",
+      "required": "Ripetere le verifiche di inserimento e incolla nei sistemi nativi, compreso il cambio di lingua quando il campo contiene dati non validi.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "mobile/ios/archive.py",
+        "tests/test_mobile_console.py",
+        "tests/test_libvirt_xml_security.py",
+        "tests/test_ha_proxmox_vm.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "r669, separazione tra configurazione locale, sessione e autorità del server.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 guida e informazioni locali non aprono la console né effettuano il login. WebKit conserva la sessione in memoria. Android segnala la possibile persistenza e rimuove cookie e dati WebView al cambio di server. Per 6.2 e 6.2.1.3 ho riesaminato il controllo per proprietario e sito, il rifiuto del ripristino per il lettore e il test di revoca tra repliche. Il flusso di cattura non avvia la procedura di invio TestFlight.",
+      "required": "Controllare il cambio di server su dispositivi nativi e la revoca nella CI PostgreSQL dedicata. L'invio richiede un'autorizzazione separata.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "rust-server/src/security.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        ".github/workflows/mobile-testflight.yml"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "r669, riduzione dei dati persistenti e dei privilegi nelle prove.",
+      "rationale": "Per 5.2.3 e 5.7 le acquisizioni usano job senza credenziali di distribuzione. L'eventuale accesso a KVM è circoscritto all'utente del runner Linux ospitato con ripristino della lista di accesso all'uscita. Per 5.8, 5.8.1 e 6.3.4 sono memorizzate la lingua e l'origine convalidata. La bozza resta nello stato locale e su Android sono disabilitati salvataggio del campo e compilazione automatica. Nel profilo GitHub pubblico il token è ancora separato da Git e LFS.",
+      "required": "Confermare sul runner effettivo il ripristino dei permessi KVM. I test simulati non hanno richiesto l'accesso a un dispositivo KVM.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "rust/plugins/github/src/github_native.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "r669, dichiarazioni di cifratura delle console Apple e protezione del trasporto.",
+      "rationale": "Per 5.8 e 5.8.6 entrambe le Info.plist dichiarano ITSAppUsesNonExemptEncryption come falso booleano. In 52 casi indipendenti sui due archivi in XML e binario il controllo ha ammesso soltanto il valore esatto senza codice alternativo. Ho verificato la ripetizione del controllo dopo l'estrazione. Per 6.3 e 6.3.1 la console usa HTTPS di sistema. Ho ripetuto fuori rete i rifiuti di un certificato autofirmato nel client di aggiornamento e di un destinatario age errato nel vault. Il controllo della sequenza agente resta invariato.",
+      "required": "Confermare i metadati dei pacchetti compilati e riesaminare la dichiarazione se cambiano le librerie crittografiche. Le build già inviate e le valutazioni Apple restano separate.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/App/Info.plist",
+        "mobile/ios/Mac/Info.plist",
+        "mobile/ios/project.yml",
+        "mobile/ios/archive.py",
+        "mobile/ios/testflight.py",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "tests/test_mobile_console.py",
+        "rust/src/agent_protocol.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "r669, file locali e ciclo di vita delle catture dei dispositivi.",
+      "rationale": "Per 5.6 e 6.1 lo script Apple firma una copia privata del simulatore e seleziona modelli compatibili. Il comando Android usa il pacchetto di anteprima e un AVD nuovo. Per 6.4, 6.4.5 e 6.4.6 in otto simulazioni Apple e nove Android ho verificato i percorsi di uscita, il rifiuto di condizioni inattese e la pulizia anche dopo errori. La copia originale Apple resta intatta. Restano i test di estrazione senza link e di rifiuto delle destinazioni esistenti.",
+      "required": "Verificare il rilascio delle risorse sui runner nativi e mantenere la prova NTFS specifica del recupero. L'arresto forzato dell'intero runner non è stato simulato.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/checks/welcome-ios.py",
+        "mobile/checks/welcome-android.sh",
+        "mobile/ios/icons.swift",
+        "mobile/ios/testflight.py",
+        "tests/test_mobile_console.py",
+        "tests/test_windows_unix.py",
+        "rust/src/archive.rs"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "r669, riservatezza della schermata iniziale e delle immagini di prova.",
+      "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 il testo di errore non riporta l'indirizzo incollato. La grafica è un JPEG incluso localmente, con impronta controllata e senza metadati EXIF. Per 6.6, 6.6.1 e 6.6.2 le prove partono senza account e non inseriscono dati privati. Gli artefatti delle schermate raccolgono PNG e identificativo della sorgente per sette giorni. Log dell'emulatore e descrizione XML restano fuori dalle directory caricate.",
+      "required": "Ispezionare visivamente le catture reali dei tre dispositivi prima di riutilizzarle. La dimensione dell'immagine e la presenza del processo non provano il contenuto mostrato.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "docs/PHOTO_CREDITS.md",
+        "mobile/checks/welcome-ios.py",
+        "mobile/checks/welcome-android.sh",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "tests/test_confidential_artifacts.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "r669, tipi delle proprietà e limiti delle prove grafiche.",
+      "rationale": "Per 5.5 e 5.3.5 ho controllato la selezione degli SDK, i numeri di build e la verifica dei tipi. Per 6.5 e 6.5.5 il valore numerico zero viene respinto anche se in Python è uguale a False. La dimensione dell'immagine locale è 1536 per 1024. Per 6.4.4 i passaggi di acquisizione durano al massimo 18 minuti ciascuno, con limiti sulle chiamate simctl e sull'attesa di avvio Android. Restano invariati l'ABI dei plugin e il limite delle ricevute.",
+      "required": "Misurare tempi e memoria sui dispositivi reali, compreso il cambio ripetuto della lingua. Verificare che gli emulatori terminino entro il limite della CI.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/archive.py",
+        "tests/test_mobile_console.py",
+        "tests/test_xcode_27.py",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "mobile/welcome.jpg",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "rust/src/dynamic_plugins.rs"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "r669, confine fra interfaccia e operazioni sui dati.",
+      "rationale": "Per 5.1, 5.2.6 e 5.8.6 la schermata iniziale e i relativi comandi di prova non aggiungono ruoli, percorsi di scrittura nei depositi o nuove operazioni TestFlight. Per 6.1, 6.3, 6.4 e 6.4.5 ho creato e verificato un TAR sintetico e ricostruito la copia Git in una nuova directory tramite ZIP in memoria. Dopo tentativi duplicati e percorso illecito ho verificato contenuti e inode di origine, archivio e prima copia. La protezione del ripristino concorrente resta invariata.",
+      "required": "Confermare la CI del ramo e il recupero isolato sul sistema previsto. Il giudizio interno non autorizza nuovi invii ad Apple, pubblicazioni o promozioni di ruoli.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        ".github/workflows/mobile-testflight.yml",
+        "scripts/ci/native-recovery-archive.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_verify_lab_pair.py",
+        "rust/src/archive.rs"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

@@ -1,5 +1,15 @@
 # Multi Backup - portable project handoff
 
+## r669 · MB-17 · [Console / TestFlight](https://github.com/desalvo/multi-backup/actions/runs/53283887625/job/165028651919)
+
+r669 adds an offline welcome screen for iPhone, iPad and Android with original server artwork, a language selector, a connection guide and local version details. Both Apple console archives must declare exempt encryption as a Boolean.
+
+La r669 introduce su iPhone, iPad e Android una pagina iniziale con immagine originale, selettore della lingua, guida alla connessione e versione disponibili offline. Verifica la dichiarazione di crittografia esente nei due archivi della console Apple.
+
+The r668 console, native and documentation runs passed. Protected TestFlight attempt 2 uploaded only Mac 676.1. Apple processing remains unverified. iOS 675.1 retains its separate export questionnaire. The 22 mobile and 2 Xcode checks passed locally. Run branch CI and inspect the clean device captures on r669. No new upload.
+
+Il 2 gennaio 2027 alle 12:12 italiane Xcode ha completato il caricamento della sola console Mac 676.1. Il secondo tentativo ha superato il punto in cui compariva il codice 70. Rimane da verificare l’elaborazione Apple. Completare separatamente il questionario di iOS 675.1 se ancora presente. Su r669 controllare le immagini di prova e la CI senza richiedere un altro invio.
+
 ## r668 · MB-17 · [TestFlight Mac](https://github.com/desalvo/multi-backup/actions/runs/53236613854/job/164934441323)
 
 r668 restores the Mac app permissions during private TestFlight extraction and verifies both extracted archives on the Mac runner. The recovery commit permits only a single macOS export.

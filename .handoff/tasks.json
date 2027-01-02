@@ -958,8 +958,23 @@
   {
     "id": "MB-17",
     "status": "in_progress",
-    "title": "Confirm Mac-only TestFlight export and processing after iOS 675.1 upload. Verify physical devices and Android installation.",
+    "title": "Verify mobile welcome layouts and Apple export metadata. Check Apple processing of Mac 676.1 and iOS 675.1, then test on physical devices.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/9c0003c1cd21cf1d0e3ee541dabd52596c5d427a",
+      "https://github.com/desalvo/multi-backup/actions/runs/53283887654",
+      "https://github.com/desalvo/multi-backup/actions/runs/53283887682",
+      "https://github.com/desalvo/multi-backup/actions/runs/53283887624",
+      "https://github.com/desalvo/multi-backup/actions/runs/53283887625/job/165028651919",
+      "mobile/ios/App/WelcomeView.swift",
+      "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+      "mobile/welcome.jpg",
+      "mobile/checks/welcome-android.sh",
+      "mobile/checks/welcome-ios.py",
+      "mobile/ios/App/Info.plist",
+      "mobile/ios/Mac/Info.plist",
+      "mobile/ios/archive.py",
+      ".github/workflows/mobile-unsigned-preview.yml",
+      "tests/test_mobile_console.py",
       "https://github.com/desalvo/multi-backup/commit/42eea57eda2c85b460ae38344173c72d713243df",
       "https://github.com/desalvo/multi-backup/actions/runs/53236613833",
       "https://github.com/desalvo/multi-backup/actions/runs/53236613893",
@@ -967,10 +982,8 @@
       "mobile/ios/testflight.py",
       "mobile/ios/archive.sh",
       ".github/workflows/mobile-testflight.yml",
-      "tests/test_mobile_console.py",
       "https://github.com/desalvo/multi-backup/commit/92dac14a6f373b3ab8edce39db698a5c92200570",
       "https://github.com/desalvo/multi-backup/actions/runs/53235140927/job/164857266245",
-      "mobile/ios/archive.py",
       "docs/MOBILE_CLIENTS_R218_IT.md",
       "docs/MOBILE_CLIENTS_R218_EN.md",
       "https://github.com/desalvo/multi-backup/commit/b264024b453ebd85cd1dc26042171c04c3c30e91",
@@ -978,16 +991,13 @@
       "mobile/ios/.gitignore",
       "mobile/ios/App/PrivacyInfo.xcprivacy",
       "mobile/ios/Mac/Console.entitlements",
-      "mobile/ios/Mac/Info.plist",
       "mobile/ios/icons.swift",
       "mobile/README.md",
       "mobile/android/app/build.gradle",
       "mobile/android/app/src/main/AndroidManifest.xml",
       "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
-      "mobile/ios/App/Info.plist",
       "mobile/ios/App/MultiBackupApp.swift",
-      "mobile/ios/project.yml",
-      ".github/workflows/mobile-unsigned-preview.yml"
+      "mobile/ios/project.yml"
     ]
   }
 ]

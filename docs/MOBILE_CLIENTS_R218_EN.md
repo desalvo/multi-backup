@@ -6,9 +6,17 @@ r665 verifies executable architectures when creating the console archives and ag
 
 r666 requests XML from codesign when inspecting the Mac console. The signed entitlements must enable only the sandbox and outbound client access. Use only the request associated with the commit that passed the entire console workflow.
 
-## Mac recovery
+## First connection on iPhone, iPad and Android
 
-iOS 675.1 was already uploaded. For r668 wait for both the console and native checks. Use only `mac-RUN_ID-2` with the new **Multi Backup internal TestFlight** run ID. Confirm that the plan ends in `/mac`. A push marked `[testflight-mac-only]` rejects both iOS and combined requests before and after approval. Both archives are built and verified in CI. Only macOS is sent to Apple. Check the new Mac build separately in App Store Connect. If export fails, check Apple processing and the sanitized ITMS code or category before retrying. Keep raw Xcode logs private.
+Choose IT, EN or the device language in the upper corner. The choice applies to setup. The server console keeps its own language. Open **Quick guide** for an example address or **About Multi Backup** for version, build and local storage details. Both work before login and offline. On wider screens the form appears beside the artwork.
+
+Enter the HTTPS origin, for example `https://backup.example.org:8443`. Tap **Connect** or use the keyboard action. Enter credentials only in the console. Sign out before switching servers.
+
+## Apple export declaration and previous uploads
+
+From r669 both Apple console targets set the Boolean `ITSAppUsesNonExemptEncryption` to false. The console uses system HTTPS through WebKit. Backup encryption happens on the server. CI verifies the built and extracted property lists. Review [Apple’s guidance](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations) when changing cryptographic code or libraries.
+
+The change affects future builds. Complete the questionnaire for iOS 675.1 separately if requested. [Attempt 2 on r668](https://github.com/desalvo/multi-backup/actions/runs/53283887625/job/165028651919) uploaded only Mac 676.1. Check Apple processing for each platform under TestFlight build uploads. Do not retry an upload to update the design or metadata without fresh authorization. Use `[testflight-mac-only]` only for Mac recovery commits.
 
 ## Build and internal testing
 

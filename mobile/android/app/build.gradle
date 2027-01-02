@@ -3,9 +3,9 @@ plugins {
 }
 def iconResources = layout.buildDirectory.dir('generated/mobileIcons')
 def generateIcons = tasks.register('generateMobileIcons', Sync) {
-    from rootProject.file('../../assets/icon-512.png')
+    from(rootProject.file('../../assets/icon-512.png')) { rename { 'multi_backup_icon.png' } }
+    from rootProject.file('../welcome.jpg')
     into iconResources.map { it.dir('drawable-nodpi') }
-    rename { 'multi_backup_icon.png' }
 }
 android {
     sourceSets.main.res.srcDir(iconResources)

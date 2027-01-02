@@ -17,7 +17,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.net.URI;
@@ -71,8 +70,8 @@ public final class MainActivity extends Activity {
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setBackgroundColor(Color.rgb(8, 23, 49));
         layout.setOnApplyWindowInsetsListener((view, insets) -> {
-            view.setPadding(12 + insets.getSystemWindowInsetLeft(), 12 + insets.getSystemWindowInsetTop(),
-                    12 + insets.getSystemWindowInsetRight(), 12 + insets.getSystemWindowInsetBottom());
+            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets;
         });
         setContentView(layout);
@@ -81,39 +80,15 @@ public final class MainActivity extends Activity {
 
     private void showSetup() {
         LinearLayout layout = container();
-        TextView heading = new TextView(this);
-        heading.setText("Multi Backup · Server remoto");
-        heading.setTextSize(24);
-        heading.setTextColor(Color.WHITE);
-        layout.addView(heading);
-        TextView help = new TextView(this);
-        help.setText("Inserisci l'indirizzo HTTPS del server. Nessuna chiave di backup viene memorizzata sul dispositivo.");
-        help.setTextColor(Color.WHITE);
-        help.setPadding(0, 12, 0, 12);
-        layout.addView(help);
-        EditText address = new EditText(this);
-        address.setSingleLine(true);
-        address.setText("https://");
-        address.setTextColor(Color.WHITE);
-        address.setHintTextColor(Color.LTGRAY);
-        address.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        address.setSelection(address.getText().length());
-        layout.addView(address);
-        TextView error = new TextView(this);
-        error.setTextColor(Color.rgb(255, 181, 181));
-        layout.addView(error);
-        Button connect = new Button(this);
-        connect.setText("Connetti");
-        layout.addView(connect);
-        connect.setOnClickListener(view -> {
+        new Welcome(this, getSharedPreferences(PREFS, MODE_PRIVATE)).show(layout, input -> {
             try {
-                String target = normalizeOrigin(address.getText().toString());
-                origin = target;
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(SERVER, target).apply();
-                showConsole();
-            } catch (URISyntaxException ex) {
-                error.setText("Usa esclusivamente https://nome-server[:porta], senza percorsi o credenziali.");
+                origin = normalizeOrigin(input);
+            } catch (URISyntaxException invalid) {
+                return false;
             }
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(SERVER, origin).apply();
+            showConsole();
+            return true;
         });
     }
 
@@ -122,6 +97,9 @@ public final class MainActivity extends Activity {
         LinearLayout layout = container();
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        int inset = Math.round(16 * getResources().getDisplayMetrics().density);
+        bar.setPadding(inset, 0, inset, 0);
         TextView title = new TextView(this);
         title.setText("Multi Backup · Remoto");
         title.setTextColor(Color.WHITE);

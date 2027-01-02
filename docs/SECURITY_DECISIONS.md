@@ -1,5 +1,15 @@
 # Security decisions for 0.1.0 / Decisioni di sicurezza per la 0.1.0
 
+## r669 · MB-17 · [Console / TestFlight](https://github.com/desalvo/multi-backup/actions/runs/53283887625/job/165028651919)
+
+r669 adds an offline welcome screen for iPhone, iPad and Android with original server artwork, a language selector, a connection guide and local version details. Both Apple console archives must declare exempt encryption as a Boolean.
+
+La r669 introduce su iPhone, iPad e Android una pagina iniziale con immagine originale, selettore della lingua, guida alla connessione e versione disponibili offline. Verifica la dichiarazione di crittografia esente nei due archivi della console Apple.
+
+The native setup screen can receive a pasted URL containing credentials. Keep drafts in memory, reject credentials and non-HTTPS origins in the existing native validators and keep the guide and information local. Never store rejected input or load an external image. Only the approved origin and the welcome language are needed for setup. The console uses system WebKit HTTPS. The server handles backup keys and encryption. Reassess both Apple declarations before adding cryptographic code or dependencies. Reject missing, numeric, text, true or contradictory metadata in the extracted apps. Temporary simulator captures use fresh devices with no account, credentials or production sessions. The ad hoc signature applies to a private simulator copy only.
+
+La schermata accetta testo incollato che può contenere credenziali. Il controllo HTTPS precede il salvataggio e l’apertura della console. La guida e la grafica restano locali. La lingua riguarda solo la schermata iniziale. La dichiarazione si limita alle console Apple per Mac, iPhone e iPad. Riesaminarla quando cambiano le librerie o la cifratura del client. Usare dispositivi virtuali vuoti per le schermate. Sul runner Linux ospitato l’eventuale accesso a KVM è circoscritto all’utente della prova e la lista dei permessi viene ripristinata all’uscita. Nessuna credenziale TestFlight nei job della console.
+
 ## r668 · MB-17 · [TestFlight Mac](https://github.com/desalvo/multi-backup/actions/runs/53236613854/job/164934441323)
 
 r668 restores the Mac app permissions during private TestFlight extraction and verifies both extracted archives on the Mac runner. The recovery commit permits only a single macOS export.

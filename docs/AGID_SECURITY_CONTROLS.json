@@ -235,15 +235,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-a.json",
-        "record_sha256": "2ea31b76074f33dad17999aa1f46db94090930e9dd41d3a74715153a39610194",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Ho confrontato le guide italiana e inglese con la procedura di compilazione e di esportazione. La CI costruisce e ricontrolla entrambi gli archivi estratti. Sul commit contrassegnato per il recupero il titolare può selezionare soltanto Mac per un singolo invio nel tentativo autorizzato. La procedura evita un secondo caricamento della build iOS 675.1 già segnalata nel passaggio di consegne. Il codice lascia invariate le facoltà di server, agenti e moduli. Ho superato le 41 prove mappate."
+        "record": "docs/agid-evidence/r669-a.json",
+        "record_sha256": "e08fc5a6f92eca58bab7544f4b279f0db633d9efa859a2faf9f3f195d0810525",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Ho confrontato le guide bilingui con il flusso di accesso. L’amministratore fornisce l’origine HTTPS, la schermata iniziale offre istruzioni e informazioni locali e l’utente accede nella console. Il salvataggio del server segue la validazione nativa. La scelta della lingua resta separata dalla sessione del server. I due client Apple utilizzano WebKit e il codice esaminato delega al server il trattamento delle chiavi di backup. Il manutentore deve rivalutare i metadati di entrambi i client se cambia la cifratura. Restano invariati i ruoli di server e moduli. Superate 41 prove mappate."
       }
     },
     {
@@ -521,15 +530,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-a.json",
-        "record_sha256": "2ea31b76074f33dad17999aa1f46db94090930e9dd41d3a74715153a39610194",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Ho confrontato il delta da 42eea57 con l’impronta richiesta, la mappa dei paragrafi e l’indice delle pagine dell’allegato A. Ho verificato il rifiuto di una decisione con impronta o revisore diversi. Il piano lega SHA, CI della console, archivio, impronta, build e piattaforme. L’esportazione ricontrolla il piano e i vincoli dell’ambiente. In 80 combinazioni simulate di ambito, modalità, numero e tentativo ho verificato che il recupero Mac rifiuti invii combinati, richieste iOS e tentativi diversi. Superate 55 prove mappate."
+        "record": "docs/agid-evidence/r669-a.json",
+        "record_sha256": "e08fc5a6f92eca58bab7544f4b279f0db633d9efa859a2faf9f3f195d0810525",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Ho verificato il digest dei file, i riferimenti di pagina dell’allegato A, la conservazione dei candidati di evidenza precedenti e il rifiuto di decisioni con revisore o impronta errati. Le catture sono riservate ai push con il marcatore previsto. I due job dipendono dal controllo della console, hanno accesso in lettura ai contenuti e non ricevono credenziali TestFlight. Le cartelle delle catture includono SOURCE_SHA e hanno una conservazione prevista di sette giorni. Il workflow protetto di invio e il relativo script coincidono con r668. Superate 55 prove mappate."
       }
     },
     {
@@ -864,15 +882,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-a.json",
-        "record_sha256": "2ea31b76074f33dad17999aa1f46db94090930e9dd41d3a74715153a39610194",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Ho confrontato i tre rapporti r632 sulla protezione delle copie client, sulla revoca delle sessioni tra repliche server e sulle verifiche di integrità e autorizzazione dei moduli con il delta r668. La modifica riguarda la console Apple. Ho estratto uno ZIP sintetico tramite check-archive, verificando le due chiamate di controllo, i permessi del pacchetto Mac, la riservatezza dell’archivio e la rimozione della copia temporanea. Le regressioni respingono collegamenti, binari inattesi o privi di esecuzione, contenuti incoerenti e un piano cambiato. Superate 96 prove mappate, 19 prove mobili e due controlli Xcode locali."
+        "record": "docs/agid-evidence/r669-a.json",
+        "record_sha256": "e08fc5a6f92eca58bab7544f4b279f0db633d9efa859a2faf9f3f195d0810525",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Ho ricontrollato le tre analisi r632 sulla protezione delle copie e delle preferenze client, sulla revoca delle sessioni tra repliche server e sulle autorizzazioni dei moduli firmati. Il delta mobile lascia intatti questi ultimi due percorsi. Guida, immagini e dettagli di versione sono locali. In 96 combinazioni simulate fra i due archivi, XML e plist binari, ho verificato che ITSAppUsesNonExemptEncryption richieda il booleano falso e che qualsiasi presenza del codice di conformità contraddittorio interrompa il controllo. Cinque simulazioni del ciclo di cattura iOS hanno verificato l’uso della copia privata e l’eliminazione dei dispositivi anche dopo errori. Superate 96 prove mappate, 22 prove mobili e due controlli Xcode locali."
       }
     },
     {
@@ -1095,15 +1122,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-a.json",
-        "record_sha256": "2ea31b76074f33dad17999aa1f46db94090930e9dd41d3a74715153a39610194",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Ho simulato otto esportazioni fra i due sistemi, includendo successo, codice 70, timeout ed errore di sistema. La chiave temporanea è privata e viene rimossa in tutti i casi. La maschera 022 riguarda soltanto il processo Mac, con area temporanea 0700. Le prove con dati fittizi escludono chiave e token dall’ambiente del processo e il contenuto diagnostico grezzo dagli errori di esportazione. Il codice 70 osservato in precedenza non identifica la causa. I due manifesti mantengono Pillow da 13.0.0 fino alla versione 14 esclusa. La ricerca locale di uso diretto di ImageMath è negativa. Superate le 18 prove mappate."
+        "record": "docs/agid-evidence/r669-a.json",
+        "record_sha256": "e08fc5a6f92eca58bab7544f4b279f0db633d9efa859a2faf9f3f195d0810525",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Ho verificato che i testi in modifica restano nello stato della vista e che gli indirizzi con credenziali o percorsi non ammessi vengono respinti prima di aggiornare le preferenze del server. Su Android il campo disabilita salvataggio dello stato e compilazione automatica. Il nuovo JPEG è locale. Entrambi i manifesti Python e il criterio di audit coincidono con r668. La ricerca di uso diretto di ImageMath ha dato esito negativo. Le 18 verifiche mappate coprono cambi di versione, nuovo avviso, correzione, contesto e scadenza. La deroga MB-58 è circoscritta al suo ramo di laboratorio."
       }
     },
     {
@@ -1388,15 +1424,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-a.json",
-        "record_sha256": "2ea31b76074f33dad17999aa1f46db94090930e9dd41d3a74715153a39610194",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Ho confrontato con r666 i tre lockfile, i due indici degli archivi e dei componenti, il progetto iOS e la configurazione Android. Le 555 dipendenze Rust esterne distinte corrispondono alle impronte registrate. L’indice delle 16 wheel comprende versioni compatibili con le dipendenze dirette dei due manifesti. Ho controllato i riferimenti ad age e age-keygen per le due architetture Mac. La procedura verifica lunghezza e digest prima dell’estrazione. Dopo il ripristino dei permessi restano i controlli di build, SDK, architetture, manifesto privacy, firma e diritti sandbox. Sono riuscite le 149 prove mappate, comprese le verifiche di inventario dei componenti e delle immagini."
+        "record": "docs/agid-evidence/r669-a.json",
+        "record_sha256": "e08fc5a6f92eca58bab7544f4b279f0db633d9efa859a2faf9f3f195d0810525",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Ho verificato la corrispondenza SHA-256 del JPEG di 245740 byte con il credito documentato e il test. Gradle lo copia tra le risorse Android e lo script Swift lo inserisce nel catalogo Apple. Ho confrontato i tre lockfile e i due indici degli archivi e dei componenti con r668. Le 555 dipendenze esterne Rust distinte corrispondono alle impronte registrate. Le 16 wheel comprendono versioni compatibili con le dipendenze dirette dei due manifesti. Restano i riferimenti ad age e age-keygen 1.4.0 per le due architetture Mac. Il progetto Apple non introduce librerie crittografiche per la schermata. Superate 149 prove mappate sugli inventari e sui pacchetti."
       }
     },
     {
@@ -1698,15 +1743,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-b.json",
-        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Per 6.1 e 6.1.6 il medesimo estrattore rifiuta nomi trasformati, elementi cifrati, link, collisioni di maiuscole e percorsi non canonici. La versione e la piattaforma di entrambe le app sono verificate dopo l'estrazione. Per 6.1.7 ho rieseguito i test di separazione tra istruzioni SQL e dati Proxmox. Per 6.1.3, 7.5 e 7.5.9 ho controllato la lettura XML delle autorizzazioni e ripetuto a parte gli otto casi libvirt con defusedxml incluso esplicitamente nel processo isolato. I casi DTD ed entità in UTF-8 e UTF-16 sono stati respinti."
+        "record": "docs/agid-evidence/r669-b.json",
+        "record_sha256": "db0a61768ac5884f7f1db4859dd9b7ac0660928d01666560782b218ce6f549ee",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Per 6.1 e 6.1.6 le due schermate inoltrano l'indirizzo ai validatori nativi prima del salvataggio. Ho controllato il percorso Swift e ripetuto 30 verifiche sui metodi Java con un tipo Uri simulato. Fra i rifiuti figurano credenziali, query, frammenti, percorsi e porte fuori intervallo. Per 6.1.3, 7.5 e 7.5.9 ho ripetuto i rifiuti di DTD ed entità libvirt negli interpreti isolati e provato le proprietà Apple in XML e binario. Per 6.1.7 ho rieseguito i test di separazione tra istruzioni SQL e dati Proxmox."
       }
     },
     {
@@ -2007,15 +2061,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-b.json",
-        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Per 5.7, 5.7.1 e 5.7.5 il marcatore nel commit vincola il workflow alla richiesta Mac per esecuzione e tentativo esatti. Ho simulato il flusso con i due archivi. Le richieste iOS, combinate o con identità approvata differente si fermano prima dell'invio. Il caso valido esegue un'unica esportazione Mac dopo aver ricontrollato l'ammissione. Per 6.2 e 6.2.1.3 restano distinti i permessi di ripristino sul server. Ho riesaminato il rifiuto del lettore, la separazione fra siti e il test di revoca tra repliche."
+        "record": "docs/agid-evidence/r669-b.json",
+        "record_sha256": "db0a61768ac5884f7f1db4859dd9b7ac0660928d01666560782b218ce6f549ee",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Per 5.7, 5.7.1 e 5.7.5 guida e informazioni locali non aprono la console né effettuano il login. WebKit conserva la sessione in memoria. Android segnala la possibile persistenza e rimuove cookie e dati WebView al cambio di server. Per 6.2 e 6.2.1.3 ho riesaminato il controllo per proprietario e sito, il rifiuto del ripristino per il lettore e il test di revoca tra repliche. Il flusso di cattura non avvia la procedura di invio TestFlight."
       }
     },
     {
@@ -2318,15 +2381,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-b.json",
-        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Per 5.2.3 e 5.7 il controllo dell'archivio in CI opera senza segreti. Ho verificato con valori fittizi che lipo, codesign e Xcode non ereditano il token GitHub o la chiave codificata. Per 5.8, 5.8.1 e 6.3.4 la chiave temporanea è creata in esclusiva a 0600 dopo le verifiche. La maschera 022 riguarda il solo sottoprocesso Mac con directory temporanea 0700. Ho verificato la pulizia dopo successo, errore e timeout simulati. Nel profilo pubblico GitHub il token rimane escluso da Git e LFS."
+        "record": "docs/agid-evidence/r669-b.json",
+        "record_sha256": "db0a61768ac5884f7f1db4859dd9b7ac0660928d01666560782b218ce6f549ee",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Per 5.2.3 e 5.7 le acquisizioni usano job senza credenziali di distribuzione. L'eventuale accesso a KVM è circoscritto all'utente del runner Linux ospitato con ripristino della lista di accesso all'uscita. Per 5.8, 5.8.1 e 6.3.4 sono memorizzate la lingua e l'origine convalidata. La bozza resta nello stato locale e su Android sono disabilitati salvataggio del campo e compilazione automatica. Nel profilo GitHub pubblico il token è ancora separato da Git e LFS."
       }
     },
     {
@@ -2628,15 +2700,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-b.json",
-        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Per 5.8 e 5.8.6 ho simulato impronta discordante, sorgente o identificativo dell'artefatto cambiati, architettura incompleta, firma rifiutata e permesso aggiuntivo. Nessun caso ha raggiunto l'esportazione. Il controllo della firma Mac segue il ripristino dei modi. Per 6.3 e 6.3.1 ho provato anche il rifiuto del trasporto arbitrario su entrambe le piattaforme, di un certificato autofirmato nel client di aggiornamento e del destinatario age errato nel vault. Restano i controlli sulla sequenza agente prima dell'accettazione."
+        "record": "docs/agid-evidence/r669-b.json",
+        "record_sha256": "db0a61768ac5884f7f1db4859dd9b7ac0660928d01666560782b218ce6f549ee",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Per 5.8 e 5.8.6 entrambe le Info.plist dichiarano ITSAppUsesNonExemptEncryption come falso booleano. In 52 casi indipendenti sui due archivi in XML e binario il controllo ha ammesso soltanto il valore esatto senza codice alternativo. Ho verificato la ripetizione del controllo dopo l'estrazione. Per 6.3 e 6.3.1 la console usa HTTPS di sistema. Ho ripetuto fuori rete i rifiuti di un certificato autofirmato nel client di aggiornamento e di un destinatario age errato nel vault. Il controllo della sequenza agente resta invariato."
       }
     },
     {
@@ -2919,15 +3000,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-b.json",
-        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Per 5.6 e 6.1 la radice temporanea, gli archivi esterni all'app e la copia iOS conservano le restrizioni. I modi 0755 per eseguibile e directory e 0644 per risorse sono ripristinati solo dentro l'app Mac. Per 6.4, 6.4.5 e 6.4.6 ho provato il rifiuto di link, alias fisici, eseguibili imprevisti e contenuto senza bit di esecuzione. La verifica precede i cambi di permessi e la creazione esclusiva impedisce di sostituire i file estratti."
+        "record": "docs/agid-evidence/r669-b.json",
+        "record_sha256": "db0a61768ac5884f7f1db4859dd9b7ac0660928d01666560782b218ce6f549ee",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Per 5.6 e 6.1 lo script Apple firma una copia privata del simulatore e seleziona modelli compatibili. Il comando Android usa il pacchetto di anteprima e un AVD nuovo. Per 6.4, 6.4.5 e 6.4.6 in otto simulazioni Apple e nove Android ho verificato i percorsi di uscita, il rifiuto di condizioni inattese e la pulizia anche dopo errori. La copia originale Apple resta intatta. Restano i test di estrazione senza link e di rifiuto delle destinazioni esistenti."
       }
     },
     {
@@ -3203,15 +3293,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-b.json",
-        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 ho simulato errore 70 e timeout con marcatori riservati. Il messaggio di errore non riporta comandi o testo libero di Xcode e il timeout invita a controllare lo stato prima di ritentare. Per 6.6, 6.6.1 e 6.6.2 ho verificato il limite di quattro codici ITMS di cinque cifre e cinque etichette fisse. I test sugli artefatti riservati sono riusciti."
+        "record": "docs/agid-evidence/r669-b.json",
+        "record_sha256": "db0a61768ac5884f7f1db4859dd9b7ac0660928d01666560782b218ce6f549ee",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 il testo di errore non riporta l'indirizzo incollato. La grafica è un JPEG incluso localmente, con impronta controllata e senza metadati EXIF. Per 6.6, 6.6.1 e 6.6.2 le prove partono senza account e non inseriscono dati privati. Gli artefatti delle schermate raccolgono PNG e identificativo della sorgente per sette giorni. Log dell'emulatore e descrizione XML restano fuori dalle directory caricate."
       }
     },
     {
@@ -3481,15 +3580,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-b.json",
-        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Per 5.5 e 5.3.5 ho ripetuto i controlli di build, SDK e architetture. Per 6.5 e 6.5.5 resta il limite di 256 MiB anche sul totale dichiarato dei file interni. Ho verificato che 4001 voci causano l'arresto prima della scrittura. Per 6.4.4 il processo Xcode ha una scadenza di 1200 secondi e non ritenta automaticamente. L'ABI dei plugin e il controllo della lunghezza della ricevuta restano invariati."
+        "record": "docs/agid-evidence/r669-b.json",
+        "record_sha256": "db0a61768ac5884f7f1db4859dd9b7ac0660928d01666560782b218ce6f549ee",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Per 5.5 e 5.3.5 ho controllato la selezione degli SDK, i numeri di build e la verifica dei tipi. Per 6.5 e 6.5.5 il valore numerico zero viene respinto anche se in Python è uguale a False. La dimensione dell'immagine locale è 1536 per 1024. Per 6.4.4 i passaggi di acquisizione durano al massimo 18 minuti ciascuno, con limiti sulle chiamate simctl e sull'attesa di avvio Android. Restano invariati l'ABI dei plugin e il limite delle ricevute."
       }
     },
     {
@@ -3872,15 +3980,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-b.json",
-        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Per 5.1, 5.2.6 e 5.8.6 il controllo tratta una copia temporanea dei due archivi. Il piano Mac esclude il reinvio iOS e non abilita operazioni sui dati degli utenti. Per 6.1, 6.3, 6.4 e 6.4.5 ho creato e verificato un TAR sintetico e ricostruito la copia Git in una nuova directory tramite ZIP in memoria. Dopo tentativi duplicati e un percorso illecito ho verificato inode e contenuti di origine, archivio e prima copia. Restano distinti i controlli di recupero operativo."
+        "record": "docs/agid-evidence/r669-b.json",
+        "record_sha256": "db0a61768ac5884f7f1db4859dd9b7ac0660928d01666560782b218ce6f549ee",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Per 5.1, 5.2.6 e 5.8.6 la schermata iniziale e i relativi comandi di prova non aggiungono ruoli, percorsi di scrittura nei depositi o nuove operazioni TestFlight. Per 6.1, 6.3, 6.4 e 6.4.5 ho creato e verificato un TAR sintetico e ricostruito la copia Git in una nuova directory tramite ZIP in memoria. Dopo tentativi duplicati e percorso illecito ho verificato contenuti e inode di origine, archivio e prima copia. La protezione del ripristino concorrente resta invariata."
       }
     },
     {
@@ -4144,15 +4261,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-c.json",
-        "record_sha256": "f6387c768a0720c71bffdf9d3cae374712d60592f94f79391da39bc5dea20bf1",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Ho verificato su un albero temporaneo che un eseguibile imprevisto interrompa il controllo prima di modificare i file. Il caso valido assegna 0755 al programma principale e 0644 a CodeResources dentro un archivio privato. Solo il processo Mac di esportazione usa la maschera 022. Il processo chiamante e quello iOS mantengono 077. Ho rieseguito i test di isolamento del database e riletto il vincolo di replay sincrono su mittenti distinti con TLS."
+        "record": "docs/agid-evidence/r669-c.json",
+        "record_sha256": "fc1edcedc11fb5072dee7d20c2098732dd99b1580ed1d0a07b8246f26957822b",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Lo script Android richiede un runner Linux ospitato, prepara una cartella privata, disattiva le istantanee e, se necessario, concede l’accesso KVM solo all’utente corrente e predispone il ripristino della lista di accesso all’uscita. Il controllo Apple crea simulatori nuovi. Ho simulato creazione, errore di avvio e chiusura controllando la chiamata di rimozione. Invariati i vincoli TLS e replay dei mittenti sincroni. Superate le prove Python di isolamento del database."
       }
     },
     {
@@ -4388,15 +4514,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-c.json",
-        "record_sha256": "f6387c768a0720c71bffdf9d3cae374712d60592f94f79391da39bc5dea20bf1",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Il marcatore [testflight-mac-only] del commit imposta il limite Mac. La richiesta richiede l’identificativo dell’esecuzione e il tentativo correnti. Ho verificato il rifiuto delle richieste iOS, combinate o riferite a un tentativo diverso. La piattaforma compare nell’identità riesaminata dopo l’approvazione. I comandi di esportazione simulati non ricevono i segreti nelle variabili di ambiente. Restano attive le regole del lettore isolato con selettori di pod e namespace e divieto di uscita. Superati i test della rete delle repliche."
+        "record": "docs/agid-evidence/r669-c.json",
+        "record_sha256": "fc1edcedc11fb5072dee7d20c2098732dd99b1580ed1d0a07b8246f26957822b",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Le schermate iniziali usano grafica, guida e informazioni locali. Ho seguito le chiamate ai validatori nativi che richiedono un’origine HTTPS prima di salvarla e aprire la console. L’app Android mantiene il rifiuto degli errori TLS. La CI delle schermate richiede il marcatore nel push e conserva il solo permesso di lettura dei contenuti. Non usa l’ambiente di firma TestFlight. Superate le verifiche di rete delle repliche. Il lettore isolato mantiene i selettori del gateway e il divieto di uscita."
       }
     },
     {
@@ -4657,15 +4792,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-c.json",
-        "record_sha256": "f6387c768a0720c71bffdf9d3cae374712d60592f94f79391da39bc5dea20bf1",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Il flusso confronta revisione, esecuzione riuscita, identificativo, dimensione e impronta del prodotto scaricato prima di estrarlo. La CI preparatoria riestrae lo ZIP interno. Entrambi i percorsi ricontrollano versione, piattaforma e architetture delle due app e, sul Mac, firma rigorosa e permessi della sandbox dopo la normalizzazione. Ho rieseguito le prove di alterazione del contenuto e di sostituzione del sorgente e riletto le condizioni di revoca, scadenza e regressione del catalogo. Superati 186 test Python, inclusa la suite SignPath con defusedxml disponibile localmente. Il controllo ad hoc precede la firma di distribuzione."
+        "record": "docs/agid-evidence/r669-c.json",
+        "record_sha256": "fc1edcedc11fb5072dee7d20c2098732dd99b1580ed1d0a07b8246f26957822b",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Ho riscontrato in entrambi i plist sorgente un’unica voce ITSAppUsesNonExemptEncryption di tipo booleano con valore falso e nessun ITSEncryptionExportComplianceCode. Il verificatore condiviso tra creazione ed estrazione rifiuta omissioni, valori numerici, testo, vero e codice aggiuntivo nei test per entrambe le piattaforme. Le console usano WebKit e il nuovo flusso non introduce librerie crittografiche. Ho simulato la firma ad hoc sulla copia privata del simulatore e verificato l’integrità dell’originale. Superati 189 test Python inclusi quelli di inventario, firma e provenienza. Invariati i limiti di revoca e regressione del catalogo."
       }
     },
     {
@@ -5019,15 +5163,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-c.json",
-        "record_sha256": "f6387c768a0720c71bffdf9d3cae374712d60592f94f79391da39bc5dea20bf1",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Il confine tra archivio CI e firma cloud è coperto da estrazione privata, apertura esclusiva, limiti di dimensione e rifiuto di collegamenti. Ho verificato che il cambio dell’identità al secondo controllo blocchi l’invio. Il recupero marcato limita il tentativo al Mac e non reinvia iOS. I permessi errati sono riproducibili, ma il codice 70 non ne dimostra il nesso con il precedente errore. Restano invariati i controlli contro scritture concorrenti e replica obsoleta nelle partizioni."
+        "record": "docs/agid-evidence/r669-c.json",
+        "record_sha256": "fc1edcedc11fb5072dee7d20c2098732dd99b1580ed1d0a07b8246f26957822b",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "Un indirizzo incollato può includere credenziali o assegnare la sessione al server sbagliato. I validatori separano origine e dati di accesso e rifiutano utente, password, query e frammento. I testi di errore non ripetono l’indirizzo. La risorsa incorporata è controllata tramite impronta. Le schermate contengono un riferimento alla revisione nella cartella di prova. Il controllo di processo e dimensione del PNG non garantisce il contenuto visivo. Restano separati i rischi di partizione e di dati obsoleti del server."
       }
     },
     {
@@ -5237,15 +5390,24 @@
         "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
         ".github/workflows/mobile-testflight.yml",
         "docs/MOBILE_CLIENTS_R218_EN.md",
-        "docs/MOBILE_CLIENTS_R218_IT.md"
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/welcome.jpg",
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        "docs/PHOTO_CREDITS.md",
+        "docs/DOCUMENTATION_REVISION",
+        "scripts/manual_content.py",
+        "scripts/build-brochure-r218.py"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r668-c.json",
-        "record_sha256": "f6387c768a0720c71bffdf9d3cae374712d60592f94f79391da39bc5dea20bf1",
-        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
-        "rationale": "Ho simulato successo, errore e timeout su entrambe le piattaforme. Ho osservato chiave a 0600, directory temporanea a 0700 e rimozione della chiave in tutti e sei i casi. Le eccezioni simulate escludono dati riservati e argomenti della riga di comando. La diagnostica limita a quattro i codici ITMS e a cinque le categorie. Gli archivi della console hanno una conservazione configurata di sette giorni. Restano invariati WebKit non persistente, rettifica dopo revoca e limiti di cancellazione per archivi protetti."
+        "record": "docs/agid-evidence/r669-c.json",
+        "record_sha256": "fc1edcedc11fb5072dee7d20c2098732dd99b1580ed1d0a07b8246f26957822b",
+        "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+        "rationale": "La bozza usa lo stato della vista Apple. Android disattiva salvataggio del campo e compilazione automatica. La configurazione conserva la lingua e l’origine validata. WebKit usa dati di sessione temporanei mentre la guida Android segnala la possibile persistenza della sessione WebView. Le catture partono da dispositivi virtuali nuovi. La procedura salva PNG e SHA nella cartella caricata per sette giorni, lasciando il file XML Android fuori dagli artefatti. Ho verificato la selezione dei file Apple in simulazione. Restano invariati titolarità, rettifica dopo revoca e vincoli di conservazione WORM."
       }
     }
   ]

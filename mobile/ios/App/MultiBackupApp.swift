@@ -26,8 +26,10 @@ struct MultiBackupApp: App {
 
 struct ServerConsoleView: View {
     @AppStorage("serverOrigin") private var origin = ""
+    #if os(macOS)
     @State private var entered = "https://"
     @State private var validationError = ""
+    #endif
 
     private func canonicalOrigin(_ input: String) -> String? {
         guard let url = URLComponents(string: input.trimmingCharacters(in: .whitespacesAndNewlines)),
@@ -46,57 +48,60 @@ struct ServerConsoleView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if origin.isEmpty || canonicalOrigin(origin) != origin {
-                    Form {
-                        Section("Connessione al server") {
-                            TextField("https://backup.example.org", text: $entered)
-                                #if os(iOS)
-                                .keyboardType(.URL)
-                                .textContentType(.URL)
-                                .textInputAutocapitalization(.never)
-                                #endif
-                                .autocorrectionDisabled()
-                                .accessibilityLabel("Indirizzo HTTPS server")
-                            Button("Connetti") {
-                                if let target = canonicalOrigin(entered) {
-                                    validationError = ""
-                                    origin = target
-                                } else {
-                                    validationError = "Indica solo l'origine HTTPS del server, senza credenziali, percorso o query."
-                                }
-                            }
-                        }
-                        Section {
-                            Text("Le operazioni di backup avvengono sul server. Questa app visualizza la stessa console web, adattata a Mac, iPhone e iPad.")
-                                .foregroundStyle(.secondary)
-                        }
-                        if !validationError.isEmpty {
-                            Section {
-                                Text(validationError).foregroundStyle(.red)
+        if origin.isEmpty || canonicalOrigin(origin) != origin {
+            #if os(iOS)
+            WelcomeView { input in
+                guard let target = canonicalOrigin(input) else { return false }
+                origin = target
+                return true
+            }
+            #else
+            NavigationStack {
+                Form {
+                    Section("Connessione al server") {
+                        TextField("https://backup.example.org", text: $entered)
+                            .autocorrectionDisabled()
+                            .accessibilityLabel("Indirizzo HTTPS server")
+                        Button("Connetti") {
+                            if let target = canonicalOrigin(entered) {
+                                validationError = ""
+                                origin = target
+                            } else {
+                                validationError = "Indica solo l'origine HTTPS del server, senza credenziali, percorso o query."
                             }
                         }
                     }
-                    .formStyle(.grouped)
-                } else {
-                    RemoteServerWebView(origin: origin)
-                        .id(origin)
+                    Section {
+                        Text("Le operazioni di backup avvengono sul server. Questa app visualizza la stessa console web, adattata a Mac, iPhone e iPad.")
+                            .foregroundStyle(.secondary)
+                    }
+                    if !validationError.isEmpty {
+                        Section {
+                            Text(validationError).foregroundStyle(.red)
+                        }
+                    }
                 }
+                .formStyle(.grouped)
+                .navigationTitle("Multi Backup")
             }
-            .navigationTitle("Multi Backup")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                if !origin.isEmpty {
-                    ToolbarItem(placement: .primaryAction) {
+        } else {
+            NavigationStack {
+                RemoteServerWebView(origin: origin)
+                    .id(origin)
+                    .navigationTitle("Multi Backup")
+                    #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
+                    .toolbar {
                         Button("Server") {
-                            entered = origin
+                            #if os(macOS)
+                            entered = "https://"
+                            validationError = ""
+                            #endif
                             origin = ""
                         }
                     }
-                }
             }
         }
     }

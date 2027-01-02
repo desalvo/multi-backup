@@ -37,3 +37,12 @@ for size in [16, 32, 128, 256, 512] {
 let info: [String: Any] = ["version": 1, "author": "xcode"]
 try JSONSerialization.data(withJSONObject: ["info": info]).write(to: catalog.appendingPathComponent("Contents.json"))
 try JSONSerialization.data(withJSONObject: ["info": info, "images": images]).write(to: icons.appendingPathComponent("Contents.json"))
+
+// Keep the welcome photograph local and separate from the installed app icon.
+let welcome = catalog.appendingPathComponent("ServerRoom.imageset")
+try FileManager.default.createDirectory(at: welcome, withIntermediateDirectories: true)
+let photo = try Data(contentsOf: URL(fileURLWithPath: "mobile/welcome.jpg"))
+try photo.write(to: welcome.appendingPathComponent("welcome.jpg"), options: .atomic)
+let artwork = [["idiom": "universal", "filename": "welcome.jpg", "scale": "1x"]]
+try JSONSerialization.data(withJSONObject: ["info": info, "images": artwork])
+    .write(to: welcome.appendingPathComponent("Contents.json"))

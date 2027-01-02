@@ -73,6 +73,10 @@ def verify(archive, platform, build):
             raise ValueError("Mac sandbox entitlements differ")
     elif set(data.get("UIDeviceFamily", [])) != {1, 2}:
         raise ValueError("Expected iPhone and iPad")
+    # Both consoles rely on system HTTPS. Review this if their use of encryption changes.
+    if (data.get("ITSAppUsesNonExemptEncryption") is not False
+            or "ITSEncryptionExportComplianceCode" in data):
+        raise ValueError("Unexpected console encryption export declaration")
 
 
 if __name__ == "__main__":

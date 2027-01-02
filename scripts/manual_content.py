@@ -83,7 +83,7 @@ CHAPTERS = {
       "Desktop, server o client remoto: scegli il punto di partenza.",
       [
         "Su macOS verifica la ricevuta della propria architettura e Gatekeeper. Per i candidati Developer ID consulta docs/APPLE_SIGNING.md. Per il desktop usa il pacchetto della piattaforma (macOS, Windows o Linux) disponibile nelle distribuzioni del progetto. Verifica provenienza e SHA-256 prima di installarlo. Sul server configura l'identità di cifratura, il deposito persistente e una connessione HTTPS.",
-        "Il client mobile accede al server: non è un agente che acquisisce i dati del telefono. Usa una connessione attendibile."
+        "Su iPhone, iPad e Android apri Guida rapida, inserisci l’origine HTTPS e tocca Connetti. I backup restano sul server."
       ],
       [
         "Installa l'applicazione e avviala con un profilo utente dedicato.",
@@ -654,7 +654,7 @@ CHAPTERS = {
       "Desktop, server or remote client: choose your starting point.",
       [
         "On macOS verify the receipt for your architecture and Gatekeeper. For Developer ID candidates see docs/APPLE_SIGNING.md. For desktop use the package for your platform (macOS, Windows or Linux) available from the project. Verify origin and SHA-256 before installation. On the server configure the encryption identity, persistent repository and HTTPS connection.",
-        "The mobile client connects to the server; it is not an agent capturing data from your phone. Use a trusted connection."
+        "On iPhone, iPad and Android, open Quick guide, enter the HTTPS origin and tap Connect. Backups stay on the server."
       ],
       [
         "Install the application and start it using a dedicated user profile.",

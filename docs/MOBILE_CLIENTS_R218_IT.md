@@ -12,11 +12,17 @@ La r665 controlla le architetture degli eseguibili sia alla creazione degli arch
 
 La r666 richiede a codesign i permessi della console Mac in formato XML. La firma deve consentire solo la sandbox e le connessioni in uscita. Per la prova interna usare sempre la richiesta del commit che ha superato la verifica completa della console.
 
-## Nuovo invio per il solo Mac
+## Primo accesso da iPhone, iPad e Android
 
-iOS 675.1 è già stato caricato. Per la r668 attendi la CI della console e quella nativa. Usa esclusivamente `mac-ID-2` con l’ID della nuova esecuzione **Multi Backup internal TestFlight**. Il piano deve terminare con `/mac`. Un commit con `[testflight-mac-only]` rifiuta le richieste iOS e quelle combinate anche dopo l’approvazione. La CI compila entrambe le app. Solo l’archivio Mac viene inviato ad Apple. Controlla in App Store Connect la nuova build Mac e conserva quella iOS già inviata.
+Scegli IT o EN in alto a destra oppure segui la lingua del dispositivo. La scelta vale per la schermata iniziale. La console sul server conserva le sue impostazioni. Apri **Guida rapida** per un esempio di indirizzo o **Informazioni** per leggere versione, build e dati conservati. Entrambe funzionano senza accesso al server. Su tablet il pannello si affianca all’immagine quando lo spazio è sufficiente.
 
-Se Xcode segnala un errore, annota il codice ITMS o la categoria filtrata e controlla lo stato Apple prima di un altro tentativo. Evita di condividere i log completi di Xcode.
+Inserisci l’origine HTTPS, ad esempio `https://backup.example.org:8443`. Tocca **Connetti** o il tasto di invio della tastiera. Inserisci le credenziali esclusivamente nella console. Esci dall’account prima di cambiare server.
+
+## Dichiarazione Apple e invii precedenti
+
+Dalla r669 le console iOS, iPadOS e macOS dichiarano `ITSAppUsesNonExemptEncryption` come booleano falso. Usano HTTPS tramite WebKit di sistema. Il server cifra i backup. La CI legge il valore negli archivi e lo controlla di nuovo dopo l’estrazione. Riesamina la [documentazione Apple](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations) prima di aggiungere librerie o funzioni crittografiche al client.
+
+Le build già caricate restano invariate. Completa il questionario per iOS 675.1 se richiesto. Il [tentativo 2 della r668](https://github.com/desalvo/multi-backup/actions/runs/53283887625/job/165028651919) ha caricato soltanto Mac 676.1. Controlla l’elaborazione in TestFlight, nella sezione dei caricamenti della piattaforma. Non ripetere l’invio per aggiornare la grafica o i metadati senza una nuova autorizzazione. Il marcatore `[testflight-mac-only]` rimane riservato ai commit di recupero Mac.
 
 ## Attivazione da iPhone
 

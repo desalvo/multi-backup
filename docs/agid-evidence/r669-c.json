@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "ad0b14707ee4f7490982b7b45b672d43a797ae916f8095a77a958c7e049f4daf",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "r669. Configurazione degli host di prova e contenimento delle sessioni dei dispositivi virtuali.",
+      "rationale": "Lo script Android richiede un runner Linux ospitato, prepara una cartella privata, disattiva le istantanee e, se necessario, concede l’accesso KVM solo all’utente corrente e predispone il ripristino della lista di accesso all’uscita. Il controllo Apple crea simulatori nuovi. Ho simulato creazione, errore di avvio e chiusura controllando la chiamata di rimozione. Invariati i vincoli TLS e replay dei mittenti sincroni. Superate le prove Python di isolamento del database.",
+      "required": "Controllare il ripristino dei permessi sul runner effettivo. La chiusura forzata può impedire il completamento della pulizia. Ripetere le prove di guasto delle repliche su sistemi dedicati.",
+      "evidence": [
+        "mobile/checks/welcome-android.sh",
+        "mobile/checks/welcome-ios.py",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "rust-server/src/cluster_durability.rs",
+        "tests/test_db_network_isolation_r081.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "r669. Connessione alla console, separazione dei servizi e accesso dei processi di prova.",
+      "rationale": "Le schermate iniziali usano grafica, guida e informazioni locali. Ho seguito le chiamate ai validatori nativi che richiedono un’origine HTTPS prima di salvarla e aprire la console. L’app Android mantiene il rifiuto degli errori TLS. La CI delle schermate richiede il marcatore nel push e conserva il solo permesso di lettura dei contenuti. Non usa l’ambiente di firma TestFlight. Superate le verifiche di rete delle repliche. Il lettore isolato mantiene i selettori del gateway e il divieto di uscita.",
+      "required": "Provare sui dispositivi il rifiuto di credenziali nell’indirizzo e dei certificati non attendibili. Verificare su cluster le regole effettive tra gateway e lettore. Non è previsto un nuovo invio ad Apple.",
+      "evidence": [
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        ".github/workflows/mobile-testflight.yml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "tests/test_replica_network.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "r669. Integrità delle dichiarazioni tecniche e distinzione tra prova locale e distribuzione.",
+      "rationale": "Ho riscontrato in entrambi i plist sorgente un’unica voce ITSAppUsesNonExemptEncryption di tipo booleano con valore falso e nessun ITSEncryptionExportComplianceCode. Il verificatore condiviso tra creazione ed estrazione rifiuta omissioni, valori numerici, testo, vero e codice aggiuntivo nei test per entrambe le piattaforme. Le console usano WebKit e il nuovo flusso non introduce librerie crittografiche. Ho simulato la firma ad hoc sulla copia privata del simulatore e verificato l’integrità dell’originale. Superati 189 test Python inclusi quelli di inventario, firma e provenienza. Invariati i limiti di revoca e regressione del catalogo.",
+      "required": "Verificare i prodotti compilati da Xcode e rivalutare le dichiarazioni quando cambia il software crittografico. La verifica tecnica interna non certifica l’esenzione alla normativa e non modifica le build già inviate.",
+      "evidence": [
+        "mobile/ios/App/Info.plist",
+        "mobile/ios/Mac/Info.plist",
+        "mobile/ios/project.yml",
+        "mobile/ios/archive.py",
+        "mobile/ios/archive.sh",
+        "mobile/ios/testflight.py",
+        "mobile/checks/welcome-ios.py",
+        "tests/test_mobile_console.py",
+        "rust/src/plugin_catalog.rs"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "r669. Origine non attendibile, sostituzione delle risorse e affidabilità delle prove visive.",
+      "rationale": "Un indirizzo incollato può includere credenziali o assegnare la sessione al server sbagliato. I validatori separano origine e dati di accesso e rifiutano utente, password, query e frammento. I testi di errore non ripetono l’indirizzo. La risorsa incorporata è controllata tramite impronta. Le schermate contengono un riferimento alla revisione nella cartella di prova. Il controllo di processo e dimensione del PNG non garantisce il contenuto visivo. Restano separati i rischi di partizione e di dati obsoleti del server.",
+      "required": "Esaminare le tre schermate sul commit verificato. Provare gli indirizzi errati, il cambio di server e il comportamento durante l’assenza di rete. Confermare a parte le prove di partizione e di replay del catalogo.",
+      "evidence": [
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "mobile/welcome.jpg",
+        "tests/test_mobile_console.py",
+        "mobile/checks/welcome-ios.py",
+        "mobile/checks/welcome-android.sh",
+        "rust/src/cluster_control.rs",
+        "rust-server/src/cluster_durability.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "r669. Minimizzazione delle preferenze e dei dati raccolti per le schermate.",
+      "rationale": "La bozza usa lo stato della vista Apple. Android disattiva salvataggio del campo e compilazione automatica. La configurazione conserva la lingua e l’origine validata. WebKit usa dati di sessione temporanei mentre la guida Android segnala la possibile persistenza della sessione WebView. Le catture partono da dispositivi virtuali nuovi. La procedura salva PNG e SHA nella cartella caricata per sette giorni, lasciando il file XML Android fuori dagli artefatti. Ho verificato la selezione dei file Apple in simulazione. Restano invariati titolarità, rettifica dopo revoca e vincoli di conservazione WORM.",
+      "required": "Controllare l’assenza di notifiche o identificativi nelle schermate reali e la scadenza degli artefatti. Provare logout, rimozione dei dati locali e cambio di origine sui dispositivi fisici.",
+      "evidence": [
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/ios/App/WelcomeView.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "mobile/checks/welcome-ios.py",
+        "mobile/checks/welcome-android.sh",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}
