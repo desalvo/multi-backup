@@ -1,48 +1,56 @@
-# Multi Backup r218 — client remoti iOS, iPadOS e Android (anteprima)
+# Multi Backup · Console Mac, iPhone, iPad e Android
 
-## Verifica con Xcode 27
+La console visualizza la pagina iniziale del server Rust. I lavori, i plugin e le chiavi del deposito restano sul server. L’app usa le autorizzazioni dell’utente che effettua l’accesso. Il programma desktop Rust e l’agente di sistema seguono il percorso [Developer ID](APPLE_SIGNING.md) separato.
 
-La CI del ramo ci/xcode-27 genera il progetto dopo aver preparato le icone con `xcrun swift mobile/ios/icons.swift`. Compila il simulatore e crea due archivi, uno per iPhone e iPad e uno per Mac Intel e Apple Silicon da macOS 13. La firma locale ad hoc serve a verificare la sandbox e le connessioni in uscita. Le build restano in Actions per il collaudo. Nessun caricamento su TestFlight. L’app Mac è una console del server e non installa agenti. Prima di cambiare server eseguire il logout. La sessione WebKit è temporanea. La verifica su dispositivi fisici è ancora aperta.
+| Dispositivo | Prodotto | Modalità di prova |
+|---|---|---|
+| iPhone e iPad da iOS e iPadOS 16 | MultiBackupMobile | Un solo archivio per entrambi e build separata del simulatore |
+| Mac da macOS 13 | MultiBackupMac | App nativa Intel e Apple Silicon con sandbox e connessioni in uscita |
+| Android da 8.0 | MultiBackup-Android-preview.apk | APK di prova installabile con chiave temporanea |
 
-**Sviluppo separato dalla RC r217.** I client mobili NON costituiscono un backup engine mobile: sono app native leggere, frontend del server Rust tramite la medesima console web `/`, con stessa autenticazione web, sessione e controlli CSRF. Tutti i backup, restore, plugin, agenti e vault rimangono esclusivamente sul server. La GUI server è responsive, con selettore di sezione e comandi touch su smartphone e tablet.
+## Attivazione da iPhone
 
-## Piattaforme, build, firma
+1. In Safari apri [Identificatori Apple](https://developer.apple.com/account/resources/identifiers/list) e registra l’App ID esplicito `eu.desalvo.multibackup.mobile` se manca. In [App Store Connect](https://appstoreconnect.apple.com/apps) crea una sola scheda Multi Backup per iOS e macOS con quello stesso ID e uno SKU univoco. Aggiungi un gruppo di tester interni in TestFlight.
+2. In [GitHub Environments](https://github.com/desalvo/multi-backup/settings/environments) proteggi `apple-testflight` prima di inserire credenziali. Scegli come unico revisore `desalvo`, consenti la tua approvazione, disabilita il bypass amministrativo e autorizza come unico ramo `ci/xcode-27`. Mantieni `apple-signing` invariato.
+3. In [Utenti e accesso](https://appstoreconnect.apple.com/access/integrations/api) conserva in modo sicuro la chiave API di team dedicata con accesso alla firma cloud e alla gestione dei profili. Una chiave di team vale per tutte le app secondo il ruolo. La separazione consente di revocarla singolarmente. Imposta nell’ambiente le variabili `APPLE_TEAM_ID` e `ASC_KEY_ID` di 10 caratteri e `ASC_ISSUER_ID` con l’UUID di 36 caratteri della pagina delle chiavi di team. In Comandi Rapidi usa Seleziona file, Codifica Base64 senza interruzioni e Copia negli appunti sul file .p8. Incolla solo nel secret `ASC_PRIVATE_KEY_BASE64` e svuota gli appunti. Mai inserire questi valori privati in chat, nel codice o in servizi di conversione.
+4. Attendi il successo di **Multi Backup console** sul commit scelto. Apri **Multi Backup internal TestFlight** dello stesso commit. In [Variables](https://github.com/desalvo/multi-backup/settings/variables/actions) imposta la variabile di repository `TESTFLIGHT_REQUEST` al valore `internal-ID-2` indicato nel riepilogo del primo tentativo. Seleziona **Re-run all jobs** senza debug, controlla SHA, build e piattaforme nella fase `plan`, quindi **Review deployments → apple-testflight → Approve and deploy**.
+5. Verifica l’elaborazione Apple, completa le eventuali domande sulla crittografia e assegna entrambe le build al gruppo. Installa TestFlight sui dispositivi e accetta l’invito. Gli invii interni restano esclusi dalla distribuzione pubblica. L’esito di Xcode da solo non certifica la disponibilità in TestFlight.
 
-| Piattaforma | Implementazione | Output CI non firmato | Stato |
-|---|---|---|---|
-| iOS / iPhone (16+) | SwiftUI + WKWebView | `multi-backup-r218-ios-ipados-unsigned.ipa` | Preview: build/device da verificare su macOS CI |
-| iPadOS / iPad (16+) | Stessa app universale (device family 1,2) | stesso IPA / app universale | Preview: build/device da verificare su macOS CI |
-| iOS/iPadOS Simulator | SwiftUI + WKWebView | `multi-backup-r218-ios-ipados-simulator.zip` | Preview: simulator build da verificare |
-| Android (API 26+, Android 8+) | Java Android Activity + Android System WebView | `multi-backup-r218-android-unsigned.apk` | Preview: build da verificare su Android CI |
+## Esecuzioni successive
 
-Le app sono compilate da `.github/workflows/mobile-unsigned-preview.yml`. Nessun secret Apple/Play Console è richiesto e non vengono chiamati servizi App Store/Google Play. **Un IPA senza firma non è installabile normalmente su iPhone/iPad fisici** e un APK release unsigned deve essere firmato prima dell'installazione ordinaria. I file sono soltanto artefatti di compilazione e valutazione tecnica. L'esecuzione su device reali e la distribuzione sono successive.
+Le modifiche ai client e alla console web avviano automaticamente le compilazioni. Ogni esecuzione usa un nuovo numero di build. Gli archivi restano disponibili per sette giorni. Per il successivo invio ripeti i punti 4 e 5 con il nuovo ID. Dopo un successo parziale verifica prima lo stato in Apple. Per ritentare sullo stesso commit solo la piattaforma mancante usa `mac-ID-3` oppure `ios-ID-3`, sostituendo 3 con il numero del prossimo tentativo. Il valore per un tentativo precedente non si riutilizza. Per spostare il flusso sul ramo di sviluppo occorrono autorizzazione, aggiornamento del controllo del ramo, nuova CI e sostituzione del singolo ramo ammesso nell’ambiente.
+
+## Installazione Android
+
+In GitHub Actions apri la CI della console e scarica `multi-backup-android-preview-and-unsigned`. Estrai l’archivio, controlla SOURCE_SHA e SHA256SUMS e installa solo `MultiBackup-Android-preview.apk` da un’esecuzione di fiducia. Il pacchetto `.preview` è separato dal definitivo. Ogni runner genera una chiave di prova, quindi potrebbe servire disinstallare la precedente anteprima e riconfigurare il server. L’APK release senza firma resta solo per la verifica tecnica. Nessuna pubblicazione Play.
 
 ## Connessione sicura
 
 1. Aprire l'app; configurare **solo** `https://host[:porta]` del server Multi Backup, con certificato TLS pubblicamente valido/trusted. Non accettare URL con utente/password, query, path o HTTP.
 2. Accedere alla console del server con i consueti account. I cookie di sessione sono gestiti da WebKit/WebView; chiavi age e token dei provider rimangono sul server.
-3. Usare **Server** per cambiare destinazione; i client cancellano le sessioni WebView memorizzate nel proprio contenitore applicativo.
+3. Uscire dal server per invalidare la sessione prima di scegliere **Server**. WebKit usa una sessione temporanea. Su Android il cambio server richiede la cancellazione dei cookie e dei dati WebView.
 4. La GUI adatta controlli, griglie, ricerca e scroll a schermi piccoli. Non esegue backup in locale, non accede a filesystem o credenziali nativi del device.
 
 ## Restrizioni note della prima preview
 
 - Link esterni espliciti si aprono nel browser di sistema; redirect SSO verso Identity Provider esterni e ritorno automatico nell'app richiedono un flusso OAuth ASWebAuthenticationSession/Custom Tabs ancora da implementare. Il **login locale HTTPS** del server funziona attraverso la WebView. Non aggirare restrizioni di origin per forzare il login.
 - Nessuna modalità offline, push notification, biometria mobile, upload foto/file o condivisione di documenti del device.
-- Nessuna firma Apple Developer ID/iOS provisioning, TestFlight, App Store o firma Android release: non è una distribuzione disponibile all'utente finale.
+- Il flusso TestFlight è riservato ai tester interni dopo approvazione. La pubblicazione sugli store e la firma Android definitiva restano escluse.
 - Non è stato ancora certificato il comportamento su dispositivi fisici, certificate pinning o session lifetime in background.
 - La CI mobile è completamente **non bloccante** per `rc-preflight-r217.yml`: nessun job mobile nel suo `needs`, nessuna firma richiesta, nessun rilascio stable.
+- La console richiede un server fidato. Mantenere la Content Security Policy del server anche per i reindirizzamenti. I filtri della WebView da soli non coprono ogni richiesta.
 - Il server richiede `MULTI_BACKUP_PUBLIC_ORIGIN=https://...`, TLS vero tramite reverse proxy; non esporre le API senza HTTPS.
 
 ## Comandi per riprodurre
 
-Android (Java 17, Android SDK API 35, Gradle 8.10.2):
+Per Android usare Java 17, Android SDK API 35 e Gradle 8.10.2.
 
 ```sh
-gradle -p mobile/android --no-daemon :app:assembleRelease
+gradle -p mobile/android --no-daemon :app:assembleRelease :app:assemblePreview
 # mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-iOS / iPadOS (macOS con Xcode e XcodeGen):
+Per iOS e iPadOS usare macOS con Xcode 27 e XcodeGen.
 
 ```sh
 xcrun swift mobile/ios/icons.swift

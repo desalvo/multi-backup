@@ -12,6 +12,7 @@ import android.webkit.SslErrorHandler;
 import android.net.http.SslError;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -37,25 +38,43 @@ public final class MainActivity extends Activity {
                 input.getRawUserInfo() != null || input.getRawQuery() != null ||
                 input.getRawFragment() != null ||
                 !(input.getRawPath() == null || input.getRawPath().isEmpty() || "/".equals(input.getRawPath())) ||
-                input.getPort() > 65535) {
+                input.getPort() == 0 || input.getPort() > 65535) {
             throw new URISyntaxException(entered, "Enter a server HTTPS origin only");
         }
         return new URI("https", null, input.getHost().toLowerCase(Locale.ROOT),
-                input.getPort(), null, null, null).toString();
+                input.getPort() == 443 ? -1 : input.getPort(), null, null, null).toString();
+    }
+
+    private static String requestOrigin(Uri url) throws URISyntaxException {
+        URI target = new URI(url.toString());
+        if (!"https".equalsIgnoreCase(target.getScheme()) || target.getHost() == null ||
+                target.getRawUserInfo() != null || target.getPort() == 0 || target.getPort() > 65535) {
+            throw new URISyntaxException("", "Invalid HTTPS request");
+        }
+        return normalizeOrigin(new URI("https", null, target.getHost(), target.getPort(),
+                null, null, null).toString());
     }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         origin = getSharedPreferences(PREFS, MODE_PRIVATE).getString(SERVER, "");
-        if (origin.isEmpty()) { showSetup(); }
-        else { showConsole(); }
+        try {
+            origin = normalizeOrigin(origin);
+            showConsole();
+        } catch (URISyntaxException invalid) {
+            showSetup();
+        }
     }
 
     private LinearLayout container() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setBackgroundColor(Color.rgb(8, 23, 49));
-        layout.setPadding(12, 12, 12, 12);
+        layout.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(12 + insets.getSystemWindowInsetLeft(), 12 + insets.getSystemWindowInsetTop(),
+                    12 + insets.getSystemWindowInsetRight(), 12 + insets.getSystemWindowInsetBottom());
+            return insets;
+        });
         setContentView(layout);
         return layout;
     }
@@ -77,7 +96,8 @@ public final class MainActivity extends Activity {
         address.setText("https://");
         address.setTextColor(Color.WHITE);
         address.setHintTextColor(Color.LTGRAY);
-        address.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        address.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        address.setSelection(address.getText().length());
         layout.addView(address);
         TextView error = new TextView(this);
         error.setTextColor(Color.rgb(255, 181, 181));
@@ -111,15 +131,21 @@ public final class MainActivity extends Activity {
         Button change = new Button(this);
         change.setText("Server");
         change.setOnClickListener(view -> {
+            change.setEnabled(false);
             if (webView != null) {
                 webView.stopLoading();
+                webView.clearCache(true);
+                layout.removeView(webView);
                 webView.destroy();
                 webView = null;
             }
-            CookieManager.getInstance().removeAllCookies(null);
+            android.webkit.WebStorage.getInstance().deleteAllData();
             origin = "";
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(SERVER).apply();
-            showSetup();
+            CookieManager.getInstance().removeAllCookies(removed -> {
+                CookieManager.getInstance().flush();
+                if (!isFinishing() && !isDestroyed()) showSetup();
+            });
         });
         bar.addView(change);
         layout.addView(bar);
@@ -135,19 +161,25 @@ public final class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient());
         WebView.setWebContentsDebuggingEnabled(false);
         CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
         webView.setWebViewClient(new WebViewClient() {
+            // Navigation callbacks alone do not cover form POSTs. Keep the
+            // server CSP in force for redirects and browser-managed requests.
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                try {
+                    if (serverOrigin.equals(requestOrigin(request.getUrl()))) return null;
+                } catch (URISyntaxException ignored) { /* reject below */ }
+                return new WebResourceResponse("text/plain", "UTF-8", 403, "Blocked",
+                        java.util.Collections.emptyMap(), new java.io.ByteArrayInputStream(new byte[0]));
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (!request.isForMainFrame()) return false;
                 Uri url = request.getUrl();
                 if ("https".equalsIgnoreCase(url.getScheme())) {
                     try {
-                        URI target = new URI(url.toString());
-                        String targetOrigin = new URI("https", null, target.getHost(),
-                                target.getPort(), null, null, null).toString();
-                        if (serverOrigin.equals(normalizeOrigin(targetOrigin))) return false;
-                    } catch (URISyntaxException ignored) { /* deny invalid URL */ }
+                        if (serverOrigin.equals(requestOrigin(url))) return false;
+                    } catch (URISyntaxException ignored) { return true; }
                     // Deliberate external links leave the authenticated WebView.
-                    if (request.hasGesture()) {
+                    if (request.isForMainFrame() && request.hasGesture() && !request.isRedirect()) {
                         Intent intent = new Intent(Intent.ACTION_VIEW, url);
                         if (intent.resolveActivity(getPackageManager()) != null) startActivity(intent);
                     }

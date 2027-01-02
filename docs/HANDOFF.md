@@ -1,5 +1,13 @@
 # Multi Backup - portable project handoff
 
+## MB-17 · [Console IT](MOBILE_CLIENTS_R218_IT.md) · [EN](MOBILE_CLIENTS_R218_EN.md)
+
+r664 adds a separate installable Android preview and owner-approved internal TestFlight export for the iOS and Mac console on ci/xcode-27. The developer signing workflow remains isolated.
+
+La r664 prepara l’APK di prova separato e gli archivi per iPhone, iPad e Mac. Solo il titolare può approvare un invio interno su TestFlight dopo la verifica della CI della console. Nessuna pubblicazione pubblica o modifica all’ambiente Developer ID.
+
+Local Xcode contract checks passed on r662. Require native Intel and Apple Silicon jobs, both client builds and approved internal testing on this exact revision. No public release or production qualification.
+
 ## MB-16 · Xcode 27 · 2027-01-02
 
 r662 selects Xcode 27 on Apple Silicon with separate native Intel tests. Verify the SDK and the device, simulator and universal Mac console archives alongside the existing desktop and agent jobs. No upload to Apple or new signing environment in this checkpoint.

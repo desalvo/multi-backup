@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "r664. Preparazione degli host di compilazione e di esportazione della console.",
+      "rationale": "La CI di compilazione verifica il commit e le decisioni interne prima di avviare le build. Le azioni per il nuovo percorso Android indicano commit esatti. Il client di prova ha un identificatore distinto e disabilita il debug. I controlli delle versioni degli SDK e della sandbox Mac sono rimasti attivi. Ho verificato il rifiuto della facoltà di ascolto aggiuntiva e il passaggio dell’ambiente minimo a entrambi i comandi codesign. Restano invariati i controlli della replica sincrona del database e le regole del laboratorio, di cui ho rieseguito i test di isolamento.",
+      "required": "Verificare su runner reali le versioni di XcodeGen e degli SDK, gli APK prodotti e la rimozione dei dati transitori se un job viene annullato. Verificare su nodi autorizzati la protezione degli host e il comportamento durante un guasto di replica.",
+      "evidence": [
+        ".github/workflows/mobile-unsigned-preview.yml",
+        ".github/workflows/mobile-testflight.yml",
+        "mobile/android/app/build.gradle",
+        "mobile/ios/archive.py",
+        "tests/test_mobile_console.py",
+        "rust-server/src/cluster_durability.rs",
+        "tests/test_db_network_isolation_r081.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "r664. Autorizzazione di TestFlight, isolamento dei servizi e dei privilegi della console.",
+      "rationale": "Solo il job interno associato ad apple-testflight riceve la chiave di team. La richiesta richiede l’identità del titolare, il ramo ci/xcode-27, il tentativo e le piattaforme consentite. La configurazione è ricontrollata dopo l’approvazione. Ho verificato il rifiuto dei tentativi iniziali, del debug, di rami e revisori errati e del bypass segnalato come attivo. I percorsi di compilazione restano senza accesso alle credenziali Apple. Il profilo di rete del lettore isolato mantiene i selettori del gateway e l’assenza di uscite.",
+      "required": "Confermare nella configurazione effettiva l’unico revisore, il blocco del bypass amministrativo e i permessi minimi della chiave di team. L’assenza del campo di bypass nella risposta API non comprova l’impostazione. Limitare chi può modificare questi workflow e le regole del cluster.",
+      "evidence": [
+        ".github/workflows/mobile-testflight.yml",
+        "mobile/ios/testflight.py",
+        ".github/workflows/apple-signing.yml",
+        "tests/test_mobile_console.py",
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "tests/test_replica_network.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "r664. Provenienza delle build di prova, separazione delle firme ed esportazione interna.",
+      "rationale": "Il piano lega commit, esecuzione della console, identificatore dell’artefatto, impronta, versione e piattaforme. Ho simulato una richiesta valida, dieci rifiuti per stato o metadati non ammessi e tre sostituzioni che cambiano l’identità riesaminata. Le prove locali escludono archivi alterati, ambigui e con percorsi non ammessi. La build iOS e la sandbox Mac devono corrispondere a quelle attese. La configurazione limita l’esportazione ai tester interni e non cambia la versione. L’APK di anteprima usa una chiave di prova distinta dalla distribuzione. Il canale Developer ID resta separato. Ho confrontato il commit GitHub 15307b7c8d5ee9c7786bcb5d6d3f21f6eda7521f con la precedente base locale. L’albero è identico. Il riallineamento dei riferimenti di sorgente e le due intestazioni di stato aggiornate non modificano le decisioni. Ho rieseguito i 180 test Python selezionati e le simulazioni sul nuovo digest.",
+      "required": "Confrontare le impronte di Actions e le versioni elaborate da Apple. Il piano esige la CI della console. Verificare separatamente i lavori nativi del desktop e la qualifica del ramo di sviluppo. Revocare le identità compromesse e controllare gli invii esistenti prima di un nuovo tentativo.",
+      "evidence": [
+        "mobile/ios/testflight.py",
+        "mobile/ios/archive.py",
+        "mobile/ios/archive.sh",
+        ".github/workflows/mobile-testflight.yml",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "tests/test_mobile_console.py",
+        "mobile/android/app/build.gradle",
+        "docs/MOBILE_CLIENTS_R218_EN.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "r664. Rischi sulle origini dei client, sostituzione delle build e invii incompleti.",
+      "rationale": "Una destinazione esterna può ricevere dati della sessione e una build sostituita può raggiungere i tester. L’intercettazione Android confronta l’origine HTTPS anche indipendentemente dal controllo della navigazione. I collegamenti esterni richiedono un’azione nella pagina principale diversa da un reindirizzamento. Il server fidato deve mantenere la politica sui contenuti. La verifica del ramo e dell’identità della build viene ripetuta prima di ciascun invio. La scelta di una singola piattaforma permette di gestire un risultato parziale senza ritentare automaticamente entrambe. Il rischio da partizione o stato obsoleto del server resta distinto.",
+      "required": "Provare su dispositivo form POST, redirect, errori TLS e cambio server. Mantenere la verifica lato server. Un runner compromesso o un’interruzione dopo l’invio possono richiedere revoca degli accessi e riconciliazione diretta in App Store Connect. Non assumere l’atomicità degli invii.",
+      "evidence": [
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/ios/testflight.py",
+        "tests/test_mobile_console.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "rust/src/cluster_control.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "r664. Dati di sessione, segreti temporanei e visibilità degli artefatti.",
+      "rationale": "WebKit usa una sessione effimera. Su Android il cambio interrompe la vista, richiede la cancellazione di cache e dati locali, elimina l’origine e aspetta la risposta alla rimozione dei cookie. Il logout del server rimane necessario. La chiave temporanea usa permessi 0600 e il test di interruzione simulata ne verifica la rimozione. Le variabili fittizie di autenticazione non vengono trasmesse a codesign o all’esportazione Xcode. Gli archivi di esportazione e gli altri prodotti di prova restano in Actions rispettivamente per sette e quattordici giorni. L’invio ad Apple include i simboli. La titolarità dei dati resta affidata alle autorizzazioni server.",
+      "required": "Verificare il mancato riuso dei cookie dopo interruzioni, rotazione del dispositivo e cambio origine. Limitare i gruppi di prova e controllare separatamente l’accesso e la durata di conservazione di simboli, identificativi di build, log e resoconti presso Apple e GitHub.",
+      "evidence": [
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/ios/App/PrivacyInfo.xcprivacy",
+        "mobile/ios/testflight.py",
+        "tests/test_mobile_console.py",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "rust/src/cluster_access.rs",
+        "docs/MOBILE_CLIENTS_R218_EN.md"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

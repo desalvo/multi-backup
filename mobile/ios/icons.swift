@@ -17,7 +17,7 @@ func writeIcon(_ size: Int, _ scale: Int, _ mac: Bool) {
     let context = CGContext(data: nil, width: edge, height: edge, bitsPerComponent: 8,
                             bytesPerRow: edge * 4, space: CGColorSpaceCreateDeviceRGB(),
                             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-    let rect = CGRect(x: 0, y: 0, width: edge, height: edge)
+    let rect = CGRect(x: 0, y: 0, width: CGFloat(edge), height: CGFloat(edge))
     context.setFillColor(red: 0.03, green: 0.09, blue: 0.19, alpha: 1)
     context.fill(rect)
     context.interpolationQuality = .high

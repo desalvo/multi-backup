@@ -1,5 +1,17 @@
 # Security decisions for 0.1.0 / Decisioni di sicurezza per la 0.1.0
 
+## MB-17 · [Console IT](MOBILE_CLIENTS_R218_IT.md) · [EN](MOBILE_CLIENTS_R218_EN.md)
+
+r664 adds a separate installable Android preview and owner-approved internal TestFlight export for the iOS and Mac console on ci/xcode-27. The developer signing workflow remains isolated.
+
+La r664 prepara l’APK di prova separato e gli archivi per iPhone, iPad e Mac. Solo il titolare può approvare un invio interno su TestFlight dopo la verifica della CI della console. Nessuna pubblicazione pubblica o modifica all’ambiente Developer ID.
+
+The server origin, session cookies, build archives and Apple team key cross separate trust boundaries. Test wrong refs, owner identity, replay, artifact replacement, traversal, missing sandbox or device families and failed export cleanup. No key reaches the client builder, debug tools, job artifacts or signing subprocess environment. A team key can access other apps within its assigned role. Protect the exact source before approval and revoke compromised keys. Internal-only export and temporary Android signing do not imply public trust.
+
+Le sessioni, gli archivi e la chiave del team richiedono protezioni distinte. Verificare sempre origine, autorizzazioni, impronta e numero di build. Il cambio server richiede uscita esplicita per revocare la sessione. I controlli locali non provano il comportamento sui dispositivi né l’esito di Apple. Un invio parziale va verificato prima di riprovare la singola piattaforma.
+
+The Android interceptor checks origins independently of the navigation callback, including form submissions. Keep server CSP for redirects. Recheck the archive and run after approval. Verify minimal subprocess environments with synthetic credentials. Retain the earlier withheld decisions for the original proposal.
+
 ## MB-16 · Xcode 27 · 2027-01-02
 
 r662 selects Xcode 27 on Apple Silicon with separate native Intel tests. Verify the SDK and the device, simulator and universal Mac console archives alongside the existing desktop and agent jobs. No upload to Apple or new signing environment in this checkpoint.

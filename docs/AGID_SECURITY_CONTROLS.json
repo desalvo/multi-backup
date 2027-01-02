@@ -227,15 +227,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-a.json",
-        "record_sha256": "93d79cbfaca141fc13abfd9c9061f9160a1a87179faa233c048dab7762d34aca",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Ho confrontato le istruzioni per il manutentore e il titolare con i permessi dei job e le due piattaforme native. Il manutentore verifica processore, versione degli SDK e archivi. La console invia le operazioni al server HTTPS e mantiene separato il ruolo dell’agente. Il titolare conserva il controllo sulle identità di firma sul solo ramo di sviluppo. Le prove interessate dall’aggiornamento usano chiavi temporanee oppure compilazioni senza credenziali Apple. Ho eseguito le 41 prove mappate con esito positivo."
+        "record": "docs/agid-evidence/r664-a.json",
+        "record_sha256": "804de506f1db1dc46899fc0bbca0666bc534af8b1f6fa415d32aaa97b7a4b25f",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Ho confrontato le guide italiana e inglese con le fasi delle due CI. Il manutentore verifica le build, le 18 decisioni e l’identità del commit. Il titolare configura il solo ambiente apple-testflight per ci/xcode-27, verifica il piano e approva il tentativo. La registrazione iniziale non richiede chiavi. Le identità Developer ID degli agenti e del desktop restano separate. La guida distingue il caricamento dall’elaborazione Apple e spiega la reinstallazione dell’anteprima Android con chiave monouso. Le 41 prove mappate sono riuscite."
       }
     },
     {
@@ -505,15 +513,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-a.json",
-        "record_sha256": "93d79cbfaca141fc13abfd9c9061f9160a1a87179faa233c048dab7762d34aca",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Ho verificato l’impronta dell’allegato A originale e le dieci pagine iniziali delle sezioni mappate. Il nuovo digest è distinto dalla proposta b986bee0, della quale restano i giudizi B-02 e B-03 sospesi. La CI integrata 53227196652 sulla base r661 è fallita. La prima esecuzione Apple informativa non prova l’avvenuta firma. Il nuovo workflow di compatibilità ha sola lettura dei contenuti ed esige l’accettazione interna prima dei due job nativi. Ho verificato la separazione fra ramo di prova e autorizzazione di firma, i vincoli a commit e tentativo e i rifiuti di prove discordanti. Superate 55 prove mappate."
+        "record": "docs/agid-evidence/r664-a.json",
+        "record_sha256": "804de506f1db1dc46899fc0bbca0666bc534af8b1f6fa415d32aaa97b7a4b25f",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Ho verificato su GitHub la base 15307b7c e l’identità del suo albero fc8fdf99 con la base locale 8aefb76. Nel confronto dei 1.625 file con la prima prova r664 cambiano solo i riferimenti alla base in tre file e due intestazioni di revisione in DEVELOPMENT_STATUS.md. Ho simulato la lettura del registro e della cronologia indicizzati al posto delle versioni del commit precedente. Le sei verifiche documentali hanno riconosciuto la build 0.1.0-r664. Ripeterle sul commit risultante. Ho ricontrollato l’impronta delle linee guida A e confermo le sezioni riscontrate sul documento originale. Il workflow richiede il successo di una sola CI console sullo stesso sorgente. Tale CI verifica in anticipo il commit e le decisioni interne complete. Una simulazione indipendente del piano ha ammesso una richiesta valida e respinto nove variazioni tra cui archivio scaduto, revisione superata, esito fallito e tentativo incoerente. Tre variazioni di identificativo, impronta o piattaforma producono un’identità diversa. La procedura ricontrolla questa identità dopo l’approvazione e prima di ciascun invio. Superate 55 prove mappate."
       }
     },
     {
@@ -840,15 +856,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-a.json",
-        "record_sha256": "93d79cbfaca141fc13abfd9c9061f9160a1a87179faa233c048dab7762d34aca",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Ho riesaminato le tre analisi r632 sul recupero lato client, sulla revoca e l’isolamento del server e sui dinieghi dei moduli firmati. Il cambiamento riguarda la console WebKit e la costruzione dei pacchetti Apple. Ho simulato in locale i controlli dell’archivio Mac, verificando il rifiuto di autorizzazioni aggiuntive e collegamenti simbolici. Entrambe le chiamate simulate a codesign escludono le variabili fittizie di GitHub e Apple. La proposta di caricamento TestFlight è assente dal ramo e il client Android resta escluso dalla prova. Sono riuscite 96 prove mappate e 38 verifiche aggiuntive sui client, la selezione degli SDK, la pianificazione dei job e le condizioni di ripresa."
+        "record": "docs/agid-evidence/r664-a.json",
+        "record_sha256": "804de506f1db1dc46899fc0bbca0666bc534af8b1f6fa415d32aaa97b7a4b25f",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Ho riesaminato le tre analisi specialistiche sui ripristini dal client, l’isolamento e la revoca sul server e i dinieghi dei moduli. La console lascia al server i permessi e l’esecuzione dei lavori. Le decisioni iniziali B-02 e B-03 restano conservate. Il nuovo controllo Android intercetta le richieste indipendentemente dal controllo della navigazione. La guida richiede anche la politica dei contenuti del server per i reindirizzamenti. I controlli delle autorizzazioni macOS ora escludono le variabili fittizie di GitHub e Apple da entrambi i processi. Verificati anche i dinieghi di archivi e percorsi errati. Superate 96 prove mappate, 13 prove dei client, due controlli Xcode e il controllo sintattico dei due workflow mobili."
       }
     },
     {
@@ -1063,15 +1087,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-a.json",
-        "record_sha256": "93d79cbfaca141fc13abfd9c9061f9160a1a87179faa233c048dab7762d34aca",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Entrambi i manifesti Python restano invariati. Ho consultato PyPI e riscontrato Pillow 13.0.0 con il solo avviso GHSA-rr9w-vmjp-9cg9 e senza correzioni indicate. Il controllo locale sul richiamo diretto è risultato negativo. Il riepilogo di audit vincola l’eccezione al ramo di sviluppo r423 e alle condizioni documentate. La console genera le icone con CoreGraphics e ImageIO. La preparazione degli ingressi del desktop rimuove la wheel di laboratorio verificandone l’impronta. Superate 18 prove mappate, incluse le verifiche di scadenza, avviso e versione."
+        "record": "docs/agid-evidence/r664-a.json",
+        "record_sha256": "804de506f1db1dc46899fc0bbca0666bc534af8b1f6fa415d32aaa97b7a4b25f",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "La chiave API di team viene rimossa dall’ambiente del processo, scritta in una directory temporanea con accesso privato e rimossa anche in caso di errore nell’esportazione simulata. I parametri limitano l’uso al collaudo interno. La procedura permette di richiedere soltanto la piattaforma mancante. Restano invariati entrambi i manifesti Python e il controllo locale di uso diretto è negativo. PyPI riporta ancora Pillow 13.0.0 con GHSA-rr9w-vmjp-9cg9 senza correzione indicata. La deroga del ramo r423 non è estesa alla console. Superate le 18 prove mappate."
       }
     },
     {
@@ -1348,15 +1380,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-a.json",
-        "record_sha256": "93d79cbfaca141fc13abfd9c9061f9160a1a87179faa233c048dab7762d34aca",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Ho riconciliato i tre lockfile con 1.040 voci totali e 555 dipendenze esterne distinte per nome, versione e origine, tutte con checksum. Sono invariati anche gli indici degli archivi e dei componenti. La prova desktop richiede Go 1.27.4 e usa la preparazione esistente delle utilità. Ho controllato le due destinazioni Xcode, l’icona originale di 1024 pixel, la verifica delle architetture con lipo, l’identità e la versione del bundle e il manifesto di riservatezza. La CI mobile conserva la revisione accanto ai prodotti. Sono riuscite 149 prove mappate. Il numero di versione di XcodeGen è registrato ma la formula Homebrew rimane variabile."
+        "record": "docs/agid-evidence/r664-a.json",
+        "record_sha256": "804de506f1db1dc46899fc0bbca0666bc534af8b1f6fa415d32aaa97b7a4b25f",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Ho verificato nei repository di origine i tre riferimenti per la preparazione di Java, Gradle e Android. Il flusso distingue gli identificativi della build di prova e del pacchetto senza firma, verifica la firma temporanea e registra impronte e sorgente. Su Apple sono controllati versione degli SDK, famiglie di dispositivi, identificativo, build e autorizzazioni Mac. Il caricamento ricontrolla il digest dell’artefatto e il sorgente interno. I tre lockfile Rust, i due indici degli archivi e dei componenti e i manifesti Python coincidono con la base. Superate 149 prove mappate."
       }
     },
     {
@@ -1650,15 +1690,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-b.json",
-        "record_sha256": "dcc73d955f8be4c8dbf6d8484bd62d6cf2471601919baf40d51a43be391164a1",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Per 6.1 la console ricontrolla anche il valore salvato e limita la porta a 1–65535. Respinge credenziali incorporate, host codificati con percentuale, query, frammenti e percorsi diversi dalla radice. Per 6.1.6 e 7.5 il verificatore usa prodotti predefiniti e comandi senza shell. Nelle 102 prove Python ripetute con le dipendenze del progetto rientrano i rifiuti per piattaforma, SDK, versione e identità errati. Per 6.1.3, 7.5.9 e 6.1.7 ho rieseguito i controlli libvirt su entità e DTD e quelli sui parametri ammessi nelle query Proxmox."
+        "record": "docs/agid-evidence/r664-b.json",
+        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Per 6.1 i profili dei client accettano HTTPS con controllo di host e porta ed escludono le credenziali nell’indirizzo. Per 6.1.6 e 7.5 il lettore ZIP limita i percorsi a due archivi e all’indicazione del commit. I test respingono radici estranee, risalite, collegamenti e nomi duplicati senza distinzione di maiuscole. Per 6.1.3, 7.5.9 e 6.1.7 le 108 prove Python selezionate comprendono il lettore libvirt isolato, i rifiuti delle entità esterne e la separazione fra parametri e istruzioni SQL dei controlli Proxmox."
       }
     },
     {
@@ -1951,15 +1999,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-b.json",
-        "record_sha256": "dcc73d955f8be4c8dbf6d8484bd62d6cf2471601919baf40d51a43be391164a1",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Per 5.7, 5.7.1 e 5.7.5 l’app accetta navigazioni HTTPS interne confrontando host e porta effettiva. Un collegamento esterno richiede un gesto esplicito nella cornice principale e viene aperto fuori dalla console. Il server impone form-action e connect-src sulla propria origine e mantiene il controllo dei privilegi. Per 6.2 e 6.2.1.3 WebKit usa dati effimeri. Ho controllato il rifiuto di scrittura del lettore e la prova di logout su repliche, oltre a rieseguire la prova locale di revoca di un amministratore di sito. La proposta precedente B-02 riguarda Android. Su questo ramo la sua compilazione è esclusa e il codice Android è invariato."
+        "record": "docs/agid-evidence/r664-b.json",
+        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Per 5.7 e 5.7.1 la callback di intercettazione verifica l’origine indipendentemente da quella di navigazione. Con i metodi estratti dal sorgente e tipi Android di prova su OpenJDK 21 ho eseguito 56 casi su GET, POST, PUT e DELETE. Sedici richieste sulla stessa origine passano. Le altre quaranta restituiscono 403, compresi casi con schema, porta e host diversi o credenziali incorporate. L’apertura esterna richiede gesto, documento principale e assenza di reindirizzamento. Per 5.7.5, 6.2 e 6.2.1.3 l’autorizzazione rimane sul server con CSP e separazione dei siti. I client prevedono sessione effimera o pulizia dei dati al cambio di server. Il nuovo controllo risponde al rilievo sul codice precedente."
       }
     },
     {
@@ -2254,15 +2310,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-b.json",
-        "record_sha256": "dcc73d955f8be4c8dbf6d8484bd62d6cf2471601919baf40d51a43be391164a1",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Per 5.2.3 e 5.7 il ramo di prova usa accesso in lettura, checkout senza persistenza delle credenziali e nessun ambiente di firma. Per 5.8, 5.8.1 e 6.3.4 ho riprodotto il caso B-03 della proposta con un archivio fittizio e variabili GitHub e Apple di prova. Ora entrambe le chiamate a codesign usano solo PATH, HOME, LANG e TMPDIR se disponibili. Il test esclude l’eredità dei valori fittizi. Il caricamento TestFlight è assente. Ho verificato la separazione fra gh e git nel profilo pubblico e ripetuto i rifiuti del deposito per collegamenti e permessi aperti."
+        "record": "docs/agid-evidence/r664-b.json",
+        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Per 5.2.3 e 5.7 il piano senza chiave richiede ramo ci/xcode-27, titolare, esecuzione e tentativo espliciti. La chiave Apple è riservata alla fase interna protetta. Per 5.8, 5.8.1 e 6.3.4 i test con credenziali fittizie verificano che entrambi i comandi codesign ricevano solo le variabili minime. Ho controllato separatamente che gh non riceva il segreto Apple, che xcodebuild non erediti il token GitHub o il contenuto della chiave e che il file 0600 sia rimosso dopo errore e timeout simulati. Il rilievo su codesign della proposta iniziale è risolto su questo digest. Rimane il precedente verbale."
       }
     },
     {
@@ -2556,15 +2620,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-b.json",
-        "record_sha256": "dcc73d955f8be4c8dbf6d8484bd62d6cf2471601919baf40d51a43be391164a1",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Per 5.8, 6.3 e 6.3.1 nessuno dei due plist abilita il traffico arbitrario. La WebView mantiene la validazione di sistema e l’ingresso HTTPS. Per 5.8.6 il flusso controlla versione degli SDK, identificativo, prodotto e architetture e registra il commit. Ho rieseguito i controlli Apple sui vincoli di origine e tentativo e il test locale del protocollo agente su riuso della sequenza, data e metadati alterati. La firma locale ad hoc serve a verificare i permessi e non certifica l’editore."
+        "record": "docs/agid-evidence/r664-b.json",
+        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Per 5.8 e 5.8.6 il piano lega commit, esecuzione, identificativo, impronta, versione e piattaforme. Ho verificato il caso valido e dieci rifiuti su metadati fittizi, fra cui esecuzione o commit diverso, archivio scaduto, dimensioni errate, elenco ambiguo e impronta malformata. Un altro identificativo valido cambia il valore da confermare. Il programma ripete i controlli dopo l’approvazione e prima di ciascuna piattaforma. Ho ricontrollato tutti i file della proposta locale rispetto alla revisione con base 15307b7. Ulteriori modifiche riguardano solo i riferimenti alla base in tre file e le due intestazioni r664 e r662 nel registro di sviluppo. Ho ripetuto i controlli locali sulla revisione finale. Per 6.3 e 6.3.1 Android blocca traffico misto ed errori TLS. Apple conserva i controlli di sistema. La chiave di anteprima Android ha ambito distinto dalla firma definitiva."
       }
     },
     {
@@ -2839,15 +2911,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-b.json",
-        "record_sha256": "dcc73d955f8be4c8dbf6d8484bd62d6cf2471601919baf40d51a43be391164a1",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Per 5.6 e 6.1 i due archivi sono creati in una directory del runner con aree di compilazione distinte. Per 6.4, 6.4.5 e 6.4.6 il verificatore richiede una sola applicazione per prodotto e rifiuta i collegamenti simbolici. Sul modello macOS ho verificato il rifiuto sia di un collegamento sia di un permesso supplementare. Ho ripetuto le prove locali di annullamento della copia e di rifiuto della destinazione comparsa prima della pubblicazione."
+        "record": "docs/agid-evidence/r664-b.json",
+        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Per 5.6 e 6.1 i file provengono dal workflow distinto di compilazione passato sul sorgente atteso. L’estrazione avviene in una directory temporanea con maschera 0077. Per 6.4, 6.4.5 e 6.4.6 il programma richiede file nuovi, rifiuta i tipi speciali e verifica entrambi gli archivi prima dell’esportazione. Il test aggiuntivo rifiuta il permesso di rete in ingresso nel profilo Mac. Una prova con errore di esportazione simulato ha confermato la pulizia del file privato. Ho rieseguito i controlli di recupero e inventario dei pacchetti."
       }
     },
     {
@@ -3115,15 +3195,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-b.json",
-        "record_sha256": "dcc73d955f8be4c8dbf6d8484bd62d6cf2471601919baf40d51a43be391164a1",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Per 5.4 e 5.4.4 ho controllato la separazione fra origine memorizzata e sessione effimera e le prove di audit del logout. Per 6.4 e 6.4.2 il messaggio locale di errore non ripete l’indirizzo inserito. La dichiarazione di riservatezza indica l’uso delle preferenze e disabilita il tracciamento. Per 6.6, 6.6.1 e 6.6.2 la procedura inserisce nel riepilogo versione e commit, separando gli archivi dalle sessioni. Ho rieseguito i test di esclusione del materiale riservato."
+        "record": "docs/agid-evidence/r664-b.json",
+        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Per 5.4 e 5.4.4 il piano presenta commit, artefatto e piattaforme e distingue ogni tentativo. Per 6.4 e 6.4.2 ho simulato un errore 401 con una stringa privata fittizia e verificato che il messaggio risultante non la contenga. Per 6.6, 6.6.1 e 6.6.2 l’output dell’esportazione rimane separato dal riepilogo. La dichiarazione Apple indica l’uso delle preferenze e il tracciamento disabilitato. Android esclude il backup automatico e il debug della WebView. Sono passati i controlli sui materiali riservati."
       }
     },
     {
@@ -3385,15 +3473,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-b.json",
-        "record_sha256": "dcc73d955f8be4c8dbf6d8484bd62d6cf2471601919baf40d51a43be391164a1",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Per 5.5 e 5.3.5 le prove rifiutano CPU e SDK incongruenti, incluso il simulatore. Per 6.5 e 6.5.5 il controllo dei numeri di esecuzione e tentativo precede il calcolo della versione. Le dimensioni delle icone derivano da costanti e il generatore richiede un’immagine 1024 per 1024. Per 6.4 e 6.4.4 i job hanno scadenze esplicite. Sul binario locale esistente del nucleo invariato ho rieseguito le prove del limite delle ricevute, dell’output e dell’interruzione di un processo inattivo in parallelo."
+        "record": "docs/agid-evidence/r664-b.json",
+        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Per 5.5 e 5.3.5 i controlli locali distinguono SDK, CPU e versioni consentite. Per 6.5 e 6.5.5 la numerazione Apple vincola i due interi prima del calcolo e il generatore usa dimensioni di icona prefissate. Per 6.4 e 6.4.4 il controllo sul file scaricato impone 256 MiB, massimo 4000 voci interne e un tetto sui byte estratti. Le prove respingono dimensioni eccessive. Le chiamate di acquisizione ed esportazione hanno scadenze. Il processo gh raccoglie la risposta prima del confronto finale e presuppone il servizio GitHub previsto."
       }
     },
     {
@@ -3768,15 +3864,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-b.json",
-        "record_sha256": "dcc73d955f8be4c8dbf6d8484bd62d6cf2471601919baf40d51a43be391164a1",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Per 5.1 e 5.2.6 il client mantiene l’esecuzione sul server e la configurazione macOS abilita solo sandbox e rete in uscita. Per 6.1 e 5.8.6 ho verificato i vincoli sui percorsi e l’integrità della copia. Per 6.3, 6.4 e 6.4.5 fra le nove prove selezionate del nucleo locale sono passati il rifiuto di sostituzione di una directory concorrente, la gestione dell’annullamento e la revoca di accesso. Ho rieseguito anche le prove Python sui rapporti di ripristino. Nessun nuovo ruolo di fornitore è coinvolto."
+        "record": "docs/agid-evidence/r664-b.json",
+        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Per 5.1 e 5.2.6 il client resta una console remota. L’APK di prova usa un identificativo distinto, è privo di debug applicativo e non assegna la sua chiave alla versione release. L’esportazione Apple richiede test interni e non modifica il numero di build. Per 6.1, 5.8.6 e 6.3 le operazioni protette restano soggette ai controlli del server. Per 6.4 e 6.4.5 ho rieseguito i test Python sulle verifiche di ripristino e confrontato i confini con il nucleo invariato che protegge le destinazioni concorrenti."
       }
     },
     {
@@ -4032,15 +4136,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-c.json",
-        "record_sha256": "061c129cfff12f9651ffd69de40d89557a03d2bfb9f73801a965f9797800b0f6",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Il job nativo controlla la CPU prima delle prove locali di pacchettizzazione. Il controllo Apple Silicon ferma le build se la versione di Xcode o degli SDK diverge dalla serie 27. I test su Intel sono separati. Ho ripetuto i rifiuti simulati di architettura, piattaforma e versione errate. La console Mac richiede sandbox e sola rete in uscita. Le regole del laboratorio continuano a limitare PostgreSQL ai pod API e il codice richiede repliche distinte in TLS che abbiano applicato il WAL. Le prove Python di isolamento sono passate."
+        "record": "docs/agid-evidence/r664-c.json",
+        "record_sha256": "298d5b1eb97388e04309d9b806c502e17adcc2662950948d2111e3e5dfabb9c6",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "La CI di compilazione verifica il commit e le decisioni interne prima di avviare le build. Le azioni per il nuovo percorso Android indicano commit esatti. Il client di prova ha un identificatore distinto e disabilita il debug. I controlli delle versioni degli SDK e della sandbox Mac sono rimasti attivi. Ho verificato il rifiuto della facoltà di ascolto aggiuntiva e il passaggio dell’ambiente minimo a entrambi i comandi codesign. Restano invariati i controlli della replica sincrona del database e le regole del laboratorio, di cui ho rieseguito i test di isolamento."
       }
     },
     {
@@ -4268,15 +4380,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-c.json",
-        "record_sha256": "061c129cfff12f9651ffd69de40d89557a03d2bfb9f73801a965f9797800b0f6",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Le due CI di anteprima richiedono sola lettura dei contenuti, disabilitano la conservazione delle credenziali Git e non collegano ambienti di firma. La prova desktop usa la sola fase stage. Il percorso Developer ID è riservato al ramo di sviluppo e controlla titolare, operazione e tentativo. Ho verificato il rifiuto delle richieste non ammesse. Il profilo Helm del lettore isolato richiede un gateway identificato da namespace e pod, impedisce servizi delegati e vieta le uscite. Le prove delle regole delle repliche sono passate."
+        "record": "docs/agid-evidence/r664-c.json",
+        "record_sha256": "298d5b1eb97388e04309d9b806c502e17adcc2662950948d2111e3e5dfabb9c6",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Solo il job interno associato ad apple-testflight riceve la chiave di team. La richiesta richiede l’identità del titolare, il ramo ci/xcode-27, il tentativo e le piattaforme consentite. La configurazione è ricontrollata dopo l’approvazione. Ho verificato il rifiuto dei tentativi iniziali, del debug, di rami e revisori errati e del bypass segnalato come attivo. I percorsi di compilazione restano senza accesso alle credenziali Apple. Il profilo di rete del lettore isolato mantiene i selettori del gateway e l’assenza di uscite."
       }
     },
     {
@@ -4529,15 +4649,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-c.json",
-        "record_sha256": "061c129cfff12f9651ffd69de40d89557a03d2bfb9f73801a965f9797800b0f6",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "Gli archivi includono lo SHA del sorgente e vengono controllati per identità, piattaforma, versione e architetture. Il processo verifica che il prodotto iOS sia senza firma. La firma ad hoc del Mac serve al controllo della sandbox. Con un archivio simulato ho verificato il rifiuto di un link simbolico e di una facoltà aggiuntiva di ascolto. Entrambe le chiamate Python a codesign escludono le variabili fittizie di autenticazione dalla copia dell’ambiente. Ho rieseguito i test di firma Apple, delle ricevute e degli inventari. Nessuna modifica alla verifica di revoca o di versione del catalogo. I risultati della proposta separata restano storici."
+        "record": "docs/agid-evidence/r664-c.json",
+        "record_sha256": "298d5b1eb97388e04309d9b806c502e17adcc2662950948d2111e3e5dfabb9c6",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Il piano lega commit, esecuzione della console, identificatore dell’artefatto, impronta, versione e piattaforme. Ho simulato una richiesta valida, dieci rifiuti per stato o metadati non ammessi e tre sostituzioni che cambiano l’identità riesaminata. Le prove locali escludono archivi alterati, ambigui e con percorsi non ammessi. La build iOS e la sandbox Mac devono corrispondere a quelle attese. La configurazione limita l’esportazione ai tester interni e non cambia la versione. L’APK di anteprima usa una chiave di prova distinta dalla distribuzione. Il canale Developer ID resta separato. Ho confrontato il commit GitHub 15307b7c8d5ee9c7786bcb5d6d3f21f6eda7521f con la precedente base locale. L’albero è identico. Il riallineamento dei riferimenti di sorgente e le due intestazioni di stato aggiornate non modificano le decisioni. Ho rieseguito i 180 test Python selezionati e le simulazioni sul nuovo digest."
       }
     },
     {
@@ -4883,15 +5011,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-c.json",
-        "record_sha256": "061c129cfff12f9651ffd69de40d89557a03d2bfb9f73801a965f9797800b0f6",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "L’invio delle credenziali a un’origine contraffatta ha impatto elevato. Il client richiede HTTPS, esclude credenziali incorporate e limita la navigazione interna per nome e porta. Un collegamento esterno richiede un clic dal documento principale e passa al browser. Il server fidato deve mantenere la propria politica dei contenuti. La sostituzione del prodotto o dell’SDK è contrastata dai controlli sugli archivi e dalle prove negative su identificativo, famiglia del dispositivo, build e versione. Le modifiche non cambiano la gestione delle minoranze nel cluster o il controllo di replay. Il precedente fallimento Linux resta fuori dalla prova Apple e impedisce la firma di quella revisione."
+        "record": "docs/agid-evidence/r664-c.json",
+        "record_sha256": "298d5b1eb97388e04309d9b806c502e17adcc2662950948d2111e3e5dfabb9c6",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "Una destinazione esterna può ricevere dati della sessione e una build sostituita può raggiungere i tester. L’intercettazione Android confronta l’origine HTTPS anche indipendentemente dal controllo della navigazione. I collegamenti esterni richiedono un’azione nella pagina principale diversa da un reindirizzamento. Il server fidato deve mantenere la politica sui contenuti. La verifica del ramo e dell’identità della build viene ripetuta prima di ciascun invio. La scelta di una singola piattaforma permette di gestire un risultato parziale senza ritentare automaticamente entrambe. Il rischio da partizione o stato obsoleto del server resta distinto."
       }
     },
     {
@@ -5093,15 +5229,23 @@
         "tests/test_mobile_console.py",
         "tests/test_mobile_source_r218.py",
         ".github/scripts/check-xcode-27.sh",
-        "tests/test_xcode_27.py"
+        "tests/test_xcode_27.py",
+        "mobile/ios/testflight.py",
+        "mobile/README.md",
+        "mobile/android/app/build.gradle",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r662-c.json",
-        "record_sha256": "061c129cfff12f9651ffd69de40d89557a03d2bfb9f73801a965f9797800b0f6",
-        "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
-        "rationale": "La preferenza memorizza l’origine HTTPS, che può identificare l’organizzazione. Il manifest dichiara UserDefaults e assenza di tracciamento. WebKit usa un archivio non persistente e il cambio del server azzera la preferenza e sostituisce la vista. Il server imposta no-store e limita moduli, script e connessioni alla stessa origine. Le copie degli archivi sono configurate per sette giorni, i prodotti di simulazione e prova per quattordici. Il ramo non carica dati su TestFlight. Restano separati i diritti amministrativi del cluster, la titolarità dei dati e la protezione degli archivi."
+        "record": "docs/agid-evidence/r664-c.json",
+        "record_sha256": "298d5b1eb97388e04309d9b806c502e17adcc2662950948d2111e3e5dfabb9c6",
+        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
+        "rationale": "WebKit usa una sessione effimera. Su Android il cambio interrompe la vista, richiede la cancellazione di cache e dati locali, elimina l’origine e aspetta la risposta alla rimozione dei cookie. Il logout del server rimane necessario. La chiave temporanea usa permessi 0600 e il test di interruzione simulata ne verifica la rimozione. Le variabili fittizie di autenticazione non vengono trasmesse a codesign o all’esportazione Xcode. Gli archivi di esportazione e gli altri prodotti di prova restano in Actions rispettivamente per sette e quattordici giorni. L’invio ad Apple include i simboli. La titolarità dei dati resta affidata alle autorizzazioni server."
       }
     }
   ]

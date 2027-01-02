@@ -1,17 +1,17 @@
-# Multi Backup r218 — remote iOS, iPadOS and Android clients (preview)
+# Multi Backup remote console for Mac, iPhone, iPad and Android
 
-## Xcode 27 verification
+Use a trusted HTTPS server origin. Log in using the existing server account and log out before changing servers. WebKit uses an ephemeral data store. Android requests cookie, cache and storage removal on server change. Keep server authorization and the server Content Security Policy enabled. WebView filters alone do not control every redirect. The server executes all jobs and retains the provider and backup keys.
 
-The ci/xcode-27 branch builds the iOS simulator app and device archives for iPhone, iPad and native macOS 13+ on Intel and Apple Silicon. Generate the asset catalog using `xcrun swift mobile/ios/icons.swift` before XcodeGen. The local ad hoc Mac signature is for sandbox verification only. The console uses an ephemeral WebKit session. Log out on the server before switching. Physical device tests and TestFlight distribution are pending. The Mac console does not install system agents.
+## Build and internal testing
 
-The mobile applications are **remote server frontends**, not on-device backup agents. They display the existing Rust server web console at `/`, using the same HTTPS session cookies, login, CSRF protection and server-side APIs. Backup data, age private keys, vault and plugins remain on the server.
+The console build workflow checks the Xcode 27 SDK, iOS 16+ device and simulator apps, a native sandboxed macOS 13+ app for Intel and Apple Silicon, and Android 8+ packages. Use XcodeGen after running `xcrun swift mobile/ios/icons.swift` from the repository root. See the [Italian guide](MOBILE_CLIENTS_R218_IT.md) for commands and detailed iPhone instructions.
 
-iPhone and iPad share one native **SwiftUI + WKWebView** universal app (iOS/iPadOS 16+). Android 8+ (API 26+) uses a native Java Activity with the system Android WebView. They provide HTTPS server-origin setup and mobile/tablet responsive navigation. Plain HTTP, embedded credentials, TLS errors and mixed active content are rejected.
+1. Register the explicit ID `eu.desalvo.multibackup.mobile`. Create one App Store Connect record for iOS and macOS and an internal tester group. Apple Distribution can be managed by the team in the cloud. Each app needs its own registration and provisioning. Leave the Developer ID environment for the Rust desktop and agent untouched.
+2. Protect `apple-testflight` with only `desalvo` as reviewer and only `ci/xcode-27` permitted. Allow owner review and disable admin bypass. Use environment variables `APPLE_TEAM_ID`, `ASC_KEY_ID` and `ASC_ISSUER_ID` (team issuer UUID). Store only the locally Base64-encoded .p8 in `ASC_PRIVATE_KEY_BASE64`. A dedicated team key can be revoked independently but still has account-wide scope for its role. Grant the minimum permissions required for signing, profiles and uploads.
+3. Wait for successful console CI. In repository variables set `TESTFLIGHT_REQUEST` to `internal-RUN_ID-2` from the first TestFlight run. Re-run all jobs without debug, inspect the source, artifact and build in the plan, then approve the deployment. Check processing, export compliance and internal groups in App Store Connect. An accepted upload is only the first step. If one platform is missing, use `ios-RUN_ID-N` or `mac-RUN_ID-N` for the next attempt N. Avoid a duplicate upload. Use a new source build after seven days.
+4. From the green console build download the Android preview and unsigned artifact. Check SOURCE_SHA and SHA256SUMS. Install only `MultiBackup-Android-preview.apk`. The preview package has a separate ID and an ephemeral debug signing identity. Reinstallation may require removing the earlier preview. No Play upload or durable production key.
 
-The independent workflow `.github/workflows/mobile-unsigned-preview.yml` creates an **unsigned** Android release APK, an **unsigned** universal iOS/iPadOS device IPA archive and an unsigned Simulator app ZIP. CI result is still pending; unsigned device artifacts cannot be installed through ordinary distribution flows without signing/provisioning. These preview jobs are deliberately absent from the r217 mandatory RC gate.
-
-First-preview limitations: SSO through an external identity provider is not yet integrated with system-browser OAuth handoff (local HTTPS login is supported); no offline work, mobile backup engine, biometric unlock, push notifications or physical-device acceptance. Public server TLS and secure proxy configuration remain mandatory. See [Italian detailed instructions](MOBILE_CLIENTS_R218_IT.md).
-
+The client workflows are independent of the desktop and agent RC gates. External SSO handoff, offline work, notifications and physical-device acceptance remain open. No public release or production qualification.
 
 ## Cloud Drive browser
 

@@ -1,21 +1,111 @@
-"""Verify the reviewed Xcode schemes and reject invalid device archive identities."""
+"""Offline checks for the exact build, owner approval and Apple handoff."""
+import base64
+import hashlib
+import io
+import os
 from pathlib import Path
 import plistlib
 import runpy
+import stat
 import tempfile
 import unittest
+from unittest.mock import patch
+import zipfile
+
 
 ROOT = Path(__file__).resolve().parents[1]
 IOS = ROOT / "mobile/ios"
-ARC = runpy.run_path(str(IOS / "archive.py"))
+TF = runpy.run_path(str(IOS / "testflight.py"))
+ARC = TF["archive_tools"]
+BRANCH = "ci/xcode-27"
+SHA = "a" * 40
+
+
+def env():
+    return dict(GITHUB_REPOSITORY=TF["REPO"], GITHUB_EVENT_NAME="push", GITHUB_REF_NAME=BRANCH,
+                GITHUB_REF="refs/heads/" + BRANCH, RUNNER_ENVIRONMENT="github-hosted",
+                GITHUB_WORKFLOW_REF=TF["REPO"] + "/" + TF["FLOW"] + "@refs/heads/" + BRANCH,
+                GITHUB_ACTOR="desalvo", GITHUB_TRIGGERING_ACTOR="desalvo", GITHUB_ACTOR_ID="5843963",
+                GITHUB_SHA=SHA, GITHUB_RUN_ID="104", GITHUB_RUN_ATTEMPT="2",
+                TESTFLIGHT_REQUEST="internal-104-2")
+
+
+def bundle(entries):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as archive:
+        archive.writestr("SOURCE_SHA", SHA + "\n")
+        for entry in entries:
+            archive.writestr(entry, b"example")
+    outer = io.BytesIO()
+    with zipfile.ZipFile(outer, "w") as archive:
+        archive.writestr("console.zip", data.getvalue())
+    raw = outer.getvalue()
+    return raw, dict(digest="sha256:" + hashlib.sha256(raw).hexdigest(), size_in_bytes=len(raw))
 
 
 class Console(unittest.TestCase):
-    def test_build_numbers(self):
+    def test_owner_only_no_debug_and_one_use(self):
+        self.assertEqual(TF["request"](env()), ("ios", "mac"))
+        self.assertEqual(TF["BRANCHES"], (BRANCH,))
+        self.assertNotIn("feature/r423-independent-virtual-storage",
+                         (ROOT / ".github/workflows/mobile-testflight.yml").read_text())
+        for mode in ("mac", "ios"):
+            self.assertEqual(TF["request"](dict(env(), TESTFLIGHT_REQUEST=mode + "-104-2")), (mode,))
+        for key in env():
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                TF["request"]({**env(), key: "wrong"})
+        for options in [dict(RUNNER_DEBUG="1"), dict(GITHUB_RUN_ATTEMPT="1", TESTFLIGHT_REQUEST="internal-104-1"),
+                        dict(TESTFLIGHT_REQUEST="internal-104-3"), dict(TESTFLIGHT_REQUEST="public-104-2")]:
+            with self.assertRaises(ValueError):
+                TF["request"](dict(env(), **options))
+
+    def test_only_one_protected_environment(self):
+        data = dict(name="apple-testflight", can_admins_bypass=False,
+                    protection_rules=[dict(type="required_reviewers",
+                                           reviewers=[dict(type="User", reviewer=dict(login="desalvo", id=5843963))])],
+                    deployment_branch_policy=dict(protected_branches=False, custom_branch_policies=True))
+        rules = dict(total_count=1, branch_policies=[dict(name=BRANCH, type="branch")])
+        TF["protection"](data, rules, BRANCH)
+        for override in [dict(name="apple-signing"), dict(protection_rules=[]), dict(can_admins_bypass=True)]:
+            with self.assertRaises(ValueError):
+                TF["protection"](dict(data, **override), rules, BRANCH)
+        for policy in [dict(name=BRANCH, type="tag"), dict(name="*")]:
+            with self.assertRaises(ValueError):
+                TF["protection"](data, dict(rules, branch_policies=[policy]), BRANCH)
+
+    def test_green_source_and_version(self):
+        repo = dict(full_name=TF["REPO"])
+        job = dict(id=45, repository=repo, head_repository=repo, event="push", head_branch=BRANCH,
+                   path=TF["BUILD_FLOW"], head_sha=SHA, status="completed", conclusion="success")
+
+        def qualified(**update):
+            return TF["qualified"](dict(total_count=1, workflow_runs=[dict(job, **update)]), SHA, BRANCH)
+
+        self.assertEqual(qualified(), job)
+        for key in job:
+            with self.assertRaises(ValueError):
+                qualified(**{key: {"full_name": "other"} if "repository" in key else "other"})
         self.assertEqual(ARC["number"](15, 2), "677.2")
         for args in [(0, 1), (12, 100), (9338, 2)]:
             with self.assertRaises(ValueError):
                 ARC["number"](*args)
+
+    def test_bound_and_confined_extraction(self):
+        good = "mac.xcarchive/Contents/Info.plist"
+        link = zipfile.ZipInfo("ios.xcarchive/link")
+        link.external_attr = (stat.S_IFLNK | 0o777) << 16
+        raw, meta = bundle([good])
+        with tempfile.TemporaryDirectory() as dest:
+            TF["unpack"](raw, meta, Path(dest), SHA)
+            self.assertEqual((Path(dest) / good).read_bytes(), b"example")
+        for name in (link, "../escape", "/absolute", "mac.xcarchive/../escape", "unexpected/file",
+                     "ios.xcarchive/another\\file", "mac.xcarchive/contents/info.plist"):
+            with tempfile.TemporaryDirectory() as dest, self.assertRaises(ValueError):
+                TF["unpack"](*bundle([good, name]), Path(dest), SHA)
+        with tempfile.TemporaryDirectory() as dest, self.assertRaises(ValueError):
+            TF["unpack"](raw, dict(meta, digest="sha256:" + SHA), Path(dest), SHA)
+        with tempfile.TemporaryDirectory() as dest, self.assertRaises(ValueError):
+            TF["unpack"](raw, meta, Path(dest), "b" * 40)
 
     def test_check_archive_device_identity(self):
         with tempfile.TemporaryDirectory() as dest:
@@ -40,18 +130,93 @@ class Console(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ARC["verify"](root, "ios", "663.1")
 
-    def test_shared_id_and_restricted_network(self):
+    def test_internal_cloud_signing_only(self):
         self.assertEqual(plistlib.loads((IOS / "Mac/Console.entitlements").read_bytes()), ARC["ENTITLEMENTS"])
+        auth = dict(APPLE_TEAM_ID="A" * 10, ASC_KEY_ID="B" * 10, ASC_ISSUER_ID="abcdabcd-abcd-abcd-abcd-abcdabcdabcd",
+                    ASC_PRIVATE_KEY_BASE64=base64.b64encode(
+                        b"-----BEGIN PRIVATE KEY-----\nZml4dHVyZQ==\n-----END PRIVATE KEY-----\n").decode())
+        for field in auth:
+            with self.assertRaises(ValueError):
+                TF["credentials"]({**auth, field: ""})
+
+        def failed_export(args, **kw):
+            self.assertNotIn("ASC_PRIVATE_KEY_BASE64", kw["env"])
+            self.assertNotIn("GH_TOKEN", kw["env"])
+            key = args[args.index("-authenticationKeyPath") + 1]
+            self.assertEqual(stat.S_IMODE(key.stat().st_mode), 0o600)
+            plist = plistlib.loads(args[args.index("-exportOptionsPlist") + 1].read_bytes())
+            self.assertIs(plist["testFlightInternalTestingOnly"], True)
+            self.assertIs(plist["manageAppVersionAndBuildNumber"], False)
+            self.assertEqual(plist["destination"], "upload")
+            self.assertNotIn("archive", args)
+            raise TimeoutError()
+
+        with tempfile.TemporaryDirectory() as dest, patch.dict(os.environ, auth):
+            with self.assertRaises(TimeoutError):
+                TF["upload"](Path("test.xcarchive"), Path(dest), TF["credentials"](auth), run=failed_export)
+            self.assertFalse(list(Path(dest).glob("*.p8")))
+
+    def test_shared_id_and_restricted_network(self):
         spec = (IOS / "project.yml").read_text()
         self.assertNotIn("bundleIdPrefix", spec)
         for scheme in ARC["PRODUCTS"].values():
             target = spec.split("  " + scheme + ":", 1)[1].split("    scheme:", 1)[0]
             self.assertIn("        PRODUCT_BUNDLE_IDENTIFIER: " + ARC["BUNDLE"], target)
-        flow = (ROOT / ".github/workflows/mobile-unsigned-preview.yml").read_text()
-        self.assertIn("xcrun swift mobile/ios/icons.swift", flow)
-        self.assertIn("bash mobile/ios/archive.sh", flow)
-        self.assertNotIn("environment:", flow)
-        self.assertNotIn("secrets.", flow)
+        source = next((ROOT / "mobile/android/app/src").rglob("MainActivity.java")).read_text()
+        self.assertIn("shouldInterceptRequest", source)
+        self.assertIn("serverOrigin.equals(requestOrigin(request.getUrl()))", source)
+        self.assertIn("target.getRawUserInfo() != null", source)
+        self.assertIn("request.isForMainFrame() && request.hasGesture() && !request.isRedirect()", source)
+        self.assertIn("setAcceptThirdPartyCookies(webView, false)", source)
+
+    def test_codesign_environment_is_limited(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            app = root / "Products/Applications/MultiBackupMac.app"
+            contents = app / "Contents"
+            res = contents / "Resources"
+            res.mkdir(parents=True)
+            (contents / "MacOS").mkdir()
+            (contents / "MacOS/MultiBackupMac").write_bytes(b"fixture")
+            (res / "Assets.car").write_bytes(b"fixture")
+            (res / "PrivacyInfo.xcprivacy").write_bytes((IOS / "App/PrivacyInfo.xcprivacy").read_bytes())
+            common = dict(CFBundleIdentifier=ARC["BUNDLE"], CFBundleVersion="663.1",
+                          CFBundleShortVersionString=ARC["VERSION"])
+            (root / "Info.plist").write_bytes(plistlib.dumps(dict(ApplicationProperties=dict(
+                common, ApplicationPath="Applications/" + app.name))))
+            data = dict(common, CFBundleExecutable="MultiBackupMac", CFBundlePackageType="APPL",
+                        CFBundleSupportedPlatforms=["MacOSX"], DTSDKName="macosx27.1", DTXcode="2710",
+                        LSApplicationCategoryType="public.app-category.utilities", NSLocalNetworkUsageDescription="local")
+            (contents / "Info.plist").write_bytes(plistlib.dumps(data))
+            with patch.dict(os.environ, GH_TOKEN="fixture", ASC_PRIVATE_KEY_BASE64="fixture"), \
+                    patch("subprocess.run") as verify, patch("subprocess.check_output") as inspect:
+                inspect.return_value = plistlib.dumps(ARC["ENTITLEMENTS"])
+                ARC["verify"](root, "mac", "663.1")
+                for call in (verify, inspect):
+                    self.assertLessEqual(set(call.call_args.kwargs["env"]), {"PATH", "HOME", "LANG", "TMPDIR"})
+                inspect.return_value = plistlib.dumps({**ARC["ENTITLEMENTS"], "com.apple.security.network.server": True})
+                with self.assertRaises(ValueError):
+                    ARC["verify"](root, "mac", "663.1")
+
+    def test_isolated_ci_and_android(self):
+        flow = (ROOT / ".github/workflows/mobile-testflight.yml").read_text()
+        self.assertEqual(flow.count("secrets."), 1)
+        self.assertNotIn("apple-signing", flow)
+        self.assertNotIn("contents: write", flow)
+        self.assertNotIn("pull_request", flow)
+        self.assertIn("needs: plan", flow)
+        self.assertIn("environment: apple-testflight", flow)
+        self.assertNotIn("secrets.", flow.split("\n  internal:")[0])
+        gradle = (ROOT / "mobile/android/app/build.gradle").read_text()
+        self.assertIn("applicationIdSuffix '.preview'", gradle)
+        self.assertIn("debuggable false", gradle)
+        self.assertNotIn("signingConfig =", gradle.split("release {")[1])
+        self.assertIn("icon-512.png", gradle)
+        mobile = (ROOT / ".github/workflows/mobile-unsigned-preview.yml").read_text()
+        for part in ("check-agid-security.py --require-complete", "assembleRelease :app:assemblePreview", "apksigner", "MultiBackup-Android-preview.apk",
+                     "mobile/ios/icons.swift", "mobile/ios/archive.sh"):
+            self.assertIn(part, mobile)
+        self.assertNotIn("secrets.", mobile)
 
 
 if __name__ == "__main__":

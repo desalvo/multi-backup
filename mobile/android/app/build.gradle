@@ -1,17 +1,30 @@
 plugins {
     id 'com.android.application'
 }
+def iconResources = layout.buildDirectory.dir('generated/mobileIcons')
+def generateIcons = tasks.register('generateMobileIcons', Sync) {
+    from rootProject.file('../../assets/icon-512.png')
+    into iconResources.map { it.dir('drawable-nodpi') }
+    rename { 'multi_backup_icon.png' }
+}
 android {
+    sourceSets.main.res.srcDir(iconResources)
     namespace 'eu.desalvo.multibackup.mobile'
     compileSdk 35
     defaultConfig {
         applicationId 'eu.desalvo.multibackup.mobile'
         minSdk 26
         targetSdk 35
-        versionCode 218
-        versionName '0.1.0-r218-preview'
+        versionCode 218 + (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName '0.1.0'
     }
     buildTypes {
+        preview {
+            applicationIdSuffix '.preview'
+            versionNameSuffix '-preview'
+            debuggable false
+            signingConfig = signingConfigs.debug
+        }
         release {
             minifyEnabled false
             // Deliberately no signingConfig: app-release-unsigned.apk only.
@@ -22,3 +35,5 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+tasks.named('preBuild').configure { dependsOn(generateIcons) }

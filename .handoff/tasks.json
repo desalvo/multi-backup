@@ -954,5 +954,32 @@
       ".github/scripts/check-xcode-27.sh",
       "tests/test_xcode_27.py"
     ]
+  },
+  {
+    "id": "MB-17",
+    "status": "in_progress",
+    "title": "Verify Mac, iPhone and iPad console archives, internal TestFlight controls and Android preview installation.",
+    "evidence": [
+      "mobile/ios/.gitignore",
+      "mobile/ios/App/PrivacyInfo.xcprivacy",
+      "mobile/ios/Mac/Console.entitlements",
+      "mobile/ios/Mac/Info.plist",
+      "mobile/ios/archive.py",
+      "mobile/ios/archive.sh",
+      "mobile/ios/icons.swift",
+      "mobile/ios/testflight.py",
+      "mobile/README.md",
+      "mobile/android/app/build.gradle",
+      "mobile/android/app/src/main/AndroidManifest.xml",
+      "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+      "mobile/ios/App/Info.plist",
+      "mobile/ios/App/MultiBackupApp.swift",
+      "mobile/ios/project.yml",
+      ".github/workflows/mobile-testflight.yml",
+      ".github/workflows/mobile-unsigned-preview.yml",
+      "tests/test_mobile_console.py",
+      "docs/MOBILE_CLIENTS_R218_EN.md",
+      "docs/MOBILE_CLIENTS_R218_IT.md"
+    ]
   }
 ]

@@ -1,0 +1,84 @@
+name: Multi Backup internal TestFlight
+on:
+  push:
+    branches: ['ci/xcode-27']
+    paths:
+      - 'mobile/**'
+      - 'assets/icon-*.png'
+      - 'tests/test_mobile_console.py'
+      - '.github/scripts/check-xcode-27.sh'
+      - 'rust-server/public/**'
+      - '.github/workflows/mobile-unsigned-preview.yml'
+      - '.github/workflows/mobile-testflight.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mb-console-testflight
+  cancel-in-progress: false
+
+jobs:
+  register:
+    if: >-
+      github.repository == 'desalvo/multi-backup' && github.actor == 'desalvo' &&
+      github.run_attempt == 1 && contains(github.event.head_commit.message, '[testflight-init]')
+    runs-on: ubuntu-24.04
+    permissions: {}
+    environment: apple-testflight
+    timeout-minutes: 3
+    steps:
+      - name: Register the empty environment without accessing any keys
+        run: echo "Protect apple-testflight before entering credentials." >> "$GITHUB_STEP_SUMMARY"
+
+  instructions:
+    if: github.repository == 'desalvo/multi-backup' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 3
+    steps:
+      - name: Show the one-use request for an internal upload
+        run: |
+          echo "Wait for green console CI on $GITHUB_SHA and configure apple-testflight." >> "$GITHUB_STEP_SUMMARY"
+          echo "For both platforms set TESTFLIGHT_REQUEST to internal-$GITHUB_RUN_ID-2 and re-run all jobs without debug." >> "$GITHUB_STEP_SUMMARY"
+
+  plan:
+    if: >-
+      github.repository == 'desalvo/multi-backup' && github.run_attempt > 1 &&
+      github.actor == 'desalvo' && github.triggering_actor == 'desalvo'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    outputs:
+      identity: ${{ steps.review.outputs.identity }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: review
+        name: Require owner, protected branch and green console workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTFLIGHT_REQUEST: ${{ vars.TESTFLIGHT_REQUEST }}
+        run: python3 -I mobile/ios/testflight.py plan
+
+  internal:
+    needs: plan
+    if: github.run_attempt > 1 && needs.plan.outputs.identity != ''
+    name: Review internal TestFlight upload
+    environment: apple-testflight
+    runs-on: xcode-27
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/check-xcode-27.sh macosx iphoneos
+      - name: Recheck protected source and use cloud signing only for the selected archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTFLIGHT_REQUEST: ${{ vars.TESTFLIGHT_REQUEST }}
+          REVIEWED_IDENTITY: ${{ needs.plan.outputs.identity }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_BASE64: ${{ secrets.ASC_PRIVATE_KEY_BASE64 }}
+        run: python3 -I mobile/ios/testflight.py upload

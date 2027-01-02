@@ -4,7 +4,15 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `ci/xcode-27`
-Baseline source commit: [ed4b3464385999029e860108f6d281a5b7cc5c4e](https://github.com/desalvo/multi-backup/commit/ed4b3464385999029e860108f6d281a5b7cc5c4e).
+Baseline source commit: [15307b7c8d5ee9c7786bcb5d6d3f21f6eda7521f](https://github.com/desalvo/multi-backup/commit/15307b7c8d5ee9c7786bcb5d6d3f21f6eda7521f).
+
+## MB-17 · [Console IT](docs/MOBILE_CLIENTS_R218_IT.md) · [EN](docs/MOBILE_CLIENTS_R218_EN.md)
+
+r664 adds a separate installable Android preview and owner-approved internal TestFlight export for the iOS and Mac console on ci/xcode-27. The developer signing workflow remains isolated.
+
+La r664 prepara l’APK di prova separato e gli archivi per iPhone, iPad e Mac. Solo il titolare può approvare un invio interno su TestFlight dopo la verifica della CI della console. Nessuna pubblicazione pubblica o modifica all’ambiente Developer ID.
+
+Local Xcode contract checks passed on r662. Require native Intel and Apple Silicon jobs, both client builds and approved internal testing on this exact revision. No public release or production qualification.
 
 ## MB-16 · Xcode 27 · 2027-01-02
 
@@ -115,7 +123,10 @@ Both r660 workflows passed on attempt 1. Twelve original archives and 180 module
 - **MB-11** (done) r655 passed offline operations for all 118 restricted roles on two native Linux architectures. Full CI and stable trust tracked by MB-12.
 - **MB-12** (in_progress) Verify the corrected pycparser 3.13 inventory. Require both full runs, Rocky 10 desktop and agent RPMs, and twelve matching archives with signed post-recovery operation reports on the same revision.
 - **MB-13** (blocked) Stable requires 270 production records, operational scope for 118 restricted roles, resolution of MB-58 and verifiable production signing including Apple and Windows. Rust version tags remain blocked.
-- **MB-14** (in_progress) Verify the two Windows signing stages and negative controls. Foundation submission is outside the authorized scope. Require explicit acceptance of both Inno uninstallers, license review and closure of MB-58 before public signing.
+- **MB-14** (in_progress) r659 verified both Windows lab stages and negative controls. Foundation submission is outside scope. Require explicit acceptance of both Inno uninstallers, license review and closure of MB-58 before public signing.
+- **MB-15** (in_progress) Verify updated Apple package checks in full CI. Reuse the imported identities. Obtain and check Intel and Apple Silicon signing and notarization receipts with owner approval.
+- **MB-16** (in_progress) Verify Xcode 27 on Apple Silicon and preserve existing platform checks.
+- **MB-17** (in_progress) Verify Mac, iPhone and iPad console archives, internal TestFlight controls and Android preview installation.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

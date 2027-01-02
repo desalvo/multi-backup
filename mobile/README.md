@@ -1,13 +1,9 @@
-# Native remote clients — r218 preview
+# Multi Backup remote console
 
-These are genuinely native mobile application shells, **not** Python wrappers or a second backend.
-Both load the same HTTPS Rust server console, which is optimized for phone and tablet widths.
+Open a trusted HTTPS server origin on iPhone, iPad, Mac or Android. Sign in with an existing server account. Use **Server** to switch, and log out of the server first to invalidate its session. The Rust server enforces permissions and runs the backup jobs.
 
-- `ios/`: XcodeGen-generated SwiftUI/WKWebView universal iPhone+iPad Xcode target.
-- `android/`: Android Java Activity + WebView, AGP 8.7.3 / Gradle 8.10.2, API 26+.
-- `.github/workflows/mobile-unsigned-preview.yml`: independent optional unsigned builds.
-- `docs/MOBILE_CLIENTS_R218_IT.md`: security, platform matrix and first-preview limitations.
+- SwiftUI and WKWebView on iOS/iPadOS 16+ and macOS 13+. The Mac client has a sandbox and outgoing network access. The Rust desktop and the system agent continue to use Developer ID.
+- Java and Android WebView on Android 8+. The installable preview has a disposable signing key and its own package name.
+- Use [Italian instructions](../docs/MOBILE_CLIENTS_R218_IT.md) or [English instructions](../docs/MOBILE_CLIENTS_R218_EN.md) for builds, internal testing and known gaps.
 
-Security: HTTPS only, no arbitrary SSL verification bypass, no JavaScript bridge, no local age keys, no Android backups of app data, no app-side plugin credentials. Only explicit user-initiated external HTTPS links leave the WebView.
-
-**Unsigned IPA/APK outputs are CI technical previews only, not installable production releases.**
+No public release. The clients do not import provider keys or install backup engines.
