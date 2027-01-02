@@ -240,10 +240,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-a.json",
-        "record_sha256": "6d65c424b618bf581a3c8718cb2c9f0b0d6e2c4f33a715bb0eca025be25ce2e2",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Ho confrontato le guide aggiornate con il controllo applicato in compilazione e prima dell’esportazione. Il manutentore richiede unicamente sandbox e connessioni client in uscita. La procedura tecnica Apple indica la richiesta esplicita di XML al comando di ispezione. Il titolare deve verificare il piano della nuova esecuzione prima di autorizzare il collaudo interno. La modifica non estende le facoltà dell’agente o del server. Superate 41 prove mappate."
+        "record": "docs/agid-evidence/r668-a.json",
+        "record_sha256": "2ea31b76074f33dad17999aa1f46db94090930e9dd41d3a74715153a39610194",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Ho confrontato le guide italiana e inglese con la procedura di compilazione e di esportazione. La CI costruisce e ricontrolla entrambi gli archivi estratti. Sul commit contrassegnato per il recupero il titolare può selezionare soltanto Mac per un singolo invio nel tentativo autorizzato. La procedura evita un secondo caricamento della build iOS 675.1 già segnalata nel passaggio di consegne. Il codice lascia invariate le facoltà di server, agenti e moduli. Ho superato le 41 prove mappate."
       }
     },
     {
@@ -526,10 +526,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-a.json",
-        "record_sha256": "6d65c424b618bf581a3c8718cb2c9f0b0d6e2c4f33a715bb0eca025be25ce2e2",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Ho ricontrollato l’impronta dell’allegato A, le sezioni mappate e la differenza indicizzata. Il job 164857266245 dell’esecuzione 53235140927 ha prodotto entrambi gli archivi per poi interrompersi interpretando la risposta di codesign con plistlib. Il log non contiene i byte di tale risposta. La prova Android riuscita rimane distinta. Il nuovo controllo richiede XML e continua a bloccare dati indecifrabili. La procedura di invio richiede una nuova CI riuscita sullo stesso sorgente e la conferma dell’identità degli archivi. Superate 55 prove mappate."
+        "record": "docs/agid-evidence/r668-a.json",
+        "record_sha256": "2ea31b76074f33dad17999aa1f46db94090930e9dd41d3a74715153a39610194",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Ho confrontato il delta da 42eea57 con l’impronta richiesta, la mappa dei paragrafi e l’indice delle pagine dell’allegato A. Ho verificato il rifiuto di una decisione con impronta o revisore diversi. Il piano lega SHA, CI della console, archivio, impronta, build e piattaforme. L’esportazione ricontrolla il piano e i vincoli dell’ambiente. In 80 combinazioni simulate di ambito, modalità, numero e tentativo ho verificato che il recupero Mac rifiuti invii combinati, richieste iOS e tentativi diversi. Superate 55 prove mappate."
       }
     },
     {
@@ -869,10 +869,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-a.json",
-        "record_sha256": "6d65c424b618bf581a3c8718cb2c9f0b0d6e2c4f33a715bb0eca025be25ce2e2",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Ho confrontato i tre rapporti r632 su ripristino, sessioni e moduli con la modifica alla sola ispezione della console Mac. Restano obbligatori i controlli delle architetture e della firma. Ho provato separatamente 64 coppie di valori XML simulando la risposta per sandbox e accesso client. Soltanto due booleani veri insieme sono accettati. Vengono respinti anche gli interi e i reali pari a uno. La suite rigetta inoltre testo leggibile, dati vuoti, plist binari, XML troncato e permessi aggiuntivi o assenti. Superate 96 prove mappate, 14 prove mobili e due controlli Xcode."
+        "record": "docs/agid-evidence/r668-a.json",
+        "record_sha256": "2ea31b76074f33dad17999aa1f46db94090930e9dd41d3a74715153a39610194",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Ho confrontato i tre rapporti r632 sulla protezione delle copie client, sulla revoca delle sessioni tra repliche server e sulle verifiche di integrità e autorizzazione dei moduli con il delta r668. La modifica riguarda la console Apple. Ho estratto uno ZIP sintetico tramite check-archive, verificando le due chiamate di controllo, i permessi del pacchetto Mac, la riservatezza dell’archivio e la rimozione della copia temporanea. Le regressioni respingono collegamenti, binari inattesi o privi di esecuzione, contenuti incoerenti e un piano cambiato. Superate 96 prove mappate, 19 prove mobili e due controlli Xcode locali."
       }
     },
     {
@@ -1100,10 +1100,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-a.json",
-        "record_sha256": "6d65c424b618bf581a3c8718cb2c9f0b0d6e2c4f33a715bb0eca025be25ce2e2",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "La verifica richiede il formato XML, produce un errore in caso di interpretazione fallita e mantiene l’arresto se il comando fallisce. Ho verificato con valori fittizi che i sottoprocessi di ispezione non acquisiscano il token GitHub o la chiave API Apple. Il controllo locale di uso diretto resta negativo e i due manifesti Python e il trattamento limitato MB-58 sono invariati. Superate 18 prove mappate."
+        "record": "docs/agid-evidence/r668-a.json",
+        "record_sha256": "2ea31b76074f33dad17999aa1f46db94090930e9dd41d3a74715153a39610194",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Ho simulato otto esportazioni fra i due sistemi, includendo successo, codice 70, timeout ed errore di sistema. La chiave temporanea è privata e viene rimossa in tutti i casi. La maschera 022 riguarda soltanto il processo Mac, con area temporanea 0700. Le prove con dati fittizi escludono chiave e token dall’ambiente del processo e il contenuto diagnostico grezzo dagli errori di esportazione. Il codice 70 osservato in precedenza non identifica la causa. I due manifesti mantengono Pillow da 13.0.0 fino alla versione 14 esclusa. La ricerca locale di uso diretto di ImageMath è negativa. Superate le 18 prove mappate."
       }
     },
     {
@@ -1393,10 +1393,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-a.json",
-        "record_sha256": "6d65c424b618bf581a3c8718cb2c9f0b0d6e2c4f33a715bb0eca025be25ce2e2",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Il confronto con r665 lascia invariati i tre lockfile Rust, i due inventari di riferimento e la configurazione delle dipendenze Android. Sono usati plistlib e lo strumento di sistema già presente. I due permessi richiesti corrispondono al file di autorizzazioni della console. Restano i vincoli a percorso, identità, architetture, piattaforma, SDK e manifesto di riservatezza. Il controllo viene eseguito anche sull’archivio riestratto dopo il confronto dell’impronta. Superate 149 prove mappate."
+        "record": "docs/agid-evidence/r668-a.json",
+        "record_sha256": "2ea31b76074f33dad17999aa1f46db94090930e9dd41d3a74715153a39610194",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Ho confrontato con r666 i tre lockfile, i due indici degli archivi e dei componenti, il progetto iOS e la configurazione Android. Le 555 dipendenze Rust esterne distinte corrispondono alle impronte registrate. L’indice delle 16 wheel comprende versioni compatibili con le dipendenze dirette dei due manifesti. Ho controllato i riferimenti ad age e age-keygen per le due architetture Mac. La procedura verifica lunghezza e digest prima dell’estrazione. Dopo il ripristino dei permessi restano i controlli di build, SDK, architetture, manifesto privacy, firma e diritti sandbox. Sono riuscite le 149 prove mappate, comprese le verifiche di inventario dei componenti e delle immagini."
       }
     },
     {
@@ -1703,10 +1703,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-b.json",
-        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Per 6.1, 6.1.6 e 7.5 il percorso dell’applicazione è un argomento separato. Ho confrontato la nuova chiamata con la procedura di distribuzione Apple. Per 6.1.3 e 7.5.9 la lettura usa il formato XML esplicito di plistlib. I test rifiutano dati binari, testo descrittivo, XML troncato e strutture diverse dal dizionario richiesto. Per 6.1.7 le 109 prove Python ripetute includono anche la separazione fra query e dati Proxmox e il rifiuto delle entità esterne in libvirt."
+        "record": "docs/agid-evidence/r668-b.json",
+        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Per 6.1 e 6.1.6 il medesimo estrattore rifiuta nomi trasformati, elementi cifrati, link, collisioni di maiuscole e percorsi non canonici. La versione e la piattaforma di entrambe le app sono verificate dopo l'estrazione. Per 6.1.7 ho rieseguito i test di separazione tra istruzioni SQL e dati Proxmox. Per 6.1.3, 7.5 e 7.5.9 ho controllato la lettura XML delle autorizzazioni e ripetuto a parte gli otto casi libvirt con defusedxml incluso esplicitamente nel processo isolato. I casi DTD ed entità in UTF-8 e UTF-16 sono stati respinti."
       }
     },
     {
@@ -2012,10 +2012,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-b.json",
-        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Per 5.7, 5.7.1 e 5.7.5 è richiesto il solo insieme di permessi sandbox e rete in uscita. Il controllo respinge anche l’aggiunta di rete in ingresso. Per 6.2 e 6.2.1.3 le autorizzazioni sul server e la revoca fra repliche restano distinte dal controllo del pacchetto. Ho ripetuto i 56 casi di filtro con metodi Java della revisione e tipi Android simulati. Sedici richieste sulla stessa origine passano e quaranta richieste inammissibili, incluse POST, ricevono 403."
+        "record": "docs/agid-evidence/r668-b.json",
+        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Per 5.7, 5.7.1 e 5.7.5 il marcatore nel commit vincola il workflow alla richiesta Mac per esecuzione e tentativo esatti. Ho simulato il flusso con i due archivi. Le richieste iOS, combinate o con identità approvata differente si fermano prima dell'invio. Il caso valido esegue un'unica esportazione Mac dopo aver ricontrollato l'ammissione. Per 6.2 e 6.2.1.3 restano distinti i permessi di ripristino sul server. Ho riesaminato il rifiuto del lettore, la separazione fra siti e il test di revoca tra repliche."
       }
     },
     {
@@ -2323,10 +2323,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-b.json",
-        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Per 5.2.3 e 5.7 la lettura XML conserva il percorso assoluto di codesign e l’ambiente ridotto. Per 5.8, 5.8.1 e 6.3.4 ho ripetuto con valori fittizi la verifica dell’ambiente di lipo e di entrambe le chiamate codesign. Ho verificato la separazione tra gh e xcodebuild e la pulizia dopo errore e timeout simulati. La chiave temporanea viene scritta dopo il controllo degli archivi. Non ricompare il problema B-03 della proposta r662."
+        "record": "docs/agid-evidence/r668-b.json",
+        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Per 5.2.3 e 5.7 il controllo dell'archivio in CI opera senza segreti. Ho verificato con valori fittizi che lipo, codesign e Xcode non ereditano il token GitHub o la chiave codificata. Per 5.8, 5.8.1 e 6.3.4 la chiave temporanea è creata in esclusiva a 0600 dopo le verifiche. La maschera 022 riguarda il solo sottoprocesso Mac con directory temporanea 0700. Ho verificato la pulizia dopo successo, errore e timeout simulati. Nel profilo pubblico GitHub il token rimane escluso da Git e LFS."
       }
     },
     {
@@ -2633,10 +2633,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-b.json",
-        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Per 5.8 e 5.8.6 il controllo di firma rigoroso precede l’ispezione e il confronto con le sole chiavi previste. Con comandi simulati ho usato il file di permessi del progetto come caso valido. Ho confermato il rifiuto di quattordici valori o tipi errati sui due campi. Per 6.3 e 6.3.1 restano la protezione HTTPS, i controlli di provenienza e la nuova verifica prima dell’invio. Ho ripetuto dieci rifiuti sui metadati degli artefatti."
+        "record": "docs/agid-evidence/r668-b.json",
+        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Per 5.8 e 5.8.6 ho simulato impronta discordante, sorgente o identificativo dell'artefatto cambiati, architettura incompleta, firma rifiutata e permesso aggiuntivo. Nessun caso ha raggiunto l'esportazione. Il controllo della firma Mac segue il ripristino dei modi. Per 6.3 e 6.3.1 ho provato anche il rifiuto del trasporto arbitrario su entrambe le piattaforme, di un certificato autofirmato nel client di aggiornamento e del destinatario age errato nel vault. Restano i controlli sulla sequenza agente prima dell'accettazione."
       }
     },
     {
@@ -2924,10 +2924,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-b.json",
-        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Per 5.6 e 6.1 il programma seleziona l’unica applicazione prevista e rifiuta i collegamenti. Per 6.4, 6.4.5 e 6.4.6 l’output XML passa al lettore in memoria. Non viene introdotto alcun nuovo file condiviso. Rimangono l’estrazione in directory privata, l’apertura esclusiva e la verifica dei percorsi al momento della preparazione e prima dell’esportazione."
+        "record": "docs/agid-evidence/r668-b.json",
+        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Per 5.6 e 6.1 la radice temporanea, gli archivi esterni all'app e la copia iOS conservano le restrizioni. I modi 0755 per eseguibile e directory e 0644 per risorse sono ripristinati solo dentro l'app Mac. Per 6.4, 6.4.5 e 6.4.6 ho provato il rifiuto di link, alias fisici, eseguibili imprevisti e contenuto senza bit di esecuzione. La verifica precede i cambi di permessi e la creazione esclusiva impedisce di sostituire i file estratti."
       }
     },
     {
@@ -3208,10 +3208,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-b.json",
-        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 sono distinti il guasto del programma, il formato illeggibile e la mancata corrispondenza dei permessi. Il nuovo testo d’errore non concatena il documento. Per 6.6, 6.6.1 e 6.6.2 ho ripetuto le prove di esclusione dei dati privati dagli artefatti e di errore di esportazione con testo riservato fittizio."
+        "record": "docs/agid-evidence/r668-b.json",
+        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 ho simulato errore 70 e timeout con marcatori riservati. Il messaggio di errore non riporta comandi o testo libero di Xcode e il timeout invita a controllare lo stato prima di ritentare. Per 6.6, 6.6.1 e 6.6.2 ho verificato il limite di quattro codici ITMS di cinque cifre e cinque etichette fisse. I test sugli artefatti riservati sono riusciti."
       }
     },
     {
@@ -3486,10 +3486,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-b.json",
-        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Per 5.5 e 5.3.5 restano i controlli sulle architetture e sui numeri di build. Per 6.5 e 6.5.5 il confronto per identità impone veri booleani. Ho provato separatamente su ciascun permesso falso, intero, reale, stringa, dati, lista e dizionario. Tutti i casi errati sono stati respinti. Per 6.4 e 6.4.4 il processo opera su archivi con limiti di dimensione e numero di voci ed entro la durata massima del job."
+        "record": "docs/agid-evidence/r668-b.json",
+        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Per 5.5 e 5.3.5 ho ripetuto i controlli di build, SDK e architetture. Per 6.5 e 6.5.5 resta il limite di 256 MiB anche sul totale dichiarato dei file interni. Ho verificato che 4001 voci causano l'arresto prima della scrittura. Per 6.4.4 il processo Xcode ha una scadenza di 1200 secondi e non ritenta automaticamente. L'ABI dei plugin e il controllo della lunghezza della ricevuta restano invariati."
       }
     },
     {
@@ -3877,10 +3877,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-b.json",
-        "record_sha256": "e102d2a24263ea06057179ea90e850b2d224ce9c205b898ba32b2b4f2c19e93b",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Per 5.1 e 5.2.6 il nuovo lettore opera sui permessi della console e non aggiunge ruoli, accesso ai depositi o istruzioni di ripristino. Per 6.1, 6.3 e 5.8.6 l’interruzione precede qualsiasi esportazione di un prodotto con permessi inattesi. Per 6.4 e 6.4.5 ho rieseguito i test sulle evidenze di recupero. Restano invariati i controlli sulle copie e sulle destinazioni concorrenti."
+        "record": "docs/agid-evidence/r668-b.json",
+        "record_sha256": "653f2dba982bffb6581c4e79574f83f9ae24a54c58a6d7a020899a745199b601",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Per 5.1, 5.2.6 e 5.8.6 il controllo tratta una copia temporanea dei due archivi. Il piano Mac esclude il reinvio iOS e non abilita operazioni sui dati degli utenti. Per 6.1, 6.3, 6.4 e 6.4.5 ho creato e verificato un TAR sintetico e ricostruito la copia Git in una nuova directory tramite ZIP in memoria. Dopo tentativi duplicati e un percorso illecito ho verificato inode e contenuti di origine, archivio e prima copia. Restano distinti i controlli di recupero operativo."
       }
     },
     {
@@ -4149,10 +4149,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-c.json",
-        "record_sha256": "1411d921b1eec59cd6f4cd21275e012b8df58e80042e2028dd0187e42091b087",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "La lettura dei permessi usa lo strumento di sistema con opzione XML esplicita, argomenti distinti e ambiente ridotto. La prova locale copre indisponibilità dello strumento e formato inatteso. L’architettura dell’eseguibile e la firma rigorosa restano obbligatorie. Invariati i vincoli TLS e di replay delle repliche. Ho rieseguito i test di isolamento del database."
+        "record": "docs/agid-evidence/r668-c.json",
+        "record_sha256": "f6387c768a0720c71bffdf9d3cae374712d60592f94f79391da39bc5dea20bf1",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Ho verificato su un albero temporaneo che un eseguibile imprevisto interrompa il controllo prima di modificare i file. Il caso valido assegna 0755 al programma principale e 0644 a CodeResources dentro un archivio privato. Solo il processo Mac di esportazione usa la maschera 022. Il processo chiamante e quello iOS mantengono 077. Ho rieseguito i test di isolamento del database e riletto il vincolo di replay sincrono su mittenti distinti con TLS."
       }
     },
     {
@@ -4393,10 +4393,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-c.json",
-        "record_sha256": "1411d921b1eec59cd6f4cd21275e012b8df58e80042e2028dd0187e42091b087",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Il dizionario letto deve contenere esattamente sandbox e rete in uscita, abilitate con valori booleani veri. Ho verificato il rifiuto di un’ulteriore facoltà di ascolto. Le prove con variabili fittizie confermano che lipo e codesign restano separati dalle credenziali Apple e GitHub. I controlli di titolare, ramo, tentativo e ambiente restano efficaci nelle simulazioni. Il lettore isolato mantiene le restrizioni di rete."
+        "record": "docs/agid-evidence/r668-c.json",
+        "record_sha256": "f6387c768a0720c71bffdf9d3cae374712d60592f94f79391da39bc5dea20bf1",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Il marcatore [testflight-mac-only] del commit imposta il limite Mac. La richiesta richiede l’identificativo dell’esecuzione e il tentativo correnti. Ho verificato il rifiuto delle richieste iOS, combinate o riferite a un tentativo diverso. La piattaforma compare nell’identità riesaminata dopo l’approvazione. I comandi di esportazione simulati non ricevono i segreti nelle variabili di ambiente. Restano attive le regole del lettore isolato con selettori di pod e namespace e divieto di uscita. Superati i test della rete delle repliche."
       }
     },
     {
@@ -4662,10 +4662,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-c.json",
-        "record_sha256": "1411d921b1eec59cd6f4cd21275e012b8df58e80042e2028dd0187e42091b087",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Il log della r665 mostra due archiviazioni riuscite e InvalidFileException durante la lettura delle autorizzazioni. Ho confrontato la nuova invocazione con l’esempio Apple e verificato che la firma venga controllata prima di leggere i dati. Un fallimento simulato di codesign interrompe il percorso prima dell’ispezione. La build e la verifica prima dell’invio usano la stessa funzione, con vincoli su impronta, identità, piattaforma e CPU. Le prove locali escludono dati binari, testo di presentazione, XML troncato e permessi mancanti."
+        "record": "docs/agid-evidence/r668-c.json",
+        "record_sha256": "f6387c768a0720c71bffdf9d3cae374712d60592f94f79391da39bc5dea20bf1",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Il flusso confronta revisione, esecuzione riuscita, identificativo, dimensione e impronta del prodotto scaricato prima di estrarlo. La CI preparatoria riestrae lo ZIP interno. Entrambi i percorsi ricontrollano versione, piattaforma e architetture delle due app e, sul Mac, firma rigorosa e permessi della sandbox dopo la normalizzazione. Ho rieseguito le prove di alterazione del contenuto e di sostituzione del sorgente e riletto le condizioni di revoca, scadenza e regressione del catalogo. Superati 186 test Python, inclusa la suite SignPath con defusedxml disponibile localmente. Il controllo ad hoc precede la firma di distribuzione."
       }
     },
     {
@@ -5024,10 +5024,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-c.json",
-        "record_sha256": "1411d921b1eec59cd6f4cd21275e012b8df58e80042e2028dd0187e42091b087",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Una conversione permissiva dei permessi può nascondere una configurazione errata. Ho simulato chiavi valide in ordine inverso e dieci sostituzioni di valore sulle due chiavi. Interi, numeri reali, testo, dati binari e falso sono rifiutati. Un errore di formato impedisce di proseguire con l’esportazione. Il piano vincola gli archivi al commit e alla CI della console. Restano distinti i rischi di stato obsoleto del server e di interruzione tra i due invii."
+        "record": "docs/agid-evidence/r668-c.json",
+        "record_sha256": "f6387c768a0720c71bffdf9d3cae374712d60592f94f79391da39bc5dea20bf1",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Il confine tra archivio CI e firma cloud è coperto da estrazione privata, apertura esclusiva, limiti di dimensione e rifiuto di collegamenti. Ho verificato che il cambio dell’identità al secondo controllo blocchi l’invio. Il recupero marcato limita il tentativo al Mac e non reinvia iOS. I permessi errati sono riproducibili, ma il codice 70 non ne dimostra il nesso con il precedente errore. Restano invariati i controlli contro scritture concorrenti e replica obsoleta nelle partizioni."
       }
     },
     {
@@ -5242,10 +5242,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r666-c.json",
-        "record_sha256": "1411d921b1eec59cd6f4cd21275e012b8df58e80042e2028dd0187e42091b087",
-        "source_sha256": "6b4d7227007f7bc0d28e213f31ce530c6e92cb4116f16c9bdc6ec451c177a907",
-        "rationale": "Il verificatore analizza localmente l’output dello strumento. Il messaggio applicativo di rifiuto non incorpora il documento. Non vengono aggiunte copie di permessi, credenziali o dati degli utenti agli artefatti. La prova sul timeout simulato conferma la rimozione della chiave temporanea. Invariati la sessione WebKit temporanea, l’obbligo di logout prima del cambio di server e i limiti di conservazione dei prodotti nei job."
+        "record": "docs/agid-evidence/r668-c.json",
+        "record_sha256": "f6387c768a0720c71bffdf9d3cae374712d60592f94f79391da39bc5dea20bf1",
+        "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+        "rationale": "Ho simulato successo, errore e timeout su entrambe le piattaforme. Ho osservato chiave a 0600, directory temporanea a 0700 e rimozione della chiave in tutti e sei i casi. Le eccezioni simulate escludono dati riservati e argomenti della riga di comando. La diagnostica limita a quattro i codici ITMS e a cinque le categorie. Gli archivi della console hanno una conservazione configurata di sette giorni. Restano invariati WebKit non persistente, rettifica dopo revoca e limiti di cancellazione per archivi protetti."
       }
     }
   ]

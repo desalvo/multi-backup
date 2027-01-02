@@ -1,5 +1,15 @@
 # Security decisions for 0.1.0 / Decisioni di sicurezza per la 0.1.0
 
+## r668 · MB-17 · [TestFlight Mac](https://github.com/desalvo/multi-backup/actions/runs/53236613854/job/164934441323)
+
+r668 restores the Mac app permissions during private TestFlight extraction and verifies both extracted archives on the Mac runner. The recovery commit permits only a single macOS export.
+
+La r668 ripristina i permessi del pacchetto Mac durante l’estrazione privata e verifica entrambi gli archivi estratti sul runner Mac. Il commit di recupero permette un solo invio per macOS per tentativo.
+
+The downloaded ZIP crosses a trust boundary before cloud signing. Recheck source, digest, one-use request, permissions, native slices, code signature and sandbox entitlements. Restore 0755 for the Mac directories and main executable and 0644 for regular resources inside a private extraction root. Reject links and unexpected executable files. Only the Mac export child uses umask 022 with a private temporary directory. Xcode output is reduced to fixed categories and bounded ITMS codes. Do not retain diagnostic files, credentials or command arguments in Actions logs. The owner still approves each protected deployment.
+
+Un archivio alterato o una richiesta combinata potrebbero esporre le credenziali o ripetere l’invio iOS. Controllare identità e impronta prima dell’estrazione e ricontrollare la firma dopo la modifica dei permessi. Rifiutare i collegamenti e gli eseguibili imprevisti. La chiave resta privata e viene rimossa anche se Xcode fallisce. In caso di timeout consultare prima lo stato in App Store Connect. Non ritentare automaticamente.
+
 ## r666 · MB-17 · [Xcode 27](https://github.com/desalvo/multi-backup/actions/runs/53235140927/job/164857266245)
 
 r666 requests XML from codesign when inspecting the Mac console. The signed entitlements must enable only the sandbox and outbound client access.

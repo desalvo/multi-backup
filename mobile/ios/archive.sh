@@ -28,4 +28,5 @@ for platform in ios mac; do
 done
 printf '%s\n' "$GITHUB_SHA" > "$out/SOURCE_SHA"
 (cd "$out" && zip -qry console.zip ios.xcarchive mac.xcarchive SOURCE_SHA)
+python3 -I mobile/ios/testflight.py check-archive
 echo "Validated Mac, iPhone and iPad build $build for $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

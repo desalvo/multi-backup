@@ -12,13 +12,19 @@ La r665 controlla le architetture degli eseguibili sia alla creazione degli arch
 
 La r666 richiede a codesign i permessi della console Mac in formato XML. La firma deve consentire solo la sandbox e le connessioni in uscita. Per la prova interna usare sempre la richiesta del commit che ha superato la verifica completa della console.
 
+## Nuovo invio per il solo Mac
+
+iOS 675.1 è già stato caricato. Per la r668 attendi la CI della console e quella nativa. Usa esclusivamente `mac-ID-2` con l’ID della nuova esecuzione **Multi Backup internal TestFlight**. Il piano deve terminare con `/mac`. Un commit con `[testflight-mac-only]` rifiuta le richieste iOS e quelle combinate anche dopo l’approvazione. La CI compila entrambe le app. Solo l’archivio Mac viene inviato ad Apple. Controlla in App Store Connect la nuova build Mac e conserva quella iOS già inviata.
+
+Se Xcode segnala un errore, annota il codice ITMS o la categoria filtrata e controlla lo stato Apple prima di un altro tentativo. Evita di condividere i log completi di Xcode.
+
 ## Attivazione da iPhone
 
 1. In Safari apri [Identificatori Apple](https://developer.apple.com/account/resources/identifiers/list) e registra l’App ID esplicito `eu.desalvo.multibackup.mobile` se manca. In [App Store Connect](https://appstoreconnect.apple.com/apps) crea una sola scheda Multi Backup per iOS e macOS con quello stesso ID e uno SKU univoco. Aggiungi un gruppo di tester interni in TestFlight.
 2. In [GitHub Environments](https://github.com/desalvo/multi-backup/settings/environments) proteggi `apple-testflight` prima di inserire credenziali. Scegli come unico revisore `desalvo`, consenti la tua approvazione, disabilita il bypass amministrativo e autorizza come unico ramo `ci/xcode-27`. Mantieni `apple-signing` invariato.
 3. In [Utenti e accesso](https://appstoreconnect.apple.com/access/integrations/api) conserva in modo sicuro la chiave API di team dedicata con accesso alla firma cloud e alla gestione dei profili. Una chiave di team vale per tutte le app secondo il ruolo. La separazione consente di revocarla singolarmente. Imposta nell’ambiente le variabili `APPLE_TEAM_ID` e `ASC_KEY_ID` di 10 caratteri e `ASC_ISSUER_ID` con l’UUID di 36 caratteri della pagina delle chiavi di team. In Comandi Rapidi usa Seleziona file, Codifica Base64 senza interruzioni e Copia negli appunti sul file .p8. Incolla solo nel secret `ASC_PRIVATE_KEY_BASE64` e svuota gli appunti. Mai inserire questi valori privati in chat, nel codice o in servizi di conversione.
-4. Attendi il successo di **Multi Backup console** sul commit scelto. Apri **Multi Backup internal TestFlight** dello stesso commit. In [Variables](https://github.com/desalvo/multi-backup/settings/variables/actions) imposta la variabile di repository `TESTFLIGHT_REQUEST` al valore `internal-ID-2` indicato nel riepilogo del primo tentativo. Seleziona **Re-run all jobs** senza debug, controlla SHA, build e piattaforme nella fase `plan`, quindi **Review deployments → apple-testflight → Approve and deploy**.
-5. Verifica l’elaborazione Apple, completa le eventuali domande sulla crittografia e assegna entrambe le build al gruppo. Installa TestFlight sui dispositivi e accetta l’invito. Gli invii interni restano esclusi dalla distribuzione pubblica. L’esito di Xcode da solo non certifica la disponibilità in TestFlight.
+4. Attendi il successo di **Multi Backup console** sul commit scelto. Apri **Multi Backup internal TestFlight** dello stesso commit. In [Variables](https://github.com/desalvo/multi-backup/settings/variables/actions) imposta la variabile di repository `TESTFLIGHT_REQUEST` al valore indicato nel riepilogo del primo tentativo. Usa `mac-ID-2` per il recupero Mac. Riserva `internal-ID-2` agli invii di entrambe le piattaforme autorizzati su altri commit. Seleziona **Re-run all jobs** senza debug, controlla SHA, build e piattaforme nella fase `plan`, quindi **Review deployments → apple-testflight → Approve and deploy**.
+5. Verifica l’elaborazione Apple, completa le eventuali domande sulla crittografia e verifica le build assegnate al gruppo. Installa TestFlight sui dispositivi e accetta l’invito. Gli invii interni restano esclusi dalla distribuzione pubblica. L’esito di Xcode da solo non certifica la disponibilità in TestFlight.
 
 ## Esecuzioni successive
 

@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "r668, ingressi della verifica degli archivi della console.",
+      "rationale": "Per 6.1 e 6.1.6 il medesimo estrattore rifiuta nomi trasformati, elementi cifrati, link, collisioni di maiuscole e percorsi non canonici. La versione e la piattaforma di entrambe le app sono verificate dopo l'estrazione. Per 6.1.7 ho rieseguito i test di separazione tra istruzioni SQL e dati Proxmox. Per 6.1.3, 7.5 e 7.5.9 ho controllato la lettura XML delle autorizzazioni e ripetuto a parte gli otto casi libvirt con defusedxml incluso esplicitamente nel processo isolato. I casi DTD ed entità in UTF-8 e UTF-16 sono stati respinti.",
+      "required": "Eseguire la verifica dei due veri archivi su Xcode. Per il test libvirt standard installare defusedxml nell'interprete isolato che ignora PYTHONPATH.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/testflight.py",
+        "mobile/ios/archive.py",
+        "mobile/ios/archive.sh",
+        "tests/test_mobile_console.py",
+        "tests/test_libvirt_xml_security.py",
+        "tests/test_ha_proxmox_vm.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "r668, autorizzazione del solo recupero macOS per tentativo.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 il marcatore nel commit vincola il workflow alla richiesta Mac per esecuzione e tentativo esatti. Ho simulato il flusso con i due archivi. Le richieste iOS, combinate o con identità approvata differente si fermano prima dell'invio. Il caso valido esegue un'unica esportazione Mac dopo aver ricontrollato l'ammissione. Per 6.2 e 6.2.1.3 restano distinti i permessi di ripristino sul server. Ho riesaminato il rifiuto del lettore, la separazione fra siti e il test di revoca tra repliche.",
+      "required": "Verificare il marcatore [testflight-mac-only] nel commit effettivo, il piano terminante in /mac e l'approvazione umana dell'ambiente. Ripetere la prova distribuita con PostgreSQL nella CI prevista.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/testflight.py",
+        ".github/workflows/mobile-testflight.yml",
+        "tests/test_mobile_console.py",
+        "rust-server/src/security.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "r668, isolamento della chiave App Store Connect durante l'esportazione.",
+      "rationale": "Per 5.2.3 e 5.7 il controllo dell'archivio in CI opera senza segreti. Ho verificato con valori fittizi che lipo, codesign e Xcode non ereditano il token GitHub o la chiave codificata. Per 5.8, 5.8.1 e 6.3.4 la chiave temporanea è creata in esclusiva a 0600 dopo le verifiche. La maschera 022 riguarda il solo sottoprocesso Mac con directory temporanea 0700. Ho verificato la pulizia dopo successo, errore e timeout simulati. Nel profilo pubblico GitHub il token rimane escluso da Git e LFS.",
+      "required": "Confermare sul runner effimero l'isolamento del portachiavi e la pulizia dei residui anche dopo arresto forzato.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/testflight.py",
+        ".github/workflows/mobile-testflight.yml",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "tests/test_mobile_console.py",
+        "rust/plugins/github/src/github_native.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "r668, integrità del trasferimento e nuova verifica prima della firma.",
+      "rationale": "Per 5.8 e 5.8.6 ho simulato impronta discordante, sorgente o identificativo dell'artefatto cambiati, architettura incompleta, firma rifiutata e permesso aggiuntivo. Nessun caso ha raggiunto l'esportazione. Il controllo della firma Mac segue il ripristino dei modi. Per 6.3 e 6.3.1 ho provato anche il rifiuto del trasporto arbitrario su entrambe le piattaforme, di un certificato autofirmato nel client di aggiornamento e del destinatario age errato nel vault. Restano i controlli sulla sequenza agente prima dell'accettazione.",
+      "required": "Verificare in CI la firma ad hoc dopo l'estrazione e in App Store Connect la successiva elaborazione Mac. Queste prove locali non attestano un'identità di distribuzione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/testflight.py",
+        "mobile/ios/archive.py",
+        "mobile/ios/archive.sh",
+        "tests/test_mobile_console.py",
+        "rust/src/agent_protocol.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "r668, permessi del pacchetto e destinazioni private.",
+      "rationale": "Per 5.6 e 6.1 la radice temporanea, gli archivi esterni all'app e la copia iOS conservano le restrizioni. I modi 0755 per eseguibile e directory e 0644 per risorse sono ripristinati solo dentro l'app Mac. Per 6.4, 6.4.5 e 6.4.6 ho provato il rifiuto di link, alias fisici, eseguibili imprevisti e contenuto senza bit di esecuzione. La verifica precede i cambi di permessi e la creazione esclusiva impedisce di sostituire i file estratti.",
+      "required": "Confermare il comportamento sul filesystem del Mac e mantenere le prove NTFS separate per il ripristino senza sostituzione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/testflight.py",
+        "mobile/ios/archive.py",
+        "tests/test_mobile_console.py",
+        "tests/test_windows_unix.py",
+        "rust/src/archive.rs"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "r668, riduzione dei messaggi di esportazione e riservatezza.",
+      "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 ho simulato errore 70 e timeout con marcatori riservati. Il messaggio di errore non riporta comandi o testo libero di Xcode e il timeout invita a controllare lo stato prima di ritentare. Per 6.6, 6.6.1 e 6.6.2 ho verificato il limite di quattro codici ITMS di cinque cifre e cinque etichette fisse. I test sugli artefatti riservati sono riusciti.",
+      "required": "Conservare il debug disattivato. Controllare sul runner i messaggi di sistema esterni al filtro di Xcode prima di qualsiasi condivisione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/testflight.py",
+        "tests/test_mobile_console.py",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "r668, quantità e durata dei dati elaborati.",
+      "rationale": "Per 5.5 e 5.3.5 ho ripetuto i controlli di build, SDK e architetture. Per 6.5 e 6.5.5 resta il limite di 256 MiB anche sul totale dichiarato dei file interni. Ho verificato che 4001 voci causano l'arresto prima della scrittura. Per 6.4.4 il processo Xcode ha una scadenza di 1200 secondi e non ritenta automaticamente. L'ABI dei plugin e il controllo della lunghezza della ricevuta restano invariati.",
+      "required": "Misurare la memoria durante un'esportazione reale. La cattura di stdout e stderr di Xcode precede la riduzione del testo e non ha un limite autonomo in byte.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/testflight.py",
+        "mobile/ios/archive.py",
+        "tests/test_mobile_console.py",
+        "tests/test_xcode_27.py",
+        ".github/workflows/mobile-testflight.yml",
+        "rust/src/dynamic_plugins.rs"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "r668, conservazione delle copie e assenza di invii ripetuti nel recupero.",
+      "rationale": "Per 5.1, 5.2.6 e 5.8.6 il controllo tratta una copia temporanea dei due archivi. Il piano Mac esclude il reinvio iOS e non abilita operazioni sui dati degli utenti. Per 6.1, 6.3, 6.4 e 6.4.5 ho creato e verificato un TAR sintetico e ricostruito la copia Git in una nuova directory tramite ZIP in memoria. Dopo tentativi duplicati e un percorso illecito ho verificato inode e contenuti di origine, archivio e prima copia. Restano distinti i controlli di recupero operativo.",
+      "required": "Confermare la build sui dispositivi e il ripristino isolato sul sistema previsto. Il giudizio interno non autorizza pubblicazione o promozione di ruoli.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/testflight.py",
+        "mobile/ios/archive.sh",
+        "tests/test_mobile_console.py",
+        "scripts/ci/native-recovery-archive.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_verify_lab_pair.py",
+        "rust/src/archive.rs"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "e630430774d18b575acef1bf39c984dc2b6c1d7c2c73844caf56e43b496f6663",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "r668. Permessi del pacchetto Mac estratto e protezione degli ambienti di esecuzione.",
+      "rationale": "Ho verificato su un albero temporaneo che un eseguibile imprevisto interrompa il controllo prima di modificare i file. Il caso valido assegna 0755 al programma principale e 0644 a CodeResources dentro un archivio privato. Solo il processo Mac di esportazione usa la maschera 022. Il processo chiamante e quello iOS mantengono 077. Ho rieseguito i test di isolamento del database e riletto il vincolo di replay sincrono su mittenti distinti con TLS.",
+      "required": "Verificare il contenuto estratto sul runner Xcode 27 e il pacchetto di distribuzione dopo la firma cloud. Ripetere le prove di guasto delle repliche nell’ambiente dedicato.",
+      "evidence": [
+        "mobile/ios/testflight.py",
+        "mobile/ios/archive.sh",
+        "tests/test_mobile_console.py",
+        "rust-server/src/cluster_durability.rs",
+        "tests/test_db_network_isolation_r081.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "r668. Minimo privilegio nella richiesta di recupero e isolamento dei servizi.",
+      "rationale": "Il marcatore [testflight-mac-only] del commit imposta il limite Mac. La richiesta richiede l’identificativo dell’esecuzione e il tentativo correnti. Ho verificato il rifiuto delle richieste iOS, combinate o riferite a un tentativo diverso. La piattaforma compare nell’identità riesaminata dopo l’approvazione. I comandi di esportazione simulati non ricevono i segreti nelle variabili di ambiente. Restano attive le regole del lettore isolato con selettori di pod e namespace e divieto di uscita. Superati i test della rete delle repliche.",
+      "required": "Conservare il marcatore nel commit di recupero e controllare il suffisso /mac nel piano. Verificare revisore, divieto di bypass e ramo esclusivo dell’ambiente. La distinta CI nativa richiede un controllo separato.",
+      "evidence": [
+        ".github/workflows/mobile-testflight.yml",
+        "mobile/ios/testflight.py",
+        "tests/test_mobile_console.py",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "tests/test_replica_network.py",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "r668. Provenienza dell’archivio e verifica della console dopo il ripristino dei permessi.",
+      "rationale": "Il flusso confronta revisione, esecuzione riuscita, identificativo, dimensione e impronta del prodotto scaricato prima di estrarlo. La CI preparatoria riestrae lo ZIP interno. Entrambi i percorsi ricontrollano versione, piattaforma e architetture delle due app e, sul Mac, firma rigorosa e permessi della sandbox dopo la normalizzazione. Ho rieseguito le prove di alterazione del contenuto e di sostituzione del sorgente e riletto le condizioni di revoca, scadenza e regressione del catalogo. Superati 186 test Python, inclusa la suite SignPath con defusedxml disponibile localmente. Il controllo ad hoc precede la firma di distribuzione.",
+      "required": "Esigere la verifica nativa sul nuovo commit e confermare identità, revoca e risultato Apple prima dell’uso interno.",
+      "evidence": [
+        "mobile/ios/archive.py",
+        "mobile/ios/archive.sh",
+        "mobile/ios/testflight.py",
+        "tests/test_mobile_console.py",
+        "rust/src/plugin_catalog.rs",
+        "tests/test_signpath.py",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "r668. Rischi di sostituzione del pacchetto e di invio duplicato dopo un esito ambiguo.",
+      "rationale": "Il confine tra archivio CI e firma cloud è coperto da estrazione privata, apertura esclusiva, limiti di dimensione e rifiuto di collegamenti. Ho verificato che il cambio dell’identità al secondo controllo blocchi l’invio. Il recupero marcato limita il tentativo al Mac e non reinvia iOS. I permessi errati sono riproducibili, ma il codice 70 non ne dimostra il nesso con il precedente errore. Restano invariati i controlli contro scritture concorrenti e replica obsoleta nelle partizioni.",
+      "required": "In caso di errore o timeout confrontare lo stato in App Store Connect prima di autorizzare un altro tentativo. Conservare separatamente le prove di quorum e replay con repliche indisponibili.",
+      "evidence": [
+        "mobile/ios/testflight.py",
+        "tests/test_mobile_console.py",
+        ".github/workflows/mobile-testflight.yml",
+        "docs/SECURITY_DECISIONS.md",
+        "rust/src/cluster_control.rs",
+        "rust-server/src/cluster_durability.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "r668. Minimizzazione dei messaggi di errore, protezione delle copie temporanee e conservazione.",
+      "rationale": "Ho simulato successo, errore e timeout su entrambe le piattaforme. Ho osservato chiave a 0600, directory temporanea a 0700 e rimozione della chiave in tutti e sei i casi. Le eccezioni simulate escludono dati riservati e argomenti della riga di comando. La diagnostica limita a quattro i codici ITMS e a cinque le categorie. Gli archivi della console hanno una conservazione configurata di sette giorni. Restano invariati WebKit non persistente, rettifica dopo revoca e limiti di cancellazione per archivi protetti.",
+      "required": "Verificare sulla macchina reale i registri di Xcode, la pulizia dopo interruzione forzata e gli accessi agli archivi e ai simboli. Controllare separatamente la conservazione in TestFlight e gli utenti abilitati.",
+      "evidence": [
+        "mobile/ios/testflight.py",
+        "mobile/ios/App/MultiBackupApp.swift",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "tests/test_mobile_console.py",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

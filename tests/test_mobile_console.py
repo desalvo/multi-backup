@@ -7,9 +7,10 @@ from pathlib import Path
 import plistlib
 import runpy
 import stat
+import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import zipfile
 
 
@@ -27,7 +28,7 @@ def env():
                 GITHUB_WORKFLOW_REF=TF["REPO"] + "/" + TF["FLOW"] + "@refs/heads/" + BRANCH,
                 GITHUB_ACTOR="desalvo", GITHUB_TRIGGERING_ACTOR="desalvo", GITHUB_ACTOR_ID="5843963",
                 GITHUB_SHA=SHA, GITHUB_RUN_ID="104", GITHUB_RUN_ATTEMPT="2",
-                TESTFLIGHT_REQUEST="internal-104-2")
+                TESTFLIGHT_SCOPE="standard", TESTFLIGHT_REQUEST="internal-104-2")
 
 
 def bundle(entries):
@@ -58,6 +59,41 @@ class Console(unittest.TestCase):
                         dict(TESTFLIGHT_REQUEST="internal-104-3"), dict(TESTFLIGHT_REQUEST="public-104-2")]:
             with self.assertRaises(ValueError):
                 TF["request"](dict(env(), **options))
+
+    def test_mac_recovery_never_accepts_ios_or_combined(self):
+        flow = (ROOT / ".github/workflows/mobile-testflight.yml").read_text()
+        self.assertIn("contains(github.event.head_commit.message, '[testflight-mac-only]')", flow)
+        self.assertIn('mode=mac', flow)
+        mac = dict(env(), TESTFLIGHT_SCOPE="mac", TESTFLIGHT_REQUEST="mac-104-2")
+        self.assertEqual(TF["request"](mac), ("mac",))
+        for request in ("internal-104-2", "ios-104-2", "mac-104-1", "mac-105-2", "mac-104-3", ""):
+            with self.assertRaises(ValueError):
+                TF["request"](dict(mac, TESTFLIGHT_REQUEST=request))
+        with self.assertRaises(ValueError):
+            TF["request"](dict(mac, TESTFLIGHT_SCOPE=""))
+
+    def test_mac_only_at_export_and_source_rechecked(self):
+        main = TF["main"]
+        for changed in (False, True):
+            with tempfile.TemporaryDirectory() as dest:
+                deployment = dict(env(), TESTFLIGHT_SCOPE="mac", TESTFLIGHT_REQUEST="mac-104-2",
+                                  REVIEWED_IDENTITY="reviewed/mac", RUNNER_TEMP=dest)
+                first = ("reviewed/mac", {"id": 123}, "676.1", TF["request"](deployment))
+                after = ("changed",) if changed else first
+                upload = Mock()
+                mock = dict(admit=Mock(side_effect=[first, after]), api=Mock(), credentials=Mock(),
+                            unpack=Mock(), verify_archives=Mock(), upload=upload)
+                with patch.dict(main.__globals__, mock), patch.dict(os.environ, deployment, clear=True), \
+                        patch("sys.argv", ["testflight.py", "upload"]), patch("os.umask"), patch("builtins.print"):
+                    if changed:
+                        with self.assertRaises(SystemExit):
+                            main()
+                        upload.assert_not_called()
+                    else:
+                        main()
+                        upload.assert_called_once()
+                        self.assertEqual(upload.call_args.args[0].name, "mac.xcarchive")
+                    self.assertEqual(mock["admit"].call_count, 2)
 
     def test_only_one_protected_environment(self):
         data = dict(name="apple-testflight", can_admins_bypass=False,
@@ -106,6 +142,55 @@ class Console(unittest.TestCase):
             TF["unpack"](raw, dict(meta, digest="sha256:" + SHA), Path(dest), SHA)
         with tempfile.TemporaryDirectory() as dest, self.assertRaises(ValueError):
             TF["unpack"](raw, meta, Path(dest), "b" * 40)
+
+    def test_mac_app_modes_in_private_archive(self):
+        name = "mac.xcarchive/Products/Applications/MultiBackupMac.app"
+        binary = zipfile.ZipInfo(name + "/Contents/MacOS/MultiBackupMac")
+        binary.external_attr = (stat.S_IFREG | 0o755) << 16
+        entries = [binary, name + "/Contents/Resources/Assets.car", "ios.xcarchive/Info.plist"]
+        with tempfile.TemporaryDirectory() as dest:
+            root = Path(dest)
+            old = os.umask(0o077)
+            try:
+                TF["unpack"](*bundle(entries), root, SHA)
+            finally:
+                os.umask(old)
+            app = root / name
+            TF["mac_payload"](root / "mac.xcarchive")
+            for path, mode in ((app, 0o755), (app / "Contents", 0o755), (root / binary.filename, 0o755),
+                               (root / entries[1], 0o644), (root / entries[2], 0o600),
+                               (root / "mac.xcarchive", 0o700), (root / "SOURCE_SHA", 0o600)):
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), mode)
+            self.assertEqual((root / binary.filename).read_bytes(), b"example")
+            self.assertIn("testflight.py check-archive", (IOS / "archive.sh").read_text())
+
+    def test_mac_rejects_unexpected_executables_and_links(self):
+        for kind in ("missing", "no-exec", "extra", "hardlink", "symlink", "parent"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as dest:
+                root = Path(dest)
+                target = root / "private"
+                target.write_bytes(b"fixture")
+                target.chmod(0o600)
+                if kind == "parent":
+                    (root / "Products").symlink_to(root)
+                else:
+                    app = root / "Products/Applications/MultiBackupMac.app"
+                    binary = app / "Contents/MacOS/MultiBackupMac"
+                    binary.parent.mkdir(parents=True)
+                    if kind != "missing":
+                        binary.write_bytes(b"fixture")
+                        binary.chmod(0o600 if kind == "no-exec" else 0o700)
+                    extra = app / "other"
+                    if kind == "extra":
+                        extra.write_bytes(b"fixture")
+                        extra.chmod(0o700)
+                    elif kind == "symlink":
+                        extra.symlink_to(target)
+                    elif kind == "hardlink":
+                        os.link(target, extra)
+                with self.assertRaises(ValueError):
+                    TF["mac_payload"](root)
+                self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
 
     def test_exact_native_slices(self):
         self.assertNotIn("-verify_arch", (IOS / "archive.sh").read_text())
@@ -170,9 +255,32 @@ class Console(unittest.TestCase):
             raise TimeoutError()
 
         with tempfile.TemporaryDirectory() as dest, patch.dict(os.environ, auth):
-            with self.assertRaises(TimeoutError):
+            with self.assertRaisesRegex(ValueError, "could not finish"):
                 TF["upload"](Path("test.xcarchive"), Path(dest), TF["credentials"](auth), run=failed_export)
             self.assertFalse(list(Path(dest).glob("*.p8")))
+
+    def test_masked_xcode_errors_and_private_key_cleanup(self):
+        auth = ("A" * 10, "B" * 10, "issuer-fixture", b"key-fixture")
+        raw = b"/private/user/secret.p8 name@example.org ITMS-90189 INSTALLER DISTRIBUTION"
+        for timeout in (True, False):
+            with tempfile.TemporaryDirectory() as dest:
+                folder = Path(dest)
+
+                def run(cmd, **kwargs):
+                    self.assertEqual(kwargs["umask"], 0o022)
+                    self.assertEqual(Path(kwargs["env"]["TMPDIR"]).parent, folder)
+                    self.assertEqual(stat.S_IMODE(Path(kwargs["env"]["TMPDIR"]).stat().st_mode), 0o700)
+                    if timeout:
+                        raise subprocess.TimeoutExpired(cmd, 1200, output=raw)
+                    return subprocess.CompletedProcess(cmd, 70, stdout=raw)
+
+                with self.assertRaises(ValueError) as error:
+                    TF["upload"](Path("mac.xcarchive"), folder, auth, run)
+                self.assertFalse(list(folder.glob("*.p8")))
+                if not timeout:
+                    self.assertIn("(70). ITMS-90189 duplicate-build installer-signing", str(error.exception))
+                self.assertNotRegex(str(error.exception), "fixture|private|secret|example|BBBB")
+        self.assertEqual(TF["export_error"](b"secret 4017 ITMS-123456"), "unclassified")
 
     def test_shared_id_and_restricted_network(self):
         spec = (IOS / "project.yml").read_text()

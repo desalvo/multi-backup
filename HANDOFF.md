@@ -4,7 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `ci/xcode-27`
-Baseline source commit: [92dac14a6f373b3ab8edce39db698a5c92200570](https://github.com/desalvo/multi-backup/commit/92dac14a6f373b3ab8edce39db698a5c92200570).
+Baseline source commit: [42eea57eda2c85b460ae38344173c72d713243df](https://github.com/desalvo/multi-backup/commit/42eea57eda2c85b460ae38344173c72d713243df).
+
+## r668 · MB-17 · [TestFlight Mac](https://github.com/desalvo/multi-backup/actions/runs/53236613854/job/164934441323)
+
+r668 restores the Mac app permissions during private TestFlight extraction and verifies both extracted archives on the Mac runner. The recovery commit permits only a single macOS export.
+
+La r668 ripristina i permessi del pacchetto Mac durante l’estrazione privata e verifica entrambi gli archivi estratti sul runner Mac. Il commit di recupero permette un solo invio per macOS per tentativo.
+
+The r666 console and native CI passed. TestFlight attempt 3 uploaded iOS 675.1. Mac export returned 70 with no specific diagnosis. The 19 local console tests and 2 Xcode checks passed. Require fresh branch CI, owner review, Mac upload and Apple processing.
+
+Il tentativo 3 ha caricato iOS 675.1. L’esportazione Mac ha restituito il codice 70. Il difetto dei permessi è riproducibile, la causa indicata da Apple resta da confermare. Attendere la CI sul nuovo commit e approvare solo la richiesta Mac del nuovo workflow. Nessuna pubblicazione pubblica.
 
 ## r666 · MB-17 · [Xcode 27](https://github.com/desalvo/multi-backup/actions/runs/53235140927/job/164857266245)
 

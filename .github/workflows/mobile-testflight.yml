@@ -13,6 +13,9 @@ on:
 permissions:
   contents: read
   actions: read
+# Bind a recovery push and all of its retries to macOS, including after approval.
+env:
+  TESTFLIGHT_SCOPE: ${{ contains(github.event.head_commit.message, '[testflight-mac-only]') && 'mac' || 'standard' }}
 concurrency:
   group: mb-console-testflight
   cancel-in-progress: false
@@ -39,7 +42,12 @@ jobs:
       - name: Show the one-use request for an internal upload
         run: |
           echo "Wait for green console CI on $GITHUB_SHA and configure apple-testflight." >> "$GITHUB_STEP_SUMMARY"
-          echo "For both platforms set TESTFLIGHT_REQUEST to internal-$GITHUB_RUN_ID-2 and re-run all jobs without debug." >> "$GITHUB_STEP_SUMMARY"
+          mode=internal
+          if [[ "$TESTFLIGHT_SCOPE" == mac ]]; then
+            mode=mac
+            echo "Mac recovery only. The iPhone and iPad build must not be sent again." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "Set TESTFLIGHT_REQUEST to $mode-$GITHUB_RUN_ID-2 and re-run all jobs without debug." >> "$GITHUB_STEP_SUMMARY"
 
   plan:
     if: >-
