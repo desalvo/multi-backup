@@ -18,6 +18,14 @@ def number(run, attempt):
     return f"{662 + int(run)}.{int(attempt)}"
 
 
+def verify_slices(binary, platform, safe):
+    # Inspect the same file at build time and again before cloud export.
+    expected = {"mac": ["arm64", "x86_64"], "ios": ["arm64"]}[platform]
+    actual = subprocess.check_output(["/usr/bin/lipo", "-archs", binary], text=True, env=safe)
+    if sorted(actual.split()) != expected:
+        raise ValueError(f"Unexpected {platform} executable architectures")
+
+
 def verify(archive, platform, build):
     mac = platform == "mac"
     name = PRODUCTS[platform]
@@ -48,10 +56,11 @@ def verify(archive, platform, build):
             {"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
              "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]}]:
         raise ValueError("Unexpected privacy manifest")
+    safe = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TMPDIR") if k in os.environ}
+    verify_slices(binary, platform, safe)
     if mac:
         if data.get("LSApplicationCategoryType") != "public.app-category.utilities":
             raise ValueError("Wrong Mac app category")
-        safe = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TMPDIR") if k in os.environ}
         subprocess.run(["/usr/bin/codesign", "--verify", "--strict", app], check=True, env=safe)
         raw = subprocess.check_output(["/usr/bin/codesign", "-d", "--entitlements", "-", app], env=safe)
         if plistlib.loads(raw) != ENTITLEMENTS:

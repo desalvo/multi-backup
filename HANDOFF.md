@@ -4,7 +4,15 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `ci/xcode-27`
-Baseline source commit: [15307b7c8d5ee9c7786bcb5d6d3f21f6eda7521f](https://github.com/desalvo/multi-backup/commit/15307b7c8d5ee9c7786bcb5d6d3f21f6eda7521f).
+Baseline source commit: [b264024b453ebd85cd1dc26042171c04c3c30e91](https://github.com/desalvo/multi-backup/commit/b264024b453ebd85cd1dc26042171c04c3c30e91).
+
+## r665 · MB-17 · [Xcode 27](https://github.com/desalvo/multi-backup/actions/runs/53233378083/job/164851518414)
+
+r665 verifies executable architectures when creating the console archives and again before TestFlight export. Require exactly arm64 on iOS and both arm64 and x86_64 on Mac.
+
+La r665 controlla le architetture degli eseguibili sia alla creazione degli archivi sia prima dell’invio a TestFlight. Sono obbligatori arm64 per iPhone e iPad ed entrambe le architetture arm64 e x86_64 per Mac.
+
+On r664 the Android preview passed and both Xcode archives compiled. The Mac architecture command failed before packaging. The 14 local mobile tests now pass. Require new console CI, Intel and Apple Silicon jobs, owner approval and Apple processing on the current source.
 
 ## MB-17 · [Console IT](docs/MOBILE_CLIENTS_R218_IT.md) · [EN](docs/MOBILE_CLIENTS_R218_EN.md)
 

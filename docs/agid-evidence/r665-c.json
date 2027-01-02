@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "r665. Ispezione degli eseguibili Apple e isolamento degli host di prova.",
+      "rationale": "L’archivio seleziona l’eseguibile atteso nel prodotto iOS o nella directory MacOS dell’app. L’ispezione invoca il programma di sistema tramite percorso assoluto e un solo argomento per il file, senza shell. I test verificano anche un percorso con spazi e l’arresto in caso di errore dello strumento. I controlli delle versioni degli SDK e della sandbox restano attivi. Il delta non modifica la replica sincrona o la separazione dei pod, di cui ho ripetuto i controlli locali di rete.",
+      "required": "Confermare sul runner Apple i risultati effettivi per i due archivi e sul cluster autorizzato l’applicazione delle politiche durante i guasti.",
+      "evidence": [
+        "mobile/ios/archive.py",
+        "mobile/ios/archive.sh",
+        "tests/test_mobile_console.py",
+        ".github/scripts/check-xcode-27.sh",
+        "rust-server/src/cluster_durability.rs",
+        "tests/test_db_network_isolation_r081.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "r665. Minimo privilegio nel controllo degli archivi e nella richiesta di esportazione interna.",
+      "rationale": "I comandi lipo e codesign ricevono il medesimo ambiente ridotto. La prova con valori fittizi esclude credenziali Apple e token GitHub da queste chiamate. Il nuovo controllo non richiede accesso di scrittura al repository o nuovi permessi di rete. Il job interno riesamina l’identità della build dopo l’approvazione del proprietario. Ho verificato il rifiuto di richieste fuori ramo, tentativi e revisori errati. Il lettore isolato mantiene i vincoli del gateway e il divieto di uscite.",
+      "required": "Confermare nell’ambiente GitHub il ramo ammesso, il revisore e la disattivazione del bypass. Conservare il minimo privilegio della chiave di team e la separazione da Developer ID.",
+      "evidence": [
+        "mobile/ios/archive.py",
+        "mobile/ios/testflight.py",
+        "tests/test_mobile_console.py",
+        ".github/workflows/mobile-testflight.yml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "tests/test_replica_network.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "r665. Identità e integrità del prodotto alla creazione e prima dell’invio.",
+      "rationale": "Il log della r664 mostra due archiviazioni riuscite seguite dal rifiuto degli argomenti di verify_arch. La nuova verifica usa l’elenco delle architetture dell’eseguibile. Il confronto ordinato mantiene le ripetizioni e ammette arm64 su iOS e solo la coppia arm64 e x86_64 su Mac, in entrambi gli ordini. I test locali confermano il rifiuto di elementi assenti, extra e duplicati. Ho verificato le chiamate dalla build e dallo script di esportazione. Restano distinti i controlli di firma locale, integrità dello ZIP e provenienza dalla CI.",
+      "required": "Conservare la nuova prova del runner per il commit esatto. La presenza delle architetture non attesta installabilità, firma di distribuzione o disponibilità in TestFlight. Verificare revoca e provenienza nei canali pertinenti.",
+      "evidence": [
+        "mobile/ios/archive.sh",
+        "mobile/ios/archive.py",
+        "mobile/ios/testflight.py",
+        "tests/test_mobile_console.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        ".github/workflows/mobile-unsigned-preview.yml"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "r665. Minacce di sostituzione, mancata compatibilità e invio parziale.",
+      "rationale": "Una build apparentemente universale può perdere una CPU o includere un eseguibile imprevisto. Il controllo riguarda il file effettivo dopo l’archiviazione e dopo la verifica della copia scaricata. Ho simulato separatamente un rifiuto iOS e un rifiuto Mac nel flusso di esportazione. Entrambi interrompono la procedura prima della preparazione della chiave e del primo invio. Le simulazioni di ammissione rifiutano anche un risultato CI cancellato o artefatti ambigui. Il delta non altera il quorum o il controllo sulle repliche obsolete.",
+      "required": "Un’interruzione successiva al primo invio può ancora lasciare una piattaforma da completare. Verificare gli esiti Apple prima di una nuova richiesta. Mantenere separati i test di recupero e partizione.",
+      "evidence": [
+        "mobile/ios/archive.py",
+        "mobile/ios/testflight.py",
+        "tests/test_mobile_console.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/MOBILE_CLIENTS_R218_IT.md",
+        "rust/src/cluster_control.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "r665. Minimizzazione della diagnostica, della sessione e dei dati temporanei.",
+      "rationale": "La lettura delle architetture riguarda file di compilazione locali e non riguarda dati dei backup. Il confronto non copia il contenuto dell’eseguibile nei log. Un rifiuto del formato indica la piattaforma. Ho verificato le prove di ambiente minimo e rimozione della chiave dopo un’interruzione simulata. Restano le sessioni WebKit effimere, le istruzioni di uscita prima del cambio server e i limiti di conservazione in Actions. La trasmissione dei simboli ad Apple è un trattamento distinto.",
+      "required": "Limitare l’accesso agli eventuali errori di sistema che possono contenere percorsi locali e controllare la durata di conservazione dei log e dei simboli. Verificare il logout e il mancato riuso dei cookie sui dispositivi.",
+      "evidence": [
+        "mobile/ios/archive.py",
+        "mobile/ios/testflight.py",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "tests/test_mobile_console.py",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        "rust/src/cluster_access.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

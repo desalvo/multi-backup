@@ -19,13 +19,10 @@ for platform in ios mac; do
         -archivePath "$archive" CURRENT_PROJECT_VERSION="$build" CODE_SIGNING_ALLOWED=NO archive
     app="$archive/Products/Applications/$target.app"
     if [[ $platform = mac ]]; then
-        lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/$target"
         # Embed only sandbox + outbound client entitlements before cloud export.
         codesign --force --sign - --options runtime --timestamp=none \
             --entitlements mobile/ios/Mac/Console.entitlements "$app"
         codesign --verify --strict "$app"
-    else
-        lipo -verify_arch arm64 "$app/$target"
     fi
     python3 -I mobile/ios/archive.py verify "$archive" "$platform" "$build"
 done

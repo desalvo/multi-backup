@@ -107,7 +107,24 @@ class Console(unittest.TestCase):
         with tempfile.TemporaryDirectory() as dest, self.assertRaises(ValueError):
             TF["unpack"](raw, meta, Path(dest), "b" * 40)
 
-    def test_check_archive_device_identity(self):
+    def test_exact_native_slices(self):
+        self.assertNotIn("-verify_arch", (IOS / "archive.sh").read_text())
+        binary = Path("/example dir/console")
+        for platform, output in [("ios", "arm64"), ("mac", "arm64 x86_64"), ("mac", "x86_64 arm64")]:
+            with patch("subprocess.check_output", return_value=output + "\n") as lipo:
+                ARC["verify_slices"](binary, platform, {})
+                lipo.assert_called_once_with(["/usr/bin/lipo", "-archs", binary], text=True, env={})
+        for platform, output in [("ios", ""), ("ios", "x86_64"), ("ios", "arm64 x86_64"),
+                                 ("mac", "arm64"), ("mac", "x86_64"), ("mac", "arm64 arm64 x86_64"),
+                                 ("mac", "arm64 x86_64 i386")]:
+            with self.subTest(platform=platform, output=output), patch("subprocess.check_output", return_value=output):
+                with self.assertRaises(ValueError):
+                    ARC["verify_slices"](binary, platform, {})
+        with patch("subprocess.check_output", side_effect=OSError), self.assertRaises(OSError):
+            ARC["verify_slices"](binary, "mac", {})
+
+    @patch("subprocess.check_output", return_value="arm64\n")
+    def test_check_archive_device_identity(self, lipo):
         with tempfile.TemporaryDirectory() as dest:
             root = Path(dest)
             app = root / "Products/Applications/MultiBackupMobile.app"
@@ -124,6 +141,7 @@ class Console(unittest.TestCase):
                 (app / file).write_bytes(b"fixture")
             (app / "Info.plist").write_bytes(plistlib.dumps(data))
             ARC["verify"](root, "ios", "663.1")
+            self.assertEqual(lipo.call_args.args[0][-1], app / "MultiBackupMobile")
             for override in [dict(CFBundleIdentifier="other"), dict(DTSDKName="iphoneos26.5"),
                              dict(UIDeviceFamily=[1]), dict(CFBundleVersion="662.1"), dict(DTXcode="2600")]:
                 (app / "Info.plist").write_bytes(plistlib.dumps(dict(data, **override)))
@@ -190,11 +208,15 @@ class Console(unittest.TestCase):
             (contents / "Info.plist").write_bytes(plistlib.dumps(data))
             with patch.dict(os.environ, GH_TOKEN="fixture", ASC_PRIVATE_KEY_BASE64="fixture"), \
                     patch("subprocess.run") as verify, patch("subprocess.check_output") as inspect:
-                inspect.return_value = plistlib.dumps(ARC["ENTITLEMENTS"])
+                inspect.side_effect = ["x86_64 arm64", plistlib.dumps(ARC["ENTITLEMENTS"])]
                 ARC["verify"](root, "mac", "663.1")
+                first = inspect.call_args_list[0]
+                self.assertEqual(first.args[0][-1], contents / "MacOS/MultiBackupMac")
+                self.assertLessEqual(set(first.kwargs["env"]), {"PATH", "HOME", "LANG", "TMPDIR"})
                 for call in (verify, inspect):
                     self.assertLessEqual(set(call.call_args.kwargs["env"]), {"PATH", "HOME", "LANG", "TMPDIR"})
-                inspect.return_value = plistlib.dumps({**ARC["ENTITLEMENTS"], "com.apple.security.network.server": True})
+                inspect.side_effect = ["arm64 x86_64", plistlib.dumps(
+                    {**ARC["ENTITLEMENTS"], "com.apple.security.network.server": True})]
                 with self.assertRaises(ValueError):
                     ARC["verify"](root, "mac", "663.1")
 

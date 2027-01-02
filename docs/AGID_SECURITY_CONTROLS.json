@@ -240,10 +240,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-a.json",
-        "record_sha256": "804de506f1db1dc46899fc0bbca0666bc534af8b1f6fa415d32aaa97b7a4b25f",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Ho confrontato le guide italiana e inglese con le fasi delle due CI. Il manutentore verifica le build, le 18 decisioni e l’identità del commit. Il titolare configura il solo ambiente apple-testflight per ci/xcode-27, verifica il piano e approva il tentativo. La registrazione iniziale non richiede chiavi. Le identità Developer ID degli agenti e del desktop restano separate. La guida distingue il caricamento dall’elaborazione Apple e spiega la reinstallazione dell’anteprima Android con chiave monouso. Le 41 prove mappate sono riuscite."
+        "record": "docs/agid-evidence/r665-a.json",
+        "record_sha256": "a86d7644c05b8307af4755cdae96f88f96fa80e0e9ea3fcfd1355eed58bb236b",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Ho confrontato le istruzioni nelle due lingue con la procedura r665. Le architetture richieste sono esplicite e verificate sia dal costruttore sia dal controllo di esportazione. La guida impone di attendere la nuova CI senza riutilizzare la richiesta precedente. Il ruolo del titolare nella verifica dell’origine e nell’approvazione del singolo tentativo resta quello esaminato su r664. Ho rieseguito con esito positivo 41 prove mappate."
       }
     },
     {
@@ -526,10 +526,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-a.json",
-        "record_sha256": "804de506f1db1dc46899fc0bbca0666bc534af8b1f6fa415d32aaa97b7a4b25f",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Ho verificato su GitHub la base 15307b7c e l’identità del suo albero fc8fdf99 con la base locale 8aefb76. Nel confronto dei 1.625 file con la prima prova r664 cambiano solo i riferimenti alla base in tre file e due intestazioni di revisione in DEVELOPMENT_STATUS.md. Ho simulato la lettura del registro e della cronologia indicizzati al posto delle versioni del commit precedente. Le sei verifiche documentali hanno riconosciuto la build 0.1.0-r664. Ripeterle sul commit risultante. Ho ricontrollato l’impronta delle linee guida A e confermo le sezioni riscontrate sul documento originale. Il workflow richiede il successo di una sola CI console sullo stesso sorgente. Tale CI verifica in anticipo il commit e le decisioni interne complete. Una simulazione indipendente del piano ha ammesso una richiesta valida e respinto nove variazioni tra cui archivio scaduto, revisione superata, esito fallito e tentativo incoerente. Tre variazioni di identificativo, impronta o piattaforma producono un’identità diversa. La procedura ricontrolla questa identità dopo l’approvazione e prima di ciascun invio. Superate 55 prove mappate."
+        "record": "docs/agid-evidence/r665-a.json",
+        "record_sha256": "a86d7644c05b8307af4755cdae96f88f96fa80e0e9ea3fcfd1355eed58bb236b",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Ho verificato l’impronta dell’allegato A, le sezioni mappate e il delta sulla base b264024. In Actions 53233378083 sono riusciti il controllo sorgente e il job Android. Il log 164851518414 mostra due archiviazioni riuscite seguite dall’errore di lipo sul numero di file di ingresso. Il job è fallito prima del confezionamento. Gli archivi di quella prova non costituiscono una coppia idonea all’invio. Restano il controllo delle revisioni interne, il legame al tentativo e il confronto del digest dell’artefatto. Superate 55 prove mappate."
       }
     },
     {
@@ -869,10 +869,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-a.json",
-        "record_sha256": "804de506f1db1dc46899fc0bbca0666bc534af8b1f6fa415d32aaa97b7a4b25f",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Ho riesaminato le tre analisi specialistiche sui ripristini dal client, l’isolamento e la revoca sul server e i dinieghi dei moduli. La console lascia al server i permessi e l’esecuzione dei lavori. Le decisioni iniziali B-02 e B-03 restano conservate. Il nuovo controllo Android intercetta le richieste indipendentemente dal controllo della navigazione. La guida richiede anche la politica dei contenuti del server per i reindirizzamenti. I controlli delle autorizzazioni macOS ora escludono le variabili fittizie di GitHub e Apple da entrambi i processi. Verificati anche i dinieghi di archivi e percorsi errati. Superate 96 prove mappate, 13 prove dei client, due controlli Xcode e il controllo sintattico dei due workflow mobili."
+        "record": "docs/agid-evidence/r665-a.json",
+        "record_sha256": "a86d7644c05b8307af4755cdae96f88f96fa80e0e9ea3fcfd1355eed58bb236b",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Ho confrontato le tre analisi specialistiche r632 sull’integrità delle copie, la revoca lato server e l’esecuzione autorizzata dei moduli con il delta limitato ai controlli degli archivi Apple. Il percorso dell’eseguibile passa come singolo argomento senza shell. Ho provato 170 combinazioni simulate fra piattaforme e liste di architetture, compresi duplicati e valori inattesi. Sono accettati soltanto arm64 su iOS e la coppia arm64 e x86_64 in entrambi gli ordini su macOS. Una terminazione anomala simulata del comando interrompe la verifica. Superate 96 prove mappate, 14 prove mobili e due controlli Xcode."
       }
     },
     {
@@ -1100,10 +1100,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-a.json",
-        "record_sha256": "804de506f1db1dc46899fc0bbca0666bc534af8b1f6fa415d32aaa97b7a4b25f",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "La chiave API di team viene rimossa dall’ambiente del processo, scritta in una directory temporanea con accesso privato e rimossa anche in caso di errore nell’esportazione simulata. I parametri limitano l’uso al collaudo interno. La procedura permette di richiedere soltanto la piattaforma mancante. Restano invariati entrambi i manifesti Python e il controllo locale di uso diretto è negativo. PyPI riporta ancora Pillow 13.0.0 con GHSA-rr9w-vmjp-9cg9 senza correzione indicata. La deroga del ramo r423 non è estesa alla console. Superate le 18 prove mappate."
+        "record": "docs/agid-evidence/r665-a.json",
+        "record_sha256": "a86d7644c05b8307af4755cdae96f88f96fa80e0e9ea3fcfd1355eed58bb236b",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "In caso di errore dello strumento o lista incompatibile la procedura si arresta prima dell’esportazione. Il processo di verifica riceve solo le variabili operative selezionate. Ho controllato l’esclusione delle credenziali simulate dai comandi lipo e codesign. La revisione lascia invariati i due manifesti Python e il perimetro di MB-58. Il controllo locale di uso diretto è negativo. Superate 18 prove mappate."
       }
     },
     {
@@ -1393,10 +1393,10 @@
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-a.json",
-        "record_sha256": "804de506f1db1dc46899fc0bbca0666bc534af8b1f6fa415d32aaa97b7a4b25f",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Ho verificato nei repository di origine i tre riferimenti per la preparazione di Java, Gradle e Android. Il flusso distingue gli identificativi della build di prova e del pacchetto senza firma, verifica la firma temporanea e registra impronte e sorgente. Su Apple sono controllati versione degli SDK, famiglie di dispositivi, identificativo, build e autorizzazioni Mac. Il caricamento ricontrolla il digest dell’artefatto e il sorgente interno. I tre lockfile Rust, i due indici degli archivi e dei componenti e i manifesti Python coincidono con la base. Superate 149 prove mappate."
+        "record": "docs/agid-evidence/r665-a.json",
+        "record_sha256": "a86d7644c05b8307af4755cdae96f88f96fa80e0e9ea3fcfd1355eed58bb236b",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Restano invariati i tre lockfile Rust, i due inventari di riferimento e la configurazione delle dipendenze Android. La modifica usa lo strumento del sistema senza aggiungere librerie al prodotto. La verifica distingue il percorso dell’eseguibile Mac da quello iOS e richiede una corrispondenza esatta prima di procedere. I controlli di piattaforma, SDK, versione del bundle e manifesto di riservatezza restano attivi. Il caricamento ispeziona gli stessi file dopo la verifica della provenienza. Superate 149 prove mappate."
       }
     },
     {
@@ -1703,10 +1703,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-b.json",
-        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Per 6.1 i profili dei client accettano HTTPS con controllo di host e porta ed escludono le credenziali nell’indirizzo. Per 6.1.6 e 7.5 il lettore ZIP limita i percorsi a due archivi e all’indicazione del commit. I test respingono radici estranee, risalite, collegamenti e nomi duplicati senza distinzione di maiuscole. Per 6.1.3, 7.5.9 e 6.1.7 le 108 prove Python selezionate comprendono il lettore libvirt isolato, i rifiuti delle entità esterne e la separazione fra parametri e istruzioni SQL dei controlli Proxmox."
+        "record": "docs/agid-evidence/r665-b.json",
+        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Per 6.1, 6.1.6 e 7.5 il controllo usa il percorso dell’eseguibile predefinito come singolo argomento del programma di sistema. Non interpreta la risposta come istruzioni. Il confronto esatto respinge anche nomi ulteriori, sottotipi diversi e voci duplicate. Le 109 prove Python ripetute comprendono i dinieghi per risalita nell’archivio, le verifiche di DTD ed entità esterne per 6.1.3 e 7.5.9 e i controlli sulla separazione dei parametri SQL Proxmox per 6.1.7."
       }
     },
     {
@@ -2012,10 +2012,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-b.json",
-        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Per 5.7 e 5.7.1 la callback di intercettazione verifica l’origine indipendentemente da quella di navigazione. Con i metodi estratti dal sorgente e tipi Android di prova su OpenJDK 21 ho eseguito 56 casi su GET, POST, PUT e DELETE. Sedici richieste sulla stessa origine passano. Le altre quaranta restituiscono 403, compresi casi con schema, porta e host diversi o credenziali incorporate. L’apertura esterna richiede gesto, documento principale e assenza di reindirizzamento. Per 5.7.5, 6.2 e 6.2.1.3 l’autorizzazione rimane sul server con CSP e separazione dei siti. I client prevedono sessione effimera o pulizia dei dati al cambio di server. Il nuovo controllo risponde al rilievo sul codice precedente."
+        "record": "docs/agid-evidence/r665-b.json",
+        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Per 5.7, 5.7.1 e 5.7.5 il rilievo originario sul filtro Android resta documentato. Ho ripetuto i 56 casi di intercettazione con metodi Java della revisione e tipi Android simulati. Sedici richieste sulla stessa origine passano e quaranta richieste inammissibili, incluse POST, ricevono 403. Per 6.2 e 6.2.1.3 resta vincolante la CSP del server e l’autorizzazione del servizio. Il controllo sulle architetture non modifica la sessione né consente il riuso della richiesta della r664."
       }
     },
     {
@@ -2323,10 +2323,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-b.json",
-        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Per 5.2.3 e 5.7 il piano senza chiave richiede ramo ci/xcode-27, titolare, esecuzione e tentativo espliciti. La chiave Apple è riservata alla fase interna protetta. Per 5.8, 5.8.1 e 6.3.4 i test con credenziali fittizie verificano che entrambi i comandi codesign ricevano solo le variabili minime. Ho controllato separatamente che gh non riceva il segreto Apple, che xcodebuild non erediti il token GitHub o il contenuto della chiave e che il file 0600 sia rimosso dopo errore e timeout simulati. Il rilievo su codesign della proposta iniziale è risolto su questo digest. Rimane il precedente verbale."
+        "record": "docs/agid-evidence/r665-b.json",
+        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Per 5.2.3 e 5.7 il controllo dell’architettura eredita il medesimo elenco minimo di variabili di codesign. Per 5.8, 5.8.1 e 6.3.4 i test con credenziali fittizie coprono lipo e le due chiamate di verifica della firma. Ho ricontrollato l’ambiente ridotto di gh e xcodebuild e la rimozione della chiave locale con permessi 0600 anche dopo un errore simulato. La verifica di entrambi gli archivi precede la materializzazione della chiave. Il precedente rilievo B-03 sui processi figli rimane risolto."
       }
     },
     {
@@ -2633,10 +2633,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-b.json",
-        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Per 5.8 e 5.8.6 il piano lega commit, esecuzione, identificativo, impronta, versione e piattaforme. Ho verificato il caso valido e dieci rifiuti su metadati fittizi, fra cui esecuzione o commit diverso, archivio scaduto, dimensioni errate, elenco ambiguo e impronta malformata. Un altro identificativo valido cambia il valore da confermare. Il programma ripete i controlli dopo l’approvazione e prima di ciascuna piattaforma. Ho ricontrollato tutti i file della proposta locale rispetto alla revisione con base 15307b7. Ulteriori modifiche riguardano solo i riferimenti alla base in tre file e le due intestazioni r664 e r662 nel registro di sviluppo. Ho ripetuto i controlli locali sulla revisione finale. Per 6.3 e 6.3.1 Android blocca traffico misto ed errori TLS. Apple conserva i controlli di sistema. La chiave di anteprima Android ha ambito distinto dalla firma definitiva."
+        "record": "docs/agid-evidence/r665-b.json",
+        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Per 5.8 e 5.8.6 il medesimo verificatore esamina gli eseguibili prima del confezionamento e dopo il controllo di impronta e sorgente durante l’estrazione. Richiede solo arm64 per iOS e arm64 più x86_64 in qualunque ordine sul Mac. Per 6.3 e 6.3.1 i controlli di piattaforma, trasporto HTTPS e firma locale restano separati. Ho ripetuto dieci rifiuti su metadati fittizi di provenienza, scadenza, dimensioni e identificativi degli artefatti. La presenza delle architetture non certifica l’editore."
       }
     },
     {
@@ -2924,10 +2924,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-b.json",
-        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Per 5.6 e 6.1 i file provengono dal workflow distinto di compilazione passato sul sorgente atteso. L’estrazione avviene in una directory temporanea con maschera 0077. Per 6.4, 6.4.5 e 6.4.6 il programma richiede file nuovi, rifiuta i tipi speciali e verifica entrambi gli archivi prima dell’esportazione. Il test aggiuntivo rifiuta il permesso di rete in ingresso nel profilo Mac. Una prova con errore di esportazione simulato ha confermato la pulizia del file privato. Ho rieseguito i controlli di recupero e inventario dei pacchetti."
+        "record": "docs/agid-evidence/r665-b.json",
+        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Per 5.6 e 6.1 il programma seleziona l’unico prodotto previsto ed esclude collegamenti e file vuoti prima di invocare lipo. Per 6.4, 6.4.5 e 6.4.6 il flusso di estrazione usa file esclusivi in una directory privata e rifiuta i tipi speciali. I test verificano il percorso della console iOS e quello specifico di Contents/MacOS. Il controllo include i permessi della sandbox dopo la verifica delle architetture. Il test di una capacità in ingresso non prevista fallisce come richiesto."
       }
     },
     {
@@ -3208,10 +3208,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-b.json",
-        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Per 5.4 e 5.4.4 il piano presenta commit, artefatto e piattaforme e distingue ogni tentativo. Per 6.4 e 6.4.2 ho simulato un errore 401 con una stringa privata fittizia e verificato che il messaggio risultante non la contenga. Per 6.6, 6.6.1 e 6.6.2 l’output dell’esportazione rimane separato dal riepilogo. La dichiarazione Apple indica l’uso delle preferenze e il tracciamento disabilitato. Android esclude il backup automatico e il debug della WebView. Sono passati i controlli sui materiali riservati."
+        "record": "docs/agid-evidence/r665-b.json",
+        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 il rifiuto per insieme non valido delle architetture indica solo la piattaforma. Ho verificato la risposta su sette varianti ulteriori dell’output simulato e un ritorno non nullo dello strumento. Per 6.6, 6.6.1 e 6.6.2 rimane il riepilogo di revisione, tentativo e piattaforme. Ho ripetuto la prova di errore di esportazione con dato fittizio riservato e i test di esclusione degli artefatti privati."
       }
     },
     {
@@ -3486,10 +3486,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-b.json",
-        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Per 5.5 e 5.3.5 i controlli locali distinguono SDK, CPU e versioni consentite. Per 6.5 e 6.5.5 la numerazione Apple vincola i due interi prima del calcolo e il generatore usa dimensioni di icona prefissate. Per 6.4 e 6.4.4 il controllo sul file scaricato impone 256 MiB, massimo 4000 voci interne e un tetto sui byte estratti. Le prove respingono dimensioni eccessive. Le chiamate di acquisizione ed esportazione hanno scadenze. Il processo gh raccoglie la risposta prima del confronto finale e presuppone il servizio GitHub previsto."
+        "record": "docs/agid-evidence/r665-b.json",
+        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Per 5.5 e 5.3.5 la nuova prova controlla nomi completi e molteplicità, senza conversioni numeriche dell’output. Per 6.5 e 6.5.5 i controlli sulla versione escludono valori fuori intervallo. Ho verificato il rifiuto di architetture ripetute, campi mancanti, forme inattese e risposta vuota. Per 6.4 e 6.4.4 restano i limiti di 4000 voci e 256 MiB sull’archivio interno e le scadenze dei job. Il codice non introduce nuove chiamate FFI."
       }
     },
     {
@@ -3877,10 +3877,10 @@
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-b.json",
-        "record_sha256": "c4580d816d441b7003c5095e82911dcf850b36bacf7afba533b53a90593aa8e8",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Per 5.1 e 5.2.6 il client resta una console remota. L’APK di prova usa un identificativo distinto, è privo di debug applicativo e non assegna la sua chiave alla versione release. L’esportazione Apple richiede test interni e non modifica il numero di build. Per 6.1, 5.8.6 e 6.3 le operazioni protette restano soggette ai controlli del server. Per 6.4 e 6.4.5 ho rieseguito i test Python sulle verifiche di ripristino e confrontato i confini con il nucleo invariato che protegge le destinazioni concorrenti."
+        "record": "docs/agid-evidence/r665-b.json",
+        "record_sha256": "0feb8dbc0f2101a2c5a8bf7c07d08c79bbcc031c1c10384f510e937bf002b483",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Per 5.1 e 5.2.6 il delta interessa esclusivamente i programmi di ispezione e le relative prove e registrazioni. Non introduce nuove operazioni sui dati degli utenti. Per 6.1, 5.8.6 e 6.3 il percorso di esportazione ammette solo la build approvata. Per 6.4 e 6.4.5 il controllo negativo interrompe il processo prima dell’invio. Restano invariati i controlli del nucleo sulle destinazioni concorrenti. Ho rieseguito i test Python sulle verifiche di recupero."
       }
     },
     {
@@ -4149,10 +4149,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-c.json",
-        "record_sha256": "298d5b1eb97388e04309d9b806c502e17adcc2662950948d2111e3e5dfabb9c6",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "La CI di compilazione verifica il commit e le decisioni interne prima di avviare le build. Le azioni per il nuovo percorso Android indicano commit esatti. Il client di prova ha un identificatore distinto e disabilita il debug. I controlli delle versioni degli SDK e della sandbox Mac sono rimasti attivi. Ho verificato il rifiuto della facoltà di ascolto aggiuntiva e il passaggio dell’ambiente minimo a entrambi i comandi codesign. Restano invariati i controlli della replica sincrona del database e le regole del laboratorio, di cui ho rieseguito i test di isolamento."
+        "record": "docs/agid-evidence/r665-c.json",
+        "record_sha256": "9e5075431c82c8d3a823422a162c55dfc108da74b0c677f6f9059a6f9e88f156",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "L’archivio seleziona l’eseguibile atteso nel prodotto iOS o nella directory MacOS dell’app. L’ispezione invoca il programma di sistema tramite percorso assoluto e un solo argomento per il file, senza shell. I test verificano anche un percorso con spazi e l’arresto in caso di errore dello strumento. I controlli delle versioni degli SDK e della sandbox restano attivi. Il delta non modifica la replica sincrona o la separazione dei pod, di cui ho ripetuto i controlli locali di rete."
       }
     },
     {
@@ -4393,10 +4393,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-c.json",
-        "record_sha256": "298d5b1eb97388e04309d9b806c502e17adcc2662950948d2111e3e5dfabb9c6",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Solo il job interno associato ad apple-testflight riceve la chiave di team. La richiesta richiede l’identità del titolare, il ramo ci/xcode-27, il tentativo e le piattaforme consentite. La configurazione è ricontrollata dopo l’approvazione. Ho verificato il rifiuto dei tentativi iniziali, del debug, di rami e revisori errati e del bypass segnalato come attivo. I percorsi di compilazione restano senza accesso alle credenziali Apple. Il profilo di rete del lettore isolato mantiene i selettori del gateway e l’assenza di uscite."
+        "record": "docs/agid-evidence/r665-c.json",
+        "record_sha256": "9e5075431c82c8d3a823422a162c55dfc108da74b0c677f6f9059a6f9e88f156",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "I comandi lipo e codesign ricevono il medesimo ambiente ridotto. La prova con valori fittizi esclude credenziali Apple e token GitHub da queste chiamate. Il nuovo controllo non richiede accesso di scrittura al repository o nuovi permessi di rete. Il job interno riesamina l’identità della build dopo l’approvazione del proprietario. Ho verificato il rifiuto di richieste fuori ramo, tentativi e revisori errati. Il lettore isolato mantiene i vincoli del gateway e il divieto di uscite."
       }
     },
     {
@@ -4662,10 +4662,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-c.json",
-        "record_sha256": "298d5b1eb97388e04309d9b806c502e17adcc2662950948d2111e3e5dfabb9c6",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Il piano lega commit, esecuzione della console, identificatore dell’artefatto, impronta, versione e piattaforme. Ho simulato una richiesta valida, dieci rifiuti per stato o metadati non ammessi e tre sostituzioni che cambiano l’identità riesaminata. Le prove locali escludono archivi alterati, ambigui e con percorsi non ammessi. La build iOS e la sandbox Mac devono corrispondere a quelle attese. La configurazione limita l’esportazione ai tester interni e non cambia la versione. L’APK di anteprima usa una chiave di prova distinta dalla distribuzione. Il canale Developer ID resta separato. Ho confrontato il commit GitHub 15307b7c8d5ee9c7786bcb5d6d3f21f6eda7521f con la precedente base locale. L’albero è identico. Il riallineamento dei riferimenti di sorgente e le due intestazioni di stato aggiornate non modificano le decisioni. Ho rieseguito i 180 test Python selezionati e le simulazioni sul nuovo digest."
+        "record": "docs/agid-evidence/r665-c.json",
+        "record_sha256": "9e5075431c82c8d3a823422a162c55dfc108da74b0c677f6f9059a6f9e88f156",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Il log della r664 mostra due archiviazioni riuscite seguite dal rifiuto degli argomenti di verify_arch. La nuova verifica usa l’elenco delle architetture dell’eseguibile. Il confronto ordinato mantiene le ripetizioni e ammette arm64 su iOS e solo la coppia arm64 e x86_64 su Mac, in entrambi gli ordini. I test locali confermano il rifiuto di elementi assenti, extra e duplicati. Ho verificato le chiamate dalla build e dallo script di esportazione. Restano distinti i controlli di firma locale, integrità dello ZIP e provenienza dalla CI."
       }
     },
     {
@@ -5024,10 +5024,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-c.json",
-        "record_sha256": "298d5b1eb97388e04309d9b806c502e17adcc2662950948d2111e3e5dfabb9c6",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "Una destinazione esterna può ricevere dati della sessione e una build sostituita può raggiungere i tester. L’intercettazione Android confronta l’origine HTTPS anche indipendentemente dal controllo della navigazione. I collegamenti esterni richiedono un’azione nella pagina principale diversa da un reindirizzamento. Il server fidato deve mantenere la politica sui contenuti. La verifica del ramo e dell’identità della build viene ripetuta prima di ciascun invio. La scelta di una singola piattaforma permette di gestire un risultato parziale senza ritentare automaticamente entrambe. Il rischio da partizione o stato obsoleto del server resta distinto."
+        "record": "docs/agid-evidence/r665-c.json",
+        "record_sha256": "9e5075431c82c8d3a823422a162c55dfc108da74b0c677f6f9059a6f9e88f156",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "Una build apparentemente universale può perdere una CPU o includere un eseguibile imprevisto. Il controllo riguarda il file effettivo dopo l’archiviazione e dopo la verifica della copia scaricata. Ho simulato separatamente un rifiuto iOS e un rifiuto Mac nel flusso di esportazione. Entrambi interrompono la procedura prima della preparazione della chiave e del primo invio. Le simulazioni di ammissione rifiutano anche un risultato CI cancellato o artefatti ambigui. Il delta non altera il quorum o il controllo sulle repliche obsolete."
       }
     },
     {
@@ -5242,10 +5242,10 @@
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r664-c.json",
-        "record_sha256": "298d5b1eb97388e04309d9b806c502e17adcc2662950948d2111e3e5dfabb9c6",
-        "source_sha256": "f5eb7447993871e069a9af060b9201effbdcd3704137106d0052c79ee53dac9f",
-        "rationale": "WebKit usa una sessione effimera. Su Android il cambio interrompe la vista, richiede la cancellazione di cache e dati locali, elimina l’origine e aspetta la risposta alla rimozione dei cookie. Il logout del server rimane necessario. La chiave temporanea usa permessi 0600 e il test di interruzione simulata ne verifica la rimozione. Le variabili fittizie di autenticazione non vengono trasmesse a codesign o all’esportazione Xcode. Gli archivi di esportazione e gli altri prodotti di prova restano in Actions rispettivamente per sette e quattordici giorni. L’invio ad Apple include i simboli. La titolarità dei dati resta affidata alle autorizzazioni server."
+        "record": "docs/agid-evidence/r665-c.json",
+        "record_sha256": "9e5075431c82c8d3a823422a162c55dfc108da74b0c677f6f9059a6f9e88f156",
+        "source_sha256": "1c9d65c129bf4e38f39bb79529b6979a396cf8d335955e4200a5ef9dac6ca5dc",
+        "rationale": "La lettura delle architetture riguarda file di compilazione locali e non riguarda dati dei backup. Il confronto non copia il contenuto dell’eseguibile nei log. Un rifiuto del formato indica la piattaforma. Ho verificato le prove di ambiente minimo e rimozione della chiave dopo un’interruzione simulata. Restano le sessioni WebKit effimere, le istruzioni di uscita prima del cambio server e i limiti di conservazione in Actions. La trasmissione dei simboli ad Apple è un trattamento distinto."
       }
     }
   ]

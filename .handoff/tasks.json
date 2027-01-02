@@ -960,12 +960,17 @@
     "status": "in_progress",
     "title": "Verify Mac, iPhone and iPad console archives, internal TestFlight controls and Android preview installation.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/b264024b453ebd85cd1dc26042171c04c3c30e91",
+      "https://github.com/desalvo/multi-backup/actions/runs/53233378083/job/164851518414",
+      "mobile/ios/archive.sh",
+      "mobile/ios/archive.py",
+      "tests/test_mobile_console.py",
+      "docs/MOBILE_CLIENTS_R218_IT.md",
+      "docs/MOBILE_CLIENTS_R218_EN.md",
       "mobile/ios/.gitignore",
       "mobile/ios/App/PrivacyInfo.xcprivacy",
       "mobile/ios/Mac/Console.entitlements",
       "mobile/ios/Mac/Info.plist",
-      "mobile/ios/archive.py",
-      "mobile/ios/archive.sh",
       "mobile/ios/icons.swift",
       "mobile/ios/testflight.py",
       "mobile/README.md",
@@ -976,10 +981,7 @@
       "mobile/ios/App/MultiBackupApp.swift",
       "mobile/ios/project.yml",
       ".github/workflows/mobile-testflight.yml",
-      ".github/workflows/mobile-unsigned-preview.yml",
-      "tests/test_mobile_console.py",
-      "docs/MOBILE_CLIENTS_R218_EN.md",
-      "docs/MOBILE_CLIENTS_R218_IT.md"
+      ".github/workflows/mobile-unsigned-preview.yml"
     ]
   }
 ]
