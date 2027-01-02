@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "r671. Configurazione della console Android 16 e isolamento dell’ambiente di prova.",
+      "rationale": "Ho verificato l’uso di un runner Linux ospitato, un dispositivo virtuale nuovo senza istantanee e il ripristino previsto degli eventuali permessi KVM all’uscita. Il controllo del manifesto esige un solo elemento application e un solo uses-sdk. Ho verificato il rifiuto di debug, modalità test, backup automatico, traffico in chiaro e configurazione di rete alternativa. Restano invariati i controlli TLS e di replay delle repliche PostgreSQL. Superate le prove Python di isolamento del database.",
+      "required": "Verificare il manifesto effettivamente generato e il primo avvio su Android 16. Controllare le autorizzazioni KVM sull’host reale e ripetere a parte le prove di guasto delle repliche.",
+      "evidence": [
+        ".github/workflows/google-play.yml",
+        "mobile/android/app/build.gradle",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "rust-server/src/cluster_durability.rs",
+        "tests/test_db_network_isolation_r081.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "r671. Minimo privilegio dell’app e della procedura di preparazione.",
+      "rationale": "La prima proposta accettava permessi aggiuntivi. Sul sorgente aggiornato il controllo del manifesto richiede esclusivamente INTERNET. Ho riprovato otto combinazioni con fotocamera, contatti, posizione o installazione di pacchetti, sia con uses-permission sia con uses-permission-sdk-23. Tutte sono state respinte. Il flusso ha accesso ai contenuti in lettura, richiede il ramo dedicato e non usa credenziali di pubblicazione. Il lettore isolato mantiene i limiti di rete tra namespace e pod. Superate le prove della rete delle repliche.",
+      "required": "Confermare i permessi nel pacchetto compilato e le restrizioni del conto di prova sul server. Controllare ogni futura variazione dei permessi prima di accettare nuove dipendenze.",
+      "evidence": [
+        ".github/workflows/google-play.yml",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "tests/test_replica_network.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "r671. Provenienza, firma effimera, separazione dell’identità di caricamento e versione del pacchetto.",
+      "rationale": "Il flusso verifica il commit, fissa le revisioni delle azioni e confronta l’impronta di bundletool prima dell’uso. Il bundle conservato resta senza firma. La prova impiega una chiave temporanea per una copia e per l’APK universale. Ho rieseguito i tre test Play e 191 test Python pertinenti. Ho verificato nove casi di versione e simulato sei controlli di allineamento per arm64 e x86_64. Le condizioni di scadenza, revoca e regressione del catalogo sono invariate.",
+      "required": "Richiedere risultati della CI sul commit esatto. Prima di firmare confrontare le impronte con il registro fidato e il codice versione con quelli già caricati. Verificare identità, disponibilità della copia protetta e procedura di revoca della chiave. Nessuna autorizzazione alla pubblicazione.",
+      "evidence": [
+        ".github/workflows/google-play.yml",
+        "mobile/android/play/check.sh",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/app/build.gradle",
+        "docs/GOOGLE_PLAY.md",
+        "rust/src/plugin_catalog.rs",
+        "tests/test_signpath.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "r671. Sostituzione dell’artefatto, confusione fra anteprima e prodotto Play e limiti delle verifiche statiche.",
+      "rationale": "Il controllo confronta identificativo finale e versione con il manifesto ottenuto dal bundle. Ho verificato il rifiuto di quattordici nomi di file vietati e dei tre indicatori di installazione APK anche in un DEX secondario. La prova di avvio richiede il processo della console e il testo della guida, prima di conservare la schermata. Le verifiche per nome e stringa non coprono qualunque contenuto. Il passaggio dal produttore alla firma richiede un confronto esterno con il log. Le regole relative alle partizioni e alla replica obsoleta restano separate.",
+      "required": "Controllare le dipendenze e il contenuto reale su ciascuna build candidata. Provare accesso, cambio origine e operazioni negate su un server isolato. Conservare separatamente le prove di partizione e replay.",
+      "evidence": [
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/GOOGLE_PLAY.md",
+        "rust/src/cluster_control.rs",
+        "rust-server/src/cluster_durability.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "r671. Minimizzazione dei dati dell’emulatore e conservazione dei materiali di prova.",
+      "rationale": "La nuova verifica esclude permessi aggiuntivi per dati personali e diverse estensioni di file di chiavi. Il flusso di prova usa la pagina iniziale senza immettere dati o aprire una sessione di produzione. La directory degli artefatti include schermata, bundle senza firma, manifesto, versione, sorgente e impronte. XML della schermata, credenziali temporanee e APK di prova restano fuori da tale directory. La conservazione configurata è di trenta giorni. Restano invariati titolarità, rettifica dopo revoca e limiti WORM.",
+      "required": "Ispezionare schermata e manifesto reali prima della condivisione e controllare le copie scaricate oltre la scadenza. Completare le verifiche di privacy e gestione dei dati prima dei test con utenti. Usare dati sintetici per i revisori.",
+      "evidence": [
+        ".github/workflows/google-play.yml",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/play/verify.py",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/Welcome.java",
+        "docs/GOOGLE_PLAY.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

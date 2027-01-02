@@ -244,15 +244,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-a.json",
-        "record_sha256": "8306777cee3375a07cbf796431081e76fbe0f70600802ad47422277fd83a153d",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Ho confrontato le guide aggiornate con il flusso della console. Il manutentore prepara un solo ZIP del simulatore per i due controlli Apple. Il revisore confronta le catture dei singoli dispositivi con il commit eseguito. I due timeout iPad annotati sulla r669 restano esiti negativi. La separazione dei runner conserva il risultato dell’altro dispositivo senza autorizzare il collaudo complessivo in caso di errore. Rimangono invariati client, ruoli dei moduli, server e accesso alle credenziali TestFlight. Superate 41 prove mappate."
+        "record": "docs/agid-evidence/r671-a.json",
+        "record_sha256": "a0a229b8a08c33ea2831486e3470251a5612a73cdaf6e6011a93f377db2e1079",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Ho confrontato le istruzioni bilingui con il workflow e i due tipi di build. Il manutentore prepara un bundle senza firma con l’identificativo della console. L’anteprima mantiene il suffisso dedicato. Il titolare verifica sorgente, impronta, numero di versione e licenze prima della firma con una chiave separata. Il collaudo operativo richiede un account limitato e dati sintetici. Il codice della console continua a convalidare l’origine HTTPS e a lasciare sul server le operazioni di backup. Superate 41 prove mappate."
       }
     },
     {
@@ -539,15 +546,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-a.json",
-        "record_sha256": "8306777cee3375a07cbf796431081e76fbe0f70600802ad47422277fd83a153d",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Ho verificato il delta da 05c4117, l’impronta del sorgente e la mappa dei paragrafi dell’allegato A. Ho controllato il rifiuto di decisioni con digest e revisore diversi. Il job produttore calcola l’impronta del file ZIP e la espone separatamente dall’archivio. I job Apple prelevano il pacchetto della stessa esecuzione e verificano SOURCE_SHA e digest prima di estrarre. Per entrambi gli ZIP r669 ho confermato il commit atteso e la corrispondenza delle impronte con SHA256SUMS. In sei prove ho fatto variare singolarmente SHA del commit, contenuto dello ZIP e digest atteso, ottenendo il rifiuto prima della creazione dei file. Superate 55 prove mappate."
+        "record": "docs/agid-evidence/r671-a.json",
+        "record_sha256": "a0a229b8a08c33ea2831486e3470251a5612a73cdaf6e6011a93f377db2e1079",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Ho ricalcolato il digest del delta da 43427f5 e confrontato riferimenti e pagine dell’allegato A. Ho verificato il rifiuto di decisioni con digest e revisore diversi. Il job limita l’esecuzione al ramo ci/google-play, richiede il commit del runner e verifica le decisioni complete prima della build. Le azioni indicano revisioni Git precise e il job ha accesso in lettura ai contenuti. Ho controllato la relazione tra numero di esecuzione, tentativo e codice di versione e la registrazione delle impronte del bundle e del manifesto nel log. Il workflow TestFlight rimane invariato. Superate 55 prove mappate."
       }
     },
     {
@@ -891,15 +905,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-a.json",
-        "record_sha256": "8306777cee3375a07cbf796431081e76fbe0f70600802ad47422277fd83a153d",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Ho confrontato il delta con le analisi r632 su protezione delle copie e preferenze client, revoca delle sessioni tra repliche server e autorizzazione dei moduli firmati. Il codice applicativo resta invariato. Ho provato 22 scenari simulati fra iPhone e iPad. Ogni prova valida crea un solo dispositivo e firma localmente la copia privata. Un timeout di installazione impedisce l’avvio. Gli errori verificati dopo la creazione comportano la richiesta di eliminazione anche se lo spegnimento fallisce. In altre 14 prove ho riscontrato il rifiuto di percorsi esterni o annidati, file speciali, limiti superati, metadati errati e risorse mancanti. Superate 96 prove mappate, 24 prove mobili e due controlli Xcode locali."
+        "record": "docs/agid-evidence/r671-a.json",
+        "record_sha256": "a0a229b8a08c33ea2831486e3470251a5612a73cdaf6e6011a93f377db2e1079",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Ho confrontato le analisi r632 sulla protezione delle copie e preferenze client, sulla revoca delle sessioni tra repliche server e sulle autorizzazioni dei moduli firmati con il delta di build Android. Ho segnalato che il primo controllo lasciava passare permessi estranei. Sul sorgente finale ho verificato 25 casi di manifesto, compresi permessi aggiuntivi, configurazioni multiple, traffico in chiaro e configurazione di rete alternativa. Ho provato altri 23 casi di archivi sintetici, inclusi descrittori DEX, estensioni di chiavi, firma preesistente, nomi ripetuti e allineamenti simulati su due architetture. Sono riuscite le 96 prove mappate, 24 prove mobili, due controlli Xcode e tre prove Play."
       }
     },
     {
@@ -1131,15 +1152,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-a.json",
-        "record_sha256": "8306777cee3375a07cbf796431081e76fbe0f70600802ad47422277fd83a153d",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Ho verificato che il tempo massimo di installazione sia limitato e che il timeout venga propagato senza ritentare né indicare un risultato positivo. La prova usa solo la copia privata per il simulatore. Il nuovo lettore usa la libreria standard Python. I due manifesti e il criterio di audit coincidono con r669. La ricerca locale di uso diretto di ImageMath ha dato esito negativo. Le 18 verifiche mappate coprono versione diversa, avviso aggiuntivo, correzione, contesto e scadenza. La gestione temporanea di Pillow rimane limitata al ramo di laboratorio previsto."
+        "record": "docs/agid-evidence/r671-a.json",
+        "record_sha256": "a0a229b8a08c33ea2831486e3470251a5612a73cdaf6e6011a93f377db2e1079",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Ho ripetuto i casi che il primo controllo accettava. La versione esaminata respinge accesso alla fotocamera e gestione estesa dei file anche per le dichiarazioni SDK 23. Il manifesto ammette come solo permesso INTERNET. Lo script confina la chiave temporanea e la password in un’area privata rimossa all’uscita, fuori dagli artefatti conservati. I due manifesti Python e il criterio di audit coincidono con r670. Nessun uso diretto di ImageMath rilevato dal controllo locale. Le 18 verifiche mappate coprono un nuovo avviso, una correzione, la scadenza e il contesto."
       }
     },
     {
@@ -1433,15 +1461,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-a.json",
-        "record_sha256": "8306777cee3375a07cbf796431081e76fbe0f70600802ad47422277fd83a153d",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Ho riestratto in directory temporanee entrambi gli ZIP del simulatore r669 senza avviare i binari. Ciascuno contiene sette file regolari, eseguibile con permessi 0755 e risorse 0644. Ho verificato SDK iphonesimulator27.1, versione del simulatore 662 e dichiarazione booleana sulla cifratura. Le build per dispositivo hanno numerazione separata. Il confronto dei tre lockfile e dei due indici conferma le 555 dipendenze Rust esterne distinte, le 16 wheel di riferimento e i riferimenti ad age e age-keygen 1.4.0 per le due architetture Mac. I due plist sorgente rimangono invariati. Superate le 149 prove mappate sugli inventari e sui pacchetti."
+        "record": "docs/agid-evidence/r671-a.json",
+        "record_sha256": "a0a229b8a08c33ea2831486e3470251a5612a73cdaf6e6011a93f377db2e1079",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Ho verificato la configurazione di Gradle 8.13, del plugin Android 8.11.1 e del livello API 36. Il controllo confronta il digest fissato di bundletool 1.18.3 prima dell’esecuzione. Le copie di prova firmate e la chiave rimangono fuori dalla cartella da conservare. Ho riconciliato 555 dipendenze esterne Rust distinte nei tre lockfile e verificato che le 16 wheel di riferimento comprendano versioni compatibili con le dipendenze dirette. Restano invariati i riferimenti ad age e age-keygen 1.4.0 per le due architetture Mac e l’impronta dell’immagine di benvenuto. Superate 149 prove mappate sugli inventari e sui pacchetti."
       }
     },
     {
@@ -1752,15 +1787,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-b.json",
-        "record_sha256": "dbd9a0902d77a8498943293773c0c050c586b013cb3d2b382d27e23cdaead077",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Per 6.1 e 6.1.6 ho estratto senza avviarli entrambi gli archivi reali r669. Ciascuno contiene sette file regolari ammessi. Ho simulato e verificato il rifiuto di voci annidate, assolute, duplicate, link, FIFO e componenti obbligatori assenti. Per 6.1.3, 7.5 e 7.5.9 ho rieseguito i controlli XML di libvirt e provato le proprietà Apple in formato XML e binario. Per 6.1.7 ho ripetuto i controlli sulla separazione tra istruzioni SQL e dati Proxmox."
+        "record": "docs/agid-evidence/r671-b.json",
+        "record_sha256": "1c046e982204ebe5bd7829d4e8a96e43af40fa238a88bb4b48f76e6fd8150bfd",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Per 6.1 e 6.1.6 il verificatore confronta l'identificativo, il codice di versione e le sezioni uniche di applicazione e SDK. Ho ripetuto i rifiuti di metadati ambigui e membri duplicati. I file nativi sono letti sotto un nome temporaneo fisso indipendente dal percorso del membro ZIP. Per 6.1.3, 7.5 e 7.5.9 il controllo sul manifesto locale rifiuta dichiarazioni DTD e byte nulli prima dell'analisi. Ho ripetuto i test sulle entità XML in libvirt e sulla separazione di query e dati Proxmox per 6.1.7."
       }
     },
     {
@@ -2070,15 +2112,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-b.json",
-        "record_sha256": "dbd9a0902d77a8498943293773c0c050c586b013cb3d2b382d27e23cdaead077",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Per 5.7, 5.7.1 e 5.7.5 la matrice permette solo iPhone e iPad. I due job richiedono il successo del produttore e un push contrassegnato. Ogni prova usa un solo nuovo dispositivo, senza login. Il workflow non richiama l'invio a TestFlight. Per 6.2 e 6.2.1.3 la modifica non tocca il controllo sul server del proprietario, del sito o dei permessi di ripristino. Restano le prove di revoca tra repliche e rifiuto del lettore."
+        "record": "docs/agid-evidence/r671-b.json",
+        "record_sha256": "1c046e982204ebe5bd7829d4e8a96e43af40fa238a88bb4b48f76e6fd8150bfd",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Per 5.7, 5.7.1 e 5.7.5 la versione riesaminata richiede il solo permesso INTERNET. Ho verificato il rifiuto di CAMERA e READ_CONTACTS aggiunti al permesso previsto, anche su una voce limitata alla versione SDK. Il job verifica la pagina iniziale senza accesso a un account. Per 6.2 e 6.2.1.3 restano distinti il permesso di ripristino, l'autorità per sito e le verifiche di revoca tra repliche."
       }
     },
     {
@@ -2390,15 +2439,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-b.json",
-        "record_sha256": "dbd9a0902d77a8498943293773c0c050c586b013cb3d2b382d27e23cdaead077",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Per 5.2.3 e 5.7 il checkout non conserva le credenziali, le azioni sono fissate per commit e le letture riguardano il prodotto della stessa esecuzione. Per 5.8, 5.8.1 e 6.3.4 i job sono privi di identità di distribuzione. Ho verificato in simulazione che codesign riceva soltanto la copia temporanea e la firma ad hoc, con directory esterna 0700. Il profilo GitHub pubblico continua a escludere il token da Git e LFS."
+        "record": "docs/agid-evidence/r671-b.json",
+        "record_sha256": "1c046e982204ebe5bd7829d4e8a96e43af40fa238a88bb4b48f76e6fd8150bfd",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Per 5.2.3 e 5.7 il job del ramo Play ha accesso di sola lettura al repository, disattiva la persistenza delle credenziali e non usa una chiave di distribuzione. Per 5.8, 5.8.1 e 6.3.4 la chiave di prova e il file della password sono confinati in una directory temporanea con maschera 077. Ho confermato il rifiuto dei nuovi suffissi .p8, .pem, .key, .pfx e .pkcs12. Nelle simulazioni il marcatore di password resta escluso da log e risultati. Rimane il divieto di propagare il token GitHub a Git e LFS pubblici."
       }
     },
     {
@@ -2709,15 +2765,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-b.json",
-        "record_sha256": "dbd9a0902d77a8498943293773c0c050c586b013cb3d2b382d27e23cdaead077",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Per 5.8 e 5.8.6 ho confrontato ciascuno dei due ZIP reali r669 con il relativo manifesto e lo SHA del commit. Nel workflow r670 l'impronta di riferimento arriva direttamente dal job produttore. Le simulazioni hanno bloccato SHA errato, impronta assente o errata, piattaforma o identità difformi prima della firma. Per 6.3 e 6.3.1 ho ripetuto fuori rete i rifiuti di certificato autofirmato nel client di aggiornamento e di destinatario age errato nel vault. Il controllo della sequenza agente resta immutato."
+        "record": "docs/agid-evidence/r671-b.json",
+        "record_sha256": "1c046e982204ebe5bd7829d4e8a96e43af40fa238a88bb4b48f76e6fd8150bfd",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Per 5.8 e 5.8.6 le azioni sono fissate per commit e il download di bundletool richiede HTTPS anche nei reindirizzamenti e il controllo dell'impronta prima di Java. Nelle simulazioni gli errori di impronta o firma impediscono di creare il candidato. Per 6.3 e 6.3.1 ho confermato il rifiuto di networkSecurityConfig e traffico in chiaro e ripetuto 30 verifiche sui metodi Java di controllo dell'origine. Ho anche verificato fuori rete il rifiuto di un certificato autofirmato nel client degli aggiornamenti e di un destinatario age errato. Resta invariato il controllo della sequenza agente."
       }
     },
     {
@@ -3009,15 +3072,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-b.json",
-        "record_sha256": "dbd9a0902d77a8498943293773c0c050c586b013cb3d2b382d27e23cdaead077",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Per 5.6 e 6.1 l'archivio viene controllato e letto dallo stesso descrittore. La directory di uscita deve essere nuova e la creazione dei file è esclusiva. Per 6.4, 6.4.5 e 6.4.6 in entrambi i percorsi simulati ho verificato i modi 0755 per l'eseguibile e 0644 per le risorse. Un errore di installazione impedisce l'avvio. Con dispositivo creato e identificato, l'eliminazione viene tentata anche dopo errori di arresto. La copia temporanea viene rimossa e lo ZIP rimane intatto."
+        "record": "docs/agid-evidence/r671-b.json",
+        "record_sha256": "1c046e982204ebe5bd7829d4e8a96e43af40fa238a88bb4b48f76e6fd8150bfd",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Per 5.6 e 6.1 il verificatore usa un percorso privato per la lettura delle librerie. Per 6.4, 6.4.5 e 6.4.6 in otto scenari con strumenti simulati ho verificato la pulizia della directory di prova, il rifiuto di una destinazione preesistente e la conservazione dei byte del bundle originale. In dieci scenari Android simulati i runner non ammessi, il pacchetto errato e l'installazione fallita non producono una prova valida. L'eventuale accesso KVM è circoscritto all'utente del job."
       }
     },
     {
@@ -3302,15 +3372,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-b.json",
-        "record_sha256": "dbd9a0902d77a8498943293773c0c050c586b013cb3d2b382d27e23cdaead077",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 lo script indica fase, prodotto, modello e runtime. Non inserisce indirizzi o credenziali. Per 6.6, 6.6.1 e 6.6.2 ho verificato in simulazione che l'uscita riuscita contenga il PNG del solo dispositivo scelto e SOURCE_SHA. L'artefatto per prodotto e tentativo dura sette giorni e non comprende il pacchetto o i file temporanei. Gli errori simulati non producono un marcatore di successo."
+        "record": "docs/agid-evidence/r671-b.json",
+        "record_sha256": "1c046e982204ebe5bd7829d4e8a96e43af40fa238a88bb4b48f76e6fd8150bfd",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 ho controllato la separazione fra log temporanei, impronte e file conservati. Per 6.6, 6.6.1 e 6.6.2 il job carica solo la directory del candidato dopo la prova di avvio. Il risultato atteso contiene il bundle non firmato, il manifesto, la versione, lo SHA, le impronte e una schermata senza account. Le prove locali escludono la copia firmata di laboratorio, APK, password, chiavi e descrizione XML dello schermo."
       }
     },
     {
@@ -3589,15 +3666,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-b.json",
-        "record_sha256": "dbd9a0902d77a8498943293773c0c050c586b013cb3d2b382d27e23cdaead077",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Per 5.5, 5.3.5, 6.5 e 6.5.5 valgono 64 MiB compressi, 96 MiB complessivi dichiarati e 100 elementi. Ho provato il rifiuto di un file oltre soglia, di 101 elementi e dello zero intero al posto del falso booleano. Per 6.4.4 ho verificato i tempi massimi passati a simctl di 540, 420 e 300 secondi per avvio del dispositivo, installazione e apertura dell'app. Il job ha 32 minuti e non trasforma il timeout in successo. L'ABI e i vincoli delle ricevute restano invariati."
+        "record": "docs/agid-evidence/r671-b.json",
+        "record_sha256": "1c046e982204ebe5bd7829d4e8a96e43af40fa238a88bb4b48f76e6fd8150bfd",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Per 5.5 e 5.3.5 la build indica API 36 e controlla il contatore per tentativo. Ho provato il massimo ammesso e il rifiuto di zero, zeri iniziali, quantità fuori limite e formato esponenziale. Per 6.5 e 6.5.5 ho verificato i limiti sui singoli DEX e sulle librerie e ripetuto otto casi sintetici di allineamento per arm64 e x86_64. Per 6.4.4 le scadenze di job e prova coprono i processi. Non cambia l'ABI dei plugin."
       }
     },
     {
@@ -3989,15 +4073,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-b.json",
-        "record_sha256": "dbd9a0902d77a8498943293773c0c050c586b013cb3d2b382d27e23cdaead077",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Per 5.1, 5.2.6 e 5.8.6 i risultati iPhone e iPad hanno nomi indipendenti e il fallimento di un dispositivo non annulla la prova dell'altro. Le operazioni restano limitate alla simulazione senza scritture sulle copie di backup. Per 6.1, 6.3, 6.4 e 6.4.5 ho creato e verificato un TAR sintetico e ricostruito la copia Git in una nuova directory tramite ZIP in memoria. Dopo duplicati e percorso illecito ho verificato contenuti e inode di origine, archivio e prima copia."
+        "record": "docs/agid-evidence/r671-b.json",
+        "record_sha256": "1c046e982204ebe5bd7829d4e8a96e43af40fa238a88bb4b48f76e6fd8150bfd",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Per 5.1, 5.2.6 e 5.8.6 l'emulatore nuovo usa il pacchetto di laboratorio e non sostituisce installazioni dell'utente. Il job non contiene operazioni di pubblicazione. Per 6.1, 6.3, 6.4 e 6.4.5 ho ripetuto la verifica di un TAR sintetico e il recupero Git in una nuova directory tramite ZIP in memoria. Dopo duplicati e percorso illecito ho verificato contenuti e inode di origine, archivio e prima copia. Le operazioni di recupero sul server restano fuori dalla prova di avvio."
       }
     },
     {
@@ -4270,15 +4361,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-c.json",
-        "record_sha256": "bcbad24d95631ecbec084a6a5bb7adf63e8a51f1354840bc23b6ada6490c7317",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Ho verificato che ciascuna voce della matrice prepari una sola famiglia su un runner distinto con controllo di Xcode e SDK. Nelle simulazioni il contenitore privato ha modalità 0700, il binario 0755 e le risorse 0644. L’installazione ha un limite di 420 secondi. Dopo il timeout il flusso richiede spegnimento e rimozione del dispositivo. Invariati i vincoli di replay sulle repliche sincrone TLS. Superate le prove Python di isolamento del database."
+        "record": "docs/agid-evidence/r671-c.json",
+        "record_sha256": "5f5068a196d7b1f1f71337efd663fd3b7e91f1e1ca3b4f6773b0c8fe520f4017",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Ho verificato l’uso di un runner Linux ospitato, un dispositivo virtuale nuovo senza istantanee e il ripristino previsto degli eventuali permessi KVM all’uscita. Il controllo del manifesto esige un solo elemento application e un solo uses-sdk. Ho verificato il rifiuto di debug, modalità test, backup automatico, traffico in chiaro e configurazione di rete alternativa. Restano invariati i controlli TLS e di replay delle repliche PostgreSQL. Superate le prove Python di isolamento del database."
       }
     },
     {
@@ -4523,15 +4621,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-c.json",
-        "record_sha256": "bcbad24d95631ecbec084a6a5bb7adf63e8a51f1354840bc23b6ada6490c7317",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Il job richiede un push contrassegnato, dipende dalla compilazione della console e scarica il prodotto nominato nella stessa esecuzione. Il checkout non conserva le credenziali. Il flusso mantiene il permesso di lettura sui contenuti e non usa l’ambiente TestFlight. La selezione limita la famiglia a iPhone o iPad e richiede un modello disponibile con sistema 27. I controlli di rete delle repliche sono passati. Il lettore isolato mantiene i selettori di pod e namespace e il divieto di uscita."
+        "record": "docs/agid-evidence/r671-c.json",
+        "record_sha256": "5f5068a196d7b1f1f71337efd663fd3b7e91f1e1ca3b4f6773b0c8fe520f4017",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "La prima proposta accettava permessi aggiuntivi. Sul sorgente aggiornato il controllo del manifesto richiede esclusivamente INTERNET. Ho riprovato otto combinazioni con fotocamera, contatti, posizione o installazione di pacchetti, sia con uses-permission sia con uses-permission-sdk-23. Tutte sono state respinte. Il flusso ha accesso ai contenuti in lettura, richiede il ramo dedicato e non usa credenziali di pubblicazione. Il lettore isolato mantiene i limiti di rete tra namespace e pod. Superate le prove della rete delle repliche."
       }
     },
     {
@@ -4801,15 +4906,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-c.json",
-        "record_sha256": "bcbad24d95631ecbec084a6a5bb7adf63e8a51f1354840bc23b6ada6490c7317",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Il job produttore trasmette il SHA-256 dello ZIP tramite il proprio output. Ogni consumatore confronta la revisione e calcola l’impronta sullo stesso file aperto per l’estrazione. Ho simulato dati alterati e confermato il blocco prima della firma. Il caso valido verifica piattaforma, eseguibile, identificativo e dichiarazione booleana. La firma ad hoc agisce sulla sola copia privata e lascia intatto lo ZIP. I controlli dei due archivi Apple e quelli di revoca e regressione del catalogo sono invariati. Ho estratto senza avviarli i due pacchetti r669 relativi a 05c4117. Entrambi contengono sette file, indicano il simulatore 27.1 e corrispondono alle rispettive impronte nel manifesto. Superati 191 test Python."
+        "record": "docs/agid-evidence/r671-c.json",
+        "record_sha256": "5f5068a196d7b1f1f71337efd663fd3b7e91f1e1ca3b4f6773b0c8fe520f4017",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Il flusso verifica il commit, fissa le revisioni delle azioni e confronta l’impronta di bundletool prima dell’uso. Il bundle conservato resta senza firma. La prova impiega una chiave temporanea per una copia e per l’APK universale. Ho rieseguito i tre test Play e 191 test Python pertinenti. Ho verificato nove casi di versione e simulato sei controlli di allineamento per arm64 e x86_64. Le condizioni di scadenza, revoca e regressione del catalogo sono invariate."
       }
     },
     {
@@ -5172,15 +5284,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-c.json",
-        "record_sha256": "bcbad24d95631ecbec084a6a5bb7adf63e8a51f1354840bc23b6ada6490c7317",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Ho eseguito 34 casi simulati sulle due famiglie. Comprendono rigetto di origine o impronta errate, percorsi annidati, nomi duplicati, collegamenti, FIFO, troppe voci, piattaforma o identità inattese. Un timeout impedisce di registrare il successo. Una prova fallita non annulla l’altra e conserva lo stato di errore del flusso. Il riferimento sorgente viene scritto solo dopo la cattura e la pulizia. Il codice non dimostra la causa dei due timeout precedenti. Invariati i controlli contro partizioni e stato obsoleto del catalogo."
+        "record": "docs/agid-evidence/r671-c.json",
+        "record_sha256": "5f5068a196d7b1f1f71337efd663fd3b7e91f1e1ca3b4f6773b0c8fe520f4017",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "Il controllo confronta identificativo finale e versione con il manifesto ottenuto dal bundle. Ho verificato il rifiuto di quattordici nomi di file vietati e dei tre indicatori di installazione APK anche in un DEX secondario. La prova di avvio richiede il processo della console e il testo della guida, prima di conservare la schermata. Le verifiche per nome e stringa non coprono qualunque contenuto. Il passaggio dal produttore alla firma richiede un confronto esterno con il log. Le regole relative alle partizioni e alla replica obsoleta restano separate."
       }
     },
     {
@@ -5399,15 +5518,22 @@
         "docs/PHOTO_CREDITS.md",
         "docs/DOCUMENTATION_REVISION",
         "scripts/manual_content.py",
-        "scripts/build-brochure-r218.py"
+        "scripts/build-brochure-r218.py",
+        ".github/workflows/google-play.yml",
+        "docs/GOOGLE_PLAY.md",
+        "mobile/android/play/verify.py",
+        "mobile/android/play/test_verify.py",
+        "mobile/android/play/smoke.sh",
+        "mobile/android/play/check.sh",
+        "mobile/android/build.gradle"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r670-c.json",
-        "record_sha256": "bcbad24d95631ecbec084a6a5bb7adf63e8a51f1354840bc23b6ada6490c7317",
-        "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
-        "rationale": "Il percorso crea un nuovo simulatore per ciascuna prova senza inserire credenziali o indirizzi. Nel caso valido ho osservato solo il PNG della famiglia richiesta e SOURCE_SHA nella cartella da conservare. I prodotti distinguono famiglia e tentativo e scadono dopo sette giorni. Ho simulato anche un errore allo spegnimento, verificando la richiesta di rimozione e la pulizia della copia privata. Restano invariati le preferenze della console, la separazione dei diritti dell’utente, la rettifica dopo revoca e i vincoli WORM."
+        "record": "docs/agid-evidence/r671-c.json",
+        "record_sha256": "5f5068a196d7b1f1f71337efd663fd3b7e91f1e1ca3b4f6773b0c8fe520f4017",
+        "source_sha256": "32035e3cadcca57129834032129a00364539695c076cc612a74d042e06211047",
+        "rationale": "La nuova verifica esclude permessi aggiuntivi per dati personali e diverse estensioni di file di chiavi. Il flusso di prova usa la pagina iniziale senza immettere dati o aprire una sessione di produzione. La directory degli artefatti include schermata, bundle senza firma, manifesto, versione, sorgente e impronte. XML della schermata, credenziali temporanee e APK di prova restano fuori da tale directory. La conservazione configurata è di trenta giorni. Restano invariati titolarità, rettifica dopo revoca e limiti WORM."
       }
     }
   ]

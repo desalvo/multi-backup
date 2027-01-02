@@ -1,0 +1,68 @@
+name: Android · Google Play candidate
+on:
+  push:
+    branches: [ci/google-play]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: play-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bundle:
+    if: github.ref == 'refs/heads/ci/google-play'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check source, release guards and negative tests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 .handoff/validate.py
+          python3 -m unittest discover -s mobile/android/play -p 'test_*.py' -v
+          python3 scripts/ci/check-agid-security.py --require-complete
+          python3 -m unittest discover -s tests -p 'test_mobile*.py' -v
+          (( GITHUB_RUN_ATTEMPT < 100 ))
+          code=$((100000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          (( code <= 2100000000 ))
+          echo "PLAY_VERSION_CODE=$code" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: "platforms;android-36 build-tools;35.0.0 platform-tools"
+      - name: Build unsigned Play bundle and regression variants
+        run: |
+          set -euo pipefail
+          export MB_MAVEN_MIRROR=gcs
+          log="$RUNNER_TEMP/gradle.log"
+          for attempt in 1 2 3 4; do
+            if gradle -p mobile/android --no-daemon --max-workers=2 -PplayVersionCode="$PLAY_VERSION_CODE" :app:assemblePreview :app:bundleRelease 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            grep -Eq 'Received status code (429|502|503|504) from server' "$log" || exit 1
+            if [ "$attempt" -eq 4 ]; then exit 1; fi
+            sleep "$((attempt * 40))"
+          done
+          exit 1
+      - name: Validate actual bundle, test signing and 16 KB alignment
+        run: bash mobile/android/play/check.sh
+      - name: Launch the bundle on Android 16
+        timeout-minutes: 17
+        run: bash mobile/android/play/smoke.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: multi-backup-play-unsigned
+          path: play-candidate/
+          if-no-files-found: error
+          retention-days: 30

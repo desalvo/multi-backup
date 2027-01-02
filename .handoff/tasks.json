@@ -1005,5 +1005,21 @@
       "mobile/ios/App/MultiBackupApp.swift",
       "mobile/ios/project.yml"
     ]
+  },
+  {
+    "id": "MB-18",
+    "status": "in_progress",
+    "title": "Verify Android bundle, secure upload key, license and privacy review, closed test, then apply for Google Play production access.",
+    "evidence": [
+      ".github/workflows/google-play.yml",
+      "docs/GOOGLE_PLAY.md",
+      "mobile/android/play/verify.py",
+      "mobile/android/play/test_verify.py",
+      "mobile/android/play/smoke.sh",
+      "mobile/android/play/check.sh",
+      "mobile/android/app/build.gradle",
+      ".github/workflows/mobile-unsigned-preview.yml",
+      "mobile/android/build.gradle"
+    ]
   }
 ]

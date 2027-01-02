@@ -1,5 +1,7 @@
 # Multi Backup remote console for Mac, iPhone, iPad and Android
 
+For [Google Play closed testing](GOOGLE_PLAY.md), use a signed bundle with the final console ID. Exclude preview APKs.
+
 Use a trusted HTTPS server origin. Log in using the existing server account and log out before changing servers. WebKit uses an ephemeral data store. Android requests cookie, cache and storage removal on server change. Keep server authorization and the server Content Security Policy enabled. WebView filters alone do not control every redirect. The server executes all jobs and retains the provider and backup keys.
 
 r665 verifies executable architectures when creating the console archives and again before TestFlight export. Require exactly arm64 on iOS and both arm64 and x86_64 on Mac. If verification fails, wait for a successful rebuild. Never reuse the TestFlight request from r664.

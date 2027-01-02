@@ -3,8 +3,16 @@
 **UAHP v1.0 • 2027-01-02**
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
-Authorized development branch: `ci/xcode-27`
-Baseline source commit: [05c4117e2f73cce233b08daf40e837dfb2f12f77](https://github.com/desalvo/multi-backup/commit/05c4117e2f73cce233b08daf40e837dfb2f12f77).
+Authorized development branch: `ci/google-play`
+Baseline source commit: [43427f5f73adeae2bbded518f2347669713c2cdb](https://github.com/desalvo/multi-backup/commit/43427f5f73adeae2bbded518f2347669713c2cdb).
+
+## r671 · MB-18 · [Google Play](https://github.com/desalvo/multi-backup/blob/ci/google-play/docs/GOOGLE_PLAY.md) · 2027-01-02
+
+r671 prepares the Android 16 Play bundle for the HTTPS console. The separate preview and both Apple distribution routes remain independent.
+
+La r671 prepara la console HTTPS per Android 16. Il pacchetto Play è separato dall’anteprima e dalle due procedure Apple.
+
+r670 console, Xcode and documentation passed. Candidate tests passed locally. Verify the Play workflow on this commit. No Play submission or production approval.
 
 ## r670 · MB-17 · [Simulator checks / Prove sui simulatori](https://github.com/desalvo/multi-backup/actions/runs/53290924652/job/165040077078)
 

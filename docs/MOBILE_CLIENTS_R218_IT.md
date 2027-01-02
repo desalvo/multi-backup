@@ -1,5 +1,7 @@
 # Multi Backup · Console Mac, iPhone, iPad e Android
 
+Per il [test chiuso su Google Play](GOOGLE_PLAY.md) serve il bundle firmato della console con ID definitivo. Non usare l’APK di anteprima.
+
 La console visualizza la pagina iniziale del server Rust. I lavori, i plugin e le chiavi del deposito restano sul server. L’app usa le autorizzazioni dell’utente che effettua l’accesso. Il programma desktop Rust e l’agente di sistema seguono il percorso [Developer ID](APPLE_SIGNING.md) separato.
 
 | Dispositivo | Prodotto | Modalità di prova |

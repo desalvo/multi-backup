@@ -10,12 +10,12 @@ def generateIcons = tasks.register('generateMobileIcons', Sync) {
 android {
     sourceSets.main.res.srcDir(iconResources)
     namespace 'eu.desalvo.multibackup.mobile'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'eu.desalvo.multibackup.mobile'
         minSdk 26
-        targetSdk 35
-        versionCode 218 + (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        targetSdk 36
+        versionCode providers.gradleProperty('playVersionCode').map { it.toInteger() }.getOrElse(218 + (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
         versionName '0.1.0'
     }
     buildTypes {
@@ -27,7 +27,7 @@ android {
         }
         release {
             minifyEnabled false
-            // Deliberately no signingConfig: app-release-unsigned.apk only.
+            // Keep the release APK and the Play bundle unsigned until independently checked.
         }
     }
     compileOptions {
