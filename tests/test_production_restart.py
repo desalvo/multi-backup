@@ -67,7 +67,7 @@ class ProductionRestart(unittest.TestCase):
             job = self.jobs[name]
             self.assertEqual(job["needs"], ["production-gate"])
             self.assertEqual(job["strategy"]["matrix"]["include"], [
-                {"runner": "macos-15" if name == "macos-smoke" else "macos-26", "arch": "arm64"},
+                {"runner": "xcode-27", "arch": "arm64"},
                 {"runner": "macos-15-intel", "arch": "x86_64"}])
             queue = job["concurrency"]
             self.assertEqual(queue["queue"], "max")
@@ -95,7 +95,7 @@ class ProductionRestart(unittest.TestCase):
         self.assertEqual(native["outputs"]["apple_desktop"], "${{ steps.apple_desktop.outputs.receipt }}")
         targets = native["strategy"]["matrix"]["include"]
         self.assertEqual(len(targets), 6)
-        self.assertEqual([x["runner"] for x in targets if x["host"] == "aarch64-apple-darwin"], ["macos-26"])
+        self.assertEqual([x["runner"] for x in targets if x["host"] == "aarch64-apple-darwin"], ["xcode-27"])
         self.assertFalse(any(step.get("continue-on-error") for step in native["steps"]))
 
     def test_arm_desktop_result_is_emitted_only_after_clean_native_test(self):
@@ -141,7 +141,7 @@ cargo() { return "$CARGO_EXIT"; }
         for wrong in ("", "success", token[:-1], token.replace("11", "10"), token.replace(":2:", ":1:"),
                       token.replace("a"*40, "b"*40)):
             self.assertEqual(json.loads(match if token == wrong else fallback),
-                             ["ubuntu-24.04", "macos-26", "windows-2025"])
+                             ["ubuntu-24.04", "xcode-27", "windows-2025"])
 
     def test_trial_runs_real_apple_checks_before_expensive_labs(self):
         flow = yaml.safe_load((WORKFLOWS / "rc-preflight-r218.yml").read_text())["jobs"]
@@ -186,7 +186,7 @@ cargo() { return "$CARGO_EXIT"; }
                       "github.sha, github.run_id, github.run_attempt)", expr)
         matched, fallback = [json.loads(v) for v in re.findall(r"'(\[.*?\])'", expr)]
         self.assertEqual(matched, [{"runner": "macos-15-intel", "arch": "x86_64"}])
-        self.assertEqual(fallback, [{"runner": "macos-26", "arch": "arm64"}] + matched)
+        self.assertEqual(fallback, [{"runner": "xcode-27", "arch": "arm64"}] + matched)
         step, = [s for s in workflow["all-platforms"]["steps"] if "native-payload.json" in s.get("run", "")]
         code = step["run"].split("<<'PYTHON'\n", 1)[1].split("\nPYTHON")[0]
         scope = dict(os.environ, GITHUB_SHA="a"*40, GITHUB_RUN_ID="11", GITHUB_RUN_ATTEMPT="2")

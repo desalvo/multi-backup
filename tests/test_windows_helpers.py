@@ -119,7 +119,7 @@ class WindowsHelpers(unittest.TestCase):
                                      ("cluster-vault-native", "native", "vault"),
                                      ("release-notices-v1", "desktop", "desktop")):
             row = yaml.safe_load((WORKFLOWS / (workflow + ".yml")).read_text())["jobs"][job]
-            label = "macos-26"
+            label = "xcode-27"
             self.assertIn(label, str(row["strategy"]["matrix"]))
             if group in ("contract", "vault"):
                 self.assertIn("macos-15-intel", str(row["strategy"]["matrix"]))

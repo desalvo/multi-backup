@@ -3,8 +3,16 @@
 **UAHP v1.0 • 2027-01-02**
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
-Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [52f5abc8aa324f1ce695a6b3ab3929c27c7e116c](https://github.com/desalvo/multi-backup/commit/52f5abc8aa324f1ce695a6b3ab3929c27c7e116c).
+Authorized development branch: `ci/xcode-27`
+Baseline source commit: [ed4b3464385999029e860108f6d281a5b7cc5c4e](https://github.com/desalvo/multi-backup/commit/ed4b3464385999029e860108f6d281a5b7cc5c4e).
+
+## MB-16 · Xcode 27 · 2027-01-02
+
+r662 selects Xcode 27 on Apple Silicon with separate native Intel tests. Verify the SDK and the device, simulator and universal Mac console archives alongside the existing desktop and agent jobs. No upload to Apple or new signing environment in this checkpoint.
+
+La r662 verifica Xcode 27 e gli SDK su Apple Silicon mantenendo i test Intel. La CI include gli archivi della console per iPhone, iPad e Mac e le prove native del desktop e dell’agente. La console usa il server HTTPS. La firma TestFlight e gli APK di prova restano separati.
+
+The integrated r661 run 53227196652 failed a Linux worker test on ed4b346. No Developer ID retry is eligible. Require new first-attempt qualification on the development branch. Verify the Xcode preview on its own branch and record native test results separately. The cause of the r660 installer failure remains unconfirmed.
 
 r661 checks the exact Developer ID Installer status, certificate chain and leaf fingerprint. A signing failure reports only the exception category and source locations. The first run explains how to sign with existing identities without reading secrets.
 

@@ -37,8 +37,13 @@ class ModuleSchedule(unittest.TestCase):
         self.assertEqual(native["runs-on"], "${{ matrix.runner }}")
         macs = [x for x in native["strategy"]["matrix"]["include"] if x["host"].endswith("-apple-darwin")]
         self.assertEqual(len(macs), 2)
-        self.assertFalse(any("macos" in x["runner"] for x in remaining))
-        self.assertCountEqual(targets, remaining + [dict(runner=x["runner"], arch=x["arch"]) for x in macs])
+        self.assertFalse(any(x["runner"].startswith(("macos-", "xcode-")) for x in remaining))
+        # The source-qualified legacy template stays byte-identical. Only the
+        # active Apple Silicon runner label changes when mapping target jobs.
+        self.assertEqual([x for x in targets if x["runner"] == "macos-26"],
+                         [{"runner": "macos-26", "arch": "aarch64"}])
+        expected = [dict(x, runner="xcode-27") if x["runner"] == "macos-26" else x for x in targets]
+        self.assertCountEqual(expected, remaining + [dict(runner=x["runner"], arch=x["arch"]) for x in macs])
         self.assertTrue(all(x["host"] == x["arch"] + "-apple-darwin" for x in macs))
         steps = native["steps"]
         guard = "endsWith(matrix.host, '-apple-darwin')"

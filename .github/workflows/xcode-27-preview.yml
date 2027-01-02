@@ -1,0 +1,70 @@
+name: Apple toolchain compatibility
+on:
+  push:
+    branches: ['ci/xcode-27']
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: python3 .handoff/validate.py
+      - run: python3 scripts/ci/check-agid-security.py --require-complete
+      - run: python3 scripts/ci/check-module-schedule.py
+      - run: python3 tests/test_xcode_27.py
+
+  native:
+    needs: contracts
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: xcode-27, arch: arm64}
+          - {runner: macos-15-intel, arch: x86_64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 95
+    env:
+      MAC_ARCH: ${{ matrix.arch }}
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Confirm native architecture and Apple tools
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "$MAC_ARCH"
+          if [[ "$MAC_ARCH" == arm64 ]]; then
+            bash .github/scripts/check-xcode-27.sh macosx
+          else
+            xcodebuild -version
+            xcrun --sdk macosx --show-sdk-version
+          fi
+          xcrun --find notarytool
+          xcrun --find stapler
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Exercise local CSR and PKCS12 with disposable keys
+        run: python3 -I scripts/ci/apple-lab.py
+      - name: Build native agent and validate the PKG payload
+        env:
+          AGENT_FORMAT: pkg
+          LZMA_API_STATIC: '1'
+        run: |
+          set -euo pipefail
+          bash scripts/package-rust-agent-unix.sh
+          scratch="$(mktemp -d "$RUNNER_TEMP/agent.XXXXXXXX")"
+          RUNNER_TEMP="$scratch" python3 -I scripts/ci/apple-package.py stage agent
+      - name: Build native desktop and validate the DMG inputs
+        run: |
+          set -euo pipefail
+          bash scripts/ci/build-native-dmg.sh
+          python3 -I scripts/ci/apple-package.py stage desktop

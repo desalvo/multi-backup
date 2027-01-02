@@ -1,5 +1,9 @@
 # Multi Backup r218 — remote iOS, iPadOS and Android clients (preview)
 
+## Xcode 27 verification
+
+The ci/xcode-27 branch builds the iOS simulator app and device archives for iPhone, iPad and native macOS 13+ on Intel and Apple Silicon. Generate the asset catalog using `xcrun swift mobile/ios/icons.swift` before XcodeGen. The local ad hoc Mac signature is for sandbox verification only. The console uses an ephemeral WebKit session. Log out on the server before switching. Physical device tests and TestFlight distribution are pending. The Mac console does not install system agents.
+
 The mobile applications are **remote server frontends**, not on-device backup agents. They display the existing Rust server web console at `/`, using the same HTTPS session cookies, login, CSRF protection and server-side APIs. Backup data, age private keys, vault and plugins remain on the server.
 
 iPhone and iPad share one native **SwiftUI + WKWebView** universal app (iOS/iPadOS 16+). Android 8+ (API 26+) uses a native Java Activity with the system Android WebView. They provide HTTPS server-origin setup and mobile/tablet responsive navigation. Plain HTTP, embedded credentials, TLS errors and mixed active content are rejected.

@@ -1,5 +1,9 @@
 # Multi Backup r218 — client remoti iOS, iPadOS e Android (anteprima)
 
+## Verifica con Xcode 27
+
+La CI del ramo ci/xcode-27 genera il progetto dopo aver preparato le icone con `xcrun swift mobile/ios/icons.swift`. Compila il simulatore e crea due archivi, uno per iPhone e iPad e uno per Mac Intel e Apple Silicon da macOS 13. La firma locale ad hoc serve a verificare la sandbox e le connessioni in uscita. Le build restano in Actions per il collaudo. Nessun caricamento su TestFlight. L’app Mac è una console del server e non installa agenti. Prima di cambiare server eseguire il logout. La sessione WebKit è temporanea. La verifica su dispositivi fisici è ancora aperta.
+
 **Sviluppo separato dalla RC r217.** I client mobili NON costituiscono un backup engine mobile: sono app native leggere, frontend del server Rust tramite la medesima console web `/`, con stessa autenticazione web, sessione e controlli CSRF. Tutti i backup, restore, plugin, agenti e vault rimangono esclusivamente sul server. La GUI server è responsive, con selettore di sezione e comandi touch su smartphone e tablet.
 
 ## Piattaforme, build, firma
@@ -41,6 +45,7 @@ gradle -p mobile/android --no-daemon :app:assembleRelease
 iOS / iPadOS (macOS con Xcode e XcodeGen):
 
 ```sh
+xcrun swift mobile/ios/icons.swift
 xcodegen generate --spec mobile/ios/project.yml
 xcodebuild -project mobile/ios/MultiBackupMobile.xcodeproj -scheme MultiBackupMobile \
   -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \

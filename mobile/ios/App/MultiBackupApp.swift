@@ -1,12 +1,26 @@
 import SwiftUI
 import WebKit
+#if os(macOS)
+import AppKit
+typealias ConsoleRepresentable = NSViewRepresentable
+#else
+import UIKit
+typealias ConsoleRepresentable = UIViewRepresentable
+#endif
 
 @main
 struct MultiBackupApp: App {
     var body: some Scene {
+        #if os(macOS)
+        Window("Multi Backup", id: "console") {
+            ServerConsoleView().frame(minWidth: 560, minHeight: 420)
+        }
+        .defaultSize(width: 1080, height: 740)
+        #else
         WindowGroup {
             ServerConsoleView()
         }
+        #endif
     }
 }
 
@@ -20,25 +34,29 @@ struct ServerConsoleView: View {
               url.scheme?.lowercased() == "https",
               let host = url.host, !host.isEmpty,
               url.user == nil, url.password == nil,
+              (1...65535).contains(url.port ?? 443), !host.contains("%"),
+              url.percentEncodedHost?.contains("%") == false,
               url.query == nil, url.fragment == nil,
               url.path.isEmpty || url.path == "/" else { return nil }
         var canonical = URLComponents()
         canonical.scheme = "https"
         canonical.host = host.lowercased()
-        canonical.port = url.port
+        canonical.port = url.port == 443 ? nil : url.port
         return canonical.url?.absoluteString
     }
 
     var body: some View {
         NavigationStack {
             Group {
-                if origin.isEmpty {
+                if origin.isEmpty || canonicalOrigin(origin) != origin {
                     Form {
                         Section("Connessione al server") {
                             TextField("https://backup.example.org", text: $entered)
+                                #if os(iOS)
                                 .keyboardType(.URL)
                                 .textContentType(.URL)
                                 .textInputAutocapitalization(.never)
+                                #endif
                                 .autocorrectionDisabled()
                                 .accessibilityLabel("Indirizzo HTTPS server")
                             Button("Connetti") {
@@ -51,7 +69,7 @@ struct ServerConsoleView: View {
                             }
                         }
                         Section {
-                            Text("Le operazioni di backup avvengono sul server. Questa app visualizza la stessa console web, adattata a iPhone e iPad.")
+                            Text("Le operazioni di backup avvengono sul server. Questa app visualizza la stessa console web, adattata a Mac, iPhone e iPad.")
                                 .foregroundStyle(.secondary)
                         }
                         if !validationError.isEmpty {
@@ -60,21 +78,21 @@ struct ServerConsoleView: View {
                             }
                         }
                     }
+                    .formStyle(.grouped)
                 } else {
                     RemoteServerWebView(origin: origin)
                         .id(origin)
                 }
             }
             .navigationTitle("Multi Backup")
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 if !origin.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .primaryAction) {
                         Button("Server") {
-                            WKWebsiteDataStore.default().removeData(
-                                ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
-                                modifiedSince: Date.distantPast
-                            ) { }
+                            entered = origin
                             origin = ""
                         }
                     }
@@ -84,29 +102,37 @@ struct ServerConsoleView: View {
     }
 }
 
-struct RemoteServerWebView: UIViewRepresentable {
+struct RemoteServerWebView: ConsoleRepresentable {
     let origin: String
 
     func makeCoordinator() -> Coordinator {
         Coordinator(origin: origin)
     }
 
-    func makeUIView(context: Context) -> WKWebView {
+    #if os(macOS)
+    func makeNSView(context: Context) -> WKWebView { makeWebView(context.coordinator) }
+    func updateNSView(_ webView: WKWebView, context: Context) { }
+    #else
+    func makeUIView(context: Context) -> WKWebView { makeWebView(context.coordinator) }
+    func updateUIView(_ webView: WKWebView, context: Context) { }
+    #endif
+
+    private func makeWebView(_ delegate: Coordinator) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
+        config.websiteDataStore = .nonPersistent()
         let webView = WKWebView(frame: .zero, configuration: config)
-        webView.navigationDelegate = context.coordinator
+        webView.navigationDelegate = delegate
         webView.allowsBackForwardNavigationGestures = true
+        #if os(iOS)
         webView.scrollView.contentInsetAdjustmentBehavior = .automatic
+        #endif
         if let url = URL(string: origin + "/") {
             webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
         }
         return webView
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) { }
-
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
         private let origin: URLComponents
 
         init(origin: String) {
@@ -120,22 +146,30 @@ struct RemoteServerWebView: UIViewRepresentable {
                 decisionHandler(.cancel)
                 return
             }
-            if target.scheme == "about" {
+            if target.absoluteString == "about:blank" {
                 decisionHandler(.allow)
                 return
             }
             guard let components = URLComponents(url: target, resolvingAgainstBaseURL: false),
-                  components.scheme?.lowercased() == "https" else {
+                  components.scheme?.lowercased() == "https",
+                  components.user == nil, components.password == nil,
+                  let destination = components.host, !destination.isEmpty,
+                  components.percentEncodedHost?.contains("%") == false,
+                  (1...65535).contains(components.port ?? 443) else {
                 decisionHandler(.cancel)
                 return
             }
-            if components.host?.lowercased() == origin.host?.lowercased() &&
-                components.port == origin.port {
+            if destination.lowercased() == origin.host?.lowercased() &&
+                (components.port ?? 443) == (origin.port ?? 443) {
                 decisionHandler(.allow)
             } else {
                 // Only deliberate external link clicks leave the authenticated WebView.
-                if action.navigationType == .linkActivated {
+                if action.navigationType == .linkActivated && action.sourceFrame.isMainFrame {
+                    #if os(macOS)
+                    NSWorkspace.shared.open(target)
+                    #else
                     UIApplication.shared.open(target)
+                    #endif
                 }
                 decisionHandler(.cancel)
             }

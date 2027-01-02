@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "MB-16 sul ramo ci/xcode-27. Configurazione degli host di prova e separazione della console dal catalogo.",
+      "rationale": "Il job nativo controlla la CPU prima delle prove locali di pacchettizzazione. Il controllo Apple Silicon ferma le build se la versione di Xcode o degli SDK diverge dalla serie 27. I test su Intel sono separati. Ho ripetuto i rifiuti simulati di architettura, piattaforma e versione errate. La console Mac richiede sandbox e sola rete in uscita. Le regole del laboratorio continuano a limitare PostgreSQL ai pod API e il codice richiede repliche distinte in TLS che abbiano applicato il WAL. Le prove Python di isolamento sono passate.",
+      "required": "Registrare le versioni effettive su entrambi i Mac. Verificare su nodi autorizzati le regole del CNI, il servizio database con utenza dedicata e il comportamento durante la perdita di una replica. Il controllo degli SDK si applica ai job che lo invocano esplicitamente.",
+      "evidence": [
+        ".github/scripts/check-xcode-27.sh",
+        ".github/workflows/xcode-27-preview.yml",
+        ".github/workflows/ci.yml",
+        "tests/test_xcode_27.py",
+        "mobile/ios/Mac/Console.entitlements",
+        "deploy/replica-network.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "tests/test_db_network_isolation_r081.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "MB-16. Accesso ai job, agli ambienti e ai servizi nei percorsi di anteprima Apple.",
+      "rationale": "Le due CI di anteprima richiedono sola lettura dei contenuti, disabilitano la conservazione delle credenziali Git e non collegano ambienti di firma. La prova desktop usa la sola fase stage. Il percorso Developer ID è riservato al ramo di sviluppo e controlla titolare, operazione e tentativo. Ho verificato il rifiuto delle richieste non ammesse. Il profilo Helm del lettore isolato richiede un gateway identificato da namespace e pod, impedisce servizi delegati e vieta le uscite. Le prove delle regole delle repliche sono passate.",
+      "required": "Controllare permessi e protezioni su GitHub prima di abilitare l’uso di credenziali. Verificare eventuali altre regole additive e limitare i privilegi di modifica delle etichette nel cluster.",
+      "evidence": [
+        ".github/workflows/xcode-27-preview.yml",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "tests/test_apple_signing.py",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "tests/test_replica_network.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "MB-16. Integrità degli archivi di prova e separazione delle identità di distribuzione.",
+      "rationale": "Gli archivi includono lo SHA del sorgente e vengono controllati per identità, piattaforma, versione e architetture. Il processo verifica che il prodotto iOS sia senza firma. La firma ad hoc del Mac serve al controllo della sandbox. Con un archivio simulato ho verificato il rifiuto di un link simbolico e di una facoltà aggiuntiva di ascolto. Entrambe le chiamate Python a codesign escludono le variabili fittizie di autenticazione dalla copia dell’ambiente. Ho rieseguito i test di firma Apple, delle ricevute e degli inventari. Nessuna modifica alla verifica di revoca o di versione del catalogo. I risultati della proposta separata restano storici.",
+      "required": "Verificare su Xcode i prodotti reali e registrare la versione di XcodeGen, che il job può installare da Homebrew. Prima di ogni distribuzione occorrono le verifiche di provenienza, revoca e firma specifiche del canale. Lo SHA incluso nello ZIP non attesta da solo l’autore.",
+      "evidence": [
+        "mobile/ios/archive.py",
+        "mobile/ios/archive.sh",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "tests/test_mobile_console.py",
+        "rust/src/plugin_catalog.rs",
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_signing.py",
+        "tests/test_verify_lab_pair.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "MB-16. Rischi tra operatore, client WebKit, server, replica e sistema di compilazione.",
+      "rationale": "L’invio delle credenziali a un’origine contraffatta ha impatto elevato. Il client richiede HTTPS, esclude credenziali incorporate e limita la navigazione interna per nome e porta. Un collegamento esterno richiede un clic dal documento principale e passa al browser. Il server fidato deve mantenere la propria politica dei contenuti. La sostituzione del prodotto o dell’SDK è contrastata dai controlli sugli archivi e dalle prove negative su identificativo, famiglia del dispositivo, build e versione. Le modifiche non cambiano la gestione delle minoranze nel cluster o il controllo di replay. Il precedente fallimento Linux resta fuori dalla prova Apple e impedisce la firma di quella revisione.",
+      "required": "Provare su client nativi i reindirizzamenti, le risorse secondarie, il cambio di origine e gli errori TLS. Il filtro di navigazione non costituisce un filtro generale di rete. Rieseguire le prove di partizione e di recupero e verificare separatamente il guasto Linux prima della firma.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/ios/archive.py",
+        "tests/test_mobile_console.py",
+        "tests/test_xcode_27.py",
+        "rust/src/cluster_control.rs",
+        "rust-server/src/cluster_durability.rs",
+        "rust/tests/dynamic_plugins.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "MB-16. Dati di sessione della console Apple e durata delle copie di collaudo.",
+      "rationale": "La preferenza memorizza l’origine HTTPS, che può identificare l’organizzazione. Il manifest dichiara UserDefaults e assenza di tracciamento. WebKit usa un archivio non persistente e il cambio del server azzera la preferenza e sostituisce la vista. Il server imposta no-store e limita moduli, script e connessioni alla stessa origine. Le copie degli archivi sono configurate per sette giorni, i prodotti di simulazione e prova per quattordici. Il ramo non carica dati su TestFlight. Restano separati i diritti amministrativi del cluster, la titolarità dei dati e la protezione degli archivi.",
+      "required": "Verificare sul dispositivo la chiusura della sessione lato server, il logout prima del cambio e il mancato riuso dei cookie. Valutare accessi a log, simboli e copie temporanee prima della distribuzione. La durata degli artefatti non governa i log GitHub o i dati conservati dal server.",
+      "evidence": [
+        "mobile/ios/App/PrivacyInfo.xcprivacy",
+        "mobile/ios/App/MultiBackupApp.swift",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "rust-server/src/main.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "PRIVACY.md"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: macos-15, arch: arm64, digest: a61a96d817578faa0167d186ea8785fce100043d964632095d590bdd2e15093f}
+          - {runner: xcode-27, arch: arm64, digest: a61a96d817578faa0167d186ea8785fce100043d964632095d590bdd2e15093f}
           - {runner: macos-15-intel, arch: x86_64, digest: f930473889865a21522d51fdced597dce9f342a80632d8bc906d85ad8922b064}
     steps:
       - uses: actions/checkout@v4

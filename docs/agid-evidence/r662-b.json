@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "5d83db2240b16416af2e58494ac18746c7f9b4903589bcf3b5ac171be78825ab",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Validazione dell’origine HTTPS e degli ingressi di compilazione su ci/xcode-27.",
+      "rationale": "Per 6.1 la console ricontrolla anche il valore salvato e limita la porta a 1–65535. Respinge credenziali incorporate, host codificati con percentuale, query, frammenti e percorsi diversi dalla radice. Per 6.1.6 e 7.5 il verificatore usa prodotti predefiniti e comandi senza shell. Nelle 102 prove Python ripetute con le dipendenze del progetto rientrano i rifiuti per piattaforma, SDK, versione e identità errati. Per 6.1.3, 7.5.9 e 6.1.7 ho rieseguito i controlli libvirt su entità e DTD e quelli sui parametri ammessi nelle query Proxmox.",
+      "required": "Ripetere il controllo sui prodotti reali di Xcode e verificare la normalizzazione ai limiti delle porte sul dispositivo.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/ios/archive.py",
+        "tests/test_mobile_console.py",
+        "tests/test_ha_proxmox_vm.py",
+        "tests/test_libvirt_xml_security.py",
+        "rust/src/archive.rs"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Sessione WebKit di iOS, iPadOS e macOS nel ramo di verifica Apple.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 l’app accetta navigazioni HTTPS interne confrontando host e porta effettiva. Un collegamento esterno richiede un gesto esplicito nella cornice principale e viene aperto fuori dalla console. Il server impone form-action e connect-src sulla propria origine e mantiene il controllo dei privilegi. Per 6.2 e 6.2.1.3 WebKit usa dati effimeri. Ho controllato il rifiuto di scrittura del lettore e la prova di logout su repliche, oltre a rieseguire la prova locale di revoca di un amministratore di sito. La proposta precedente B-02 riguarda Android. Su questo ramo la sua compilazione è esclusa e il codice Android è invariato.",
+      "required": "Il giudizio non estende le autorizzazioni ad Android. Riesaminare il filtro POST sulla sua sorgente dedicata. Provare cambio server, reindirizzamenti e logout sui dispositivi e completare la prova con PostgreSQL.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/App/MultiBackupApp.swift",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "rust-server/src/main.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Minimo privilegio dei processi di verifica Apple e separazione della firma.",
+      "rationale": "Per 5.2.3 e 5.7 il ramo di prova usa accesso in lettura, checkout senza persistenza delle credenziali e nessun ambiente di firma. Per 5.8, 5.8.1 e 6.3.4 ho riprodotto il caso B-03 della proposta con un archivio fittizio e variabili GitHub e Apple di prova. Ora entrambe le chiamate a codesign usano solo PATH, HOME, LANG e TMPDIR se disponibili. Il test esclude l’eredità dei valori fittizi. Il caricamento TestFlight è assente. Ho verificato la separazione fra gh e git nel profilo pubblico e ripetuto i rifiuti del deposito per collegamenti e permessi aperti.",
+      "required": "Riesaminare ogni futuro stadio con credenziali e la pulizia del portachiavi dopo interruzioni. Il risultato copre i due processi di verifica senza chiavi di distribuzione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/archive.py",
+        ".github/workflows/xcode-27-preview.yml",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        ".github/workflows/apple-signing.yml",
+        "tests/test_xcode_27.py",
+        "rust/src/vault.rs",
+        "rust/plugins/github/src/github_native.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "TLS e integrità nelle prove Apple senza distribuzione.",
+      "rationale": "Per 5.8, 6.3 e 6.3.1 nessuno dei due plist abilita il traffico arbitrario. La WebView mantiene la validazione di sistema e l’ingresso HTTPS. Per 5.8.6 il flusso controlla versione degli SDK, identificativo, prodotto e architetture e registra il commit. Ho rieseguito i controlli Apple sui vincoli di origine e tentativo e il test locale del protocollo agente su riuso della sequenza, data e metadati alterati. La firma locale ad hoc serve a verificare i permessi e non certifica l’editore.",
+      "required": "Controllare le catene TLS reali e la provenienza delle build native. Il file SOURCE_SHA da solo non consente di accettare un archivio scaricato.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/App/Info.plist",
+        "mobile/ios/Mac/Info.plist",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/ios/archive.sh",
+        ".github/scripts/check-xcode-27.sh",
+        "tests/test_apple_signing.py",
+        "rust/src/agent_protocol.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Prodotti locali di compilazione e conservazione delle destinazioni.",
+      "rationale": "Per 5.6 e 6.1 i due archivi sono creati in una directory del runner con aree di compilazione distinte. Per 6.4, 6.4.5 e 6.4.6 il verificatore richiede una sola applicazione per prodotto e rifiuta i collegamenti simbolici. Sul modello macOS ho verificato il rifiuto sia di un collegamento sia di un permesso supplementare. Ho ripetuto le prove locali di annullamento della copia e di rifiuto della destinazione comparsa prima della pubblicazione.",
+      "required": "Usare runner isolati. La verifica di un albero creato localmente non sostituisce la convalida di un archivio esterno. Verificare anche la pulizia dopo annullamento su macOS.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/archive.sh",
+        "mobile/ios/archive.py",
+        "mobile/ios/Mac/Console.entitlements",
+        "tests/test_mobile_console.py",
+        "rust/src/agent_protocol/copy.rs",
+        "rust/src/archive.rs",
+        "tests/test_windows_unix.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Dati locali e diagnostica della console di anteprima.",
+      "rationale": "Per 5.4 e 5.4.4 ho controllato la separazione fra origine memorizzata e sessione effimera e le prove di audit del logout. Per 6.4 e 6.4.2 il messaggio locale di errore non ripete l’indirizzo inserito. La dichiarazione di riservatezza indica l’uso delle preferenze e disabilita il tracciamento. Per 6.6, 6.6.1 e 6.6.2 la procedura inserisce nel riepilogo versione e commit, separando gli archivi dalle sessioni. Ho rieseguito i test di esclusione del materiale riservato.",
+      "required": "Controllare sui dispositivi la transizione da una sessione a un’altra. Riesaminare registri di compilazione e contenuti degli artefatti reali prima di condividerli.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/ios/App/PrivacyInfo.xcprivacy",
+        "mobile/ios/archive.sh",
+        "tests/test_confidential_artifacts.py",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust-server/src/monitoring.rs"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti della compilazione Apple e verifica di regressione del nucleo.",
+      "rationale": "Per 5.5 e 5.3.5 le prove rifiutano CPU e SDK incongruenti, incluso il simulatore. Per 6.5 e 6.5.5 il controllo dei numeri di esecuzione e tentativo precede il calcolo della versione. Le dimensioni delle icone derivano da costanti e il generatore richiede un’immagine 1024 per 1024. Per 6.4 e 6.4.4 i job hanno scadenze esplicite. Sul binario locale esistente del nucleo invariato ho rieseguito le prove del limite delle ricevute, dell’output e dell’interruzione di un processo inattivo in parallelo.",
+      "required": "Confermare le compilazioni native e la durata dei job. Il precedente errore Linux relativo al canale del worker richiede correzione e verifica sul ramo dedicato.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        ".github/scripts/check-xcode-27.sh",
+        ".github/workflows/xcode-27-preview.yml",
+        "mobile/ios/archive.py",
+        "mobile/ios/icons.swift",
+        "tests/test_xcode_27.py",
+        "tests/test_mobile_console.py",
+        "rust/src/dynamic_task.rs",
+        "rust/src/operation_timeout.rs",
+        "rust/src/dynamic_plugins.rs"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Confine tra console remota e operazioni di backup e ripristino.",
+      "rationale": "Per 5.1 e 5.2.6 il client mantiene l’esecuzione sul server e la configurazione macOS abilita solo sandbox e rete in uscita. Per 6.1 e 5.8.6 ho verificato i vincoli sui percorsi e l’integrità della copia. Per 6.3, 6.4 e 6.4.5 fra le nove prove selezionate del nucleo locale sono passati il rifiuto di sostituzione di una directory concorrente, la gestione dell’annullamento e la revoca di accesso. Ho rieseguito anche le prove Python sui rapporti di ripristino. Nessun nuovo ruolo di fornitore è coinvolto.",
+      "required": "Eseguire il ripristino completo su una destinazione nuova nella CI integrata. L’accettazione interna per questo ramo non promuove ruoli né autorizza una distribuzione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "mobile/ios/Mac/Console.entitlements",
+        "mobile/ios/App/MultiBackupApp.swift",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol/copy.rs",
+        "rust/src/cluster_access.rs",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_verify_lab_pair.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

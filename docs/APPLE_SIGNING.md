@@ -2,6 +2,12 @@
 
 [GitHub Actions](https://github.com/desalvo/multi-backup/actions/workflows/apple-signing.yml) · [Environments](https://github.com/desalvo/multi-backup/settings/environments) · [Actions variables](https://github.com/desalvo/multi-backup/settings/variables/actions) · [Apple certificates](https://developer.apple.com/account/resources/certificates/list) · [Team](https://developer.apple.com/account) · [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api)
 
+## Xcode 27 · ci/xcode-27
+
+The desktop preview uses Apple Silicon for Xcode 27 and separate Intel runners. Its checks use disposable keys or unsigned builds. It cannot request a production signature. Keep the existing owner-approved workflow for the qualified source. An iOS archive for TestFlight requires Apple Distribution and an app-specific provisioning profile.
+
+Sul ramo di prova Xcode 27 gira su Apple Silicon. Le prove Intel restano native. Le verifiche usano chiavi temporanee o build senza firma. La firma Developer ID resta riservata al ramo di sviluppo qualificato. Il client universale per TestFlight richiede Apple Distribution e un profilo per l’app.
+
 ## Italiano · Procedura da iPhone
 
 Usa Safari, se necessario nella versione desktop. Usa solo il repository `desalvo/multi-backup` e la voce **Apple Developer ID** di GitHub Actions. La prima esecuzione registra l’ambiente vuoto. Nessuna chiave viene generata al push. GitHub può creare automaticamente un ambiente vuoto, mentre il proprietario deve configurare le protezioni prima di aggiungere credenziali.

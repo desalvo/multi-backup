@@ -1,9 +1,12 @@
-name: Multi Backup r218 - optional unsigned iOS iPadOS Android remote clients
+name: Multi Backup console - Xcode 27 and unsigned clients
 on:
   push:
-    branches: ["feature/r218-mobile-clients"]
+    branches: ["feature/r218-mobile-clients", "ci/xcode-27"]
     paths:
       - "mobile/**"
+      - "assets/icon-*.png"
+      - "tests/test_mobile_console.py"
+      - ".github/scripts/check-xcode-27.sh"
       - "rust-server/public/**"
       - ".github/workflows/mobile-unsigned-preview.yml"
       - "tests/test_mobile_source_r218.py"
@@ -19,16 +22,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Verify mobile HTTPS, source contracts and RC isolation
-        run: python3 -m unittest discover -s tests -p test_mobile_source_r218.py -v
+        run: python3 -m unittest discover -s tests -p "test_mobile*.py" -v
 
   android-unsigned:
+    if: github.ref != 'refs/heads/ci/xcode-27'
     runs-on: ubuntu-24.04
     needs: mobile-contract
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -69,7 +77,7 @@ jobs:
           cp "$apk" mobile-artifacts/multi-backup-r218-android-unsigned.apk
           printf '%s\n' "$GITHUB_SHA" > mobile-artifacts/SOURCE_SHA
           (cd mobile-artifacts && sha256sum *.apk > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: multi-backup-r218-android-unsigned
           path: mobile-artifacts/
@@ -77,23 +85,24 @@ jobs:
           if-no-files-found: error
 
   ios-ipados-unsigned:
-    runs-on: macos-15
+    runs-on: xcode-27
     needs: mobile-contract
     timeout-minutes: 65
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the Mac, iOS and Simulator SDKs
+        run: bash .github/scripts/check-xcode-27.sh macosx iphoneos iphonesimulator
       - name: Generate genuine native iPhone/iPad Xcode project
         run: |
           set -euo pipefail
-          brew install xcodegen
+          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
           xcodegen version
+          xcrun swift mobile/ios/icons.swift
           xcodegen generate --spec mobile/ios/project.yml
-      - name: Compile unsigned iPhone/iPad device .app
-        run: |
-          set -euo pipefail
-          xcodebuild -project mobile/ios/MultiBackupMobile.xcodeproj -scheme MultiBackupMobile \
-            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/mb-device" CODE_SIGNING_ALLOWED=NO build
+      - name: Archive iPhone, iPad and native sandboxed Mac console
+        run: bash mobile/ios/archive.sh
       - name: Compile unsigned iOS/iPadOS Simulator .app
         run: |
           set -euo pipefail
@@ -103,10 +112,13 @@ jobs:
       - name: Validate real unsigned app bundles and package source-bound artifacts
         run: |
           set -euo pipefail
-          app="$RUNNER_TEMP/mb-device/Build/Products/Release-iphoneos/MultiBackupMobile.app"
+          app="$RUNNER_TEMP/console/ios.xcarchive/Products/Applications/MultiBackupMobile.app"
           sim="$RUNNER_TEMP/mb-simulator/Build/Products/Release-iphonesimulator/MultiBackupMobile.app"
           test -s "$app/MultiBackupMobile"
           test -s "$sim/MultiBackupMobile"
+          [[ "$(plutil -extract DTSDKName raw "$app/Info.plist")" =~ ^iphoneos27([.][0-9]+){0,2}$ ]]
+          [[ "$(plutil -extract DTSDKName raw "$sim/Info.plist")" =~ ^iphonesimulator27([.][0-9]+){0,2}$ ]]
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = eu.desalvo.multibackup.mobile
           if codesign -dv "$app" >/dev/null 2>&1; then
             echo "Rejected: device build was signed" >&2
             exit 1
@@ -119,9 +131,15 @@ jobs:
             mobile-artifacts/multi-backup-r218-ios-ipados-simulator.zip
           printf '%s\n' "$GITHUB_SHA" > mobile-artifacts/SOURCE_SHA
           (cd mobile-artifacts && shasum -a 256 *.ipa *.zip > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: multi-backup-r218-ios-ipados-unsigned
           path: mobile-artifacts/
           retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: console-archives-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/console/console.zip
+          retention-days: 7
           if-no-files-found: error

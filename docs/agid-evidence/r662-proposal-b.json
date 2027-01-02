@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "b986bee06f71253dc0d2e98d409fbca18c5810ee62365df3c0051fc77f4374ae",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Ingresso dei profili dei client r662 e acquisizione degli archivi dal flusso di anteprima.",
+      "rationale": "Per 6.1 le configurazioni esaminate ammettono origini HTTPS prive di credenziali, query, frammento e percorsi applicativi. Per 6.1.6 e 7.5 il controllo Python dei membri ZIP limita le radici, respinge percorsi assoluti, risalite, separatori estranei, collegamenti e duplicati anche con maiuscole diverse. Le prove locali sui metadati respingono anche un artefatto scaduto, dimensioni errate e provenienza discordante. Per 6.1.3 e 7.5.9 ho rieseguito i test contro DTD ed entità esterne. Per 6.1.7 le prove Proxmox separano il parametro dalle query ammesse e rifiutano altre istruzioni prima di SSH.",
+      "required": "Ripetere la verifica sui due archivi reali dell’esatto commit. La validazione iniziale dell’origine lascia aperto il controllo delle richieste successive segnalato in B-02.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "tests/test_mobile_console.py",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "mobile/ios/testflight.py",
+        "mobile/ios/archive.py",
+        "tests/test_libvirt_xml_security.py",
+        "tests/test_ha_proxmox_vm.py",
+        "rust/src/archive.rs"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "WITHHOLD",
+      "scope": "Separazione delle origini e delle sessioni dei client, autorizzazione del caricamento interno.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 la WebView Android decide la destinazione in shouldOverrideUrlLoading. La documentazione di WebViewClient esclude esplicitamente le richieste POST da tale callback. Il controllo esaminato non garantisce quindi l’isolamento per un modulo inviato a un’altra origine. La pulizia locale e l’indicazione di uscire sul server prima di cambiare profilo non coprono questa lacuna. Per 6.2 e 6.2.1.3 ho verificato la separazione fra siti, il divieto di scrittura per il lettore e la prova prevista di revoca tra repliche. Il flusso TestFlight distingue il primo tentativo dalla richiesta successiva legata a titolare, ramo e artefatto.",
+      "required": "Filtrare le richieste di rete Android anche per POST e risorse secondarie mediante shouldInterceptRequest o controllo equivalente. Conservare l’apertura esplicita nel browser per i collegamenti esterni ammessi. Aggiungere prove per origini diverse e quella autorizzata, quindi verificare moduli, reindirizzamenti e cambio profilo su dispositivo. La revoca fra repliche resta da eseguire su PostgreSQL.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "tests/test_mobile_console.py",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/README.md",
+        ".github/workflows/mobile-testflight.yml",
+        "mobile/ios/testflight.py",
+        "rust-server/src/security.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "WITHHOLD",
+      "scope": "Separazione delle credenziali tra GitHub, verifica locale di firma e caricamento per TestFlight.",
+      "rationale": "Per 5.7, 5.8, 5.2.3 e 5.8.1 il percorso di caricamento rimuove la chiave privata App Store Connect dall’ambiente e limita le variabili passate a xcodebuild. Per 6.3.4 restano due processi codesign di archive.py che ereditano GH_TOKEN senza averne bisogno. Una simulazione con un valore fittizio ha confermato l’eredità sia per la verifica sia per la lettura delle autorizzazioni macOS. Questa è una carenza nella separazione dei privilegi. La prova non indica divulgazione effettiva di un segreto. Ho riesaminato anche la separazione delle credenziali del deposito e l’accesso pubblico del modulo GitHub.",
+      "required": "Passare un ambiente minimo esplicito a entrambe le chiamate codesign. Provare con valori fittizi che token GitHub e credenziali Apple restino fuori dai processi di verifica, mantenendo il controllo di firma e autorizzazioni. Riesaminare il nuovo digest prima di abilitare il flusso.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "tests/test_mobile_console.py",
+        "mobile/ios/archive.py",
+        "mobile/ios/testflight.py",
+        ".github/workflows/mobile-testflight.yml",
+        "rust/plugins/github/src/github_native.rs",
+        "rust/src/vault.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Trasporto HTTPS e legame tra artefatto, sorgente e tentativo autorizzato nel percorso di prova interno.",
+      "rationale": "Per 5.8 e 5.8.6 Android disabilita il traffico misto e annulla gli errori TLS. Il profilo Apple esaminato mantiene le restrizioni di trasporto. Per 6.3 e 6.3.1 la verifica confronta l’impronta dell’artefatto con quella ottenuta da GitHub e richiede SOURCE_SHA coerente. L’ammissione viene ricontrollata per ogni piattaforma richiesta. Ho provato localmente il rifiuto di sostituzioni di esecuzione, identificativo, nome, impronta e commit. Nel registro degli agenti resta la verifica prima dell’aggiornamento della sequenza.",
+      "required": "Verificare il rifiuto dei certificati non attendibili sui client nativi e la provenienza dell’archivio reale. Il riscontro locale non autorizza il riuso della richiesta né la firma. Restano necessari i test di piattaforma e delle identità reali sui canali previsti.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "tests/test_mobile_console.py",
+        "mobile/android/app/src/main/AndroidManifest.xml",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "mobile/ios/App/Info.plist",
+        "mobile/ios/Mac/Info.plist",
+        "mobile/ios/testflight.py",
+        "rust-server/src/agent_registry.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Isolamento dei file temporanei e delle destinazioni durante la preparazione e la verifica.",
+      "rationale": "Per 5.6 e 6.1 la procedura esamina i membri ZIP e respinge i collegamenti prima di estrarre i dati. Per 6.4, 6.4.5 e 6.4.6 la prova locale con materiale fittizio copre la creazione esclusiva della chiave temporanea con modo 0600 e la pulizia anche dopo un timeout simulato. Il controllo delle autorizzazioni macOS accetta la configurazione isolata attesa e respinge autorizzazioni mancanti. Le prove selezionate del nucleo confermano il rifiuto degli alias di copia e la tutela di destinazioni create in concorrenza.",
+      "required": "Verificare permessi e pulizia sul runner macOS anche in caso di interruzione. Mantenere separati archivio, credenziali temporanee e destinazioni di recupero. Correggere separatamente il passaggio delle variabili indicato in B-03.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "tests/test_mobile_console.py",
+        "mobile/ios/testflight.py",
+        "mobile/ios/archive.py",
+        "mobile/ios/Mac/Console.entitlements",
+        "rust/src/agent_protocol/copy.rs",
+        "rust/src/archive.rs",
+        "tests/test_windows_unix.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Dati locali dei profili, dichiarazioni di riservatezza e diagnostica della procedura interna.",
+      "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 il profilo memorizza l’origine e distingue i dati della sessione Web. Il client Apple usa un archivio Web effimero e dichiara l’uso delle preferenze con CA92.1. Android prevede la pulizia dei dati Web. Per 6.6, 6.6.1 e 6.6.2 la procedura di caricamento cattura la diagnostica dei processi e restituisce errori controllati. Ho rieseguito i test sugli artefatti riservati. Le prove con dati fittizi non attestano tutti i percorsi diagnostici di un caricamento reale.",
+      "required": "Controllare log, riepiloghi e archivi della prima esecuzione autorizzata e verificare sul dispositivo che uscita e cambio origine eliminino i dati previsti. Tenere separata la verifica di minimizzazione dell’ambiente richiesta in B-03.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "tests/test_mobile_console.py",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "mobile/ios/App/PrivacyInfo.xcprivacy",
+        "mobile/ios/testflight.py",
+        "tests/test_confidential_artifacts.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Vincoli numerici, risorse degli archivi e controlli preliminari della toolchain Xcode 27.",
+      "rationale": "Per 5.5 e 5.3.5 lo script esamina architettura, SDK e simulatore e i test della selezione Xcode passano localmente. Per 6.5 e 6.5.5 il numero di esecuzione è limitato a 1–9337 e il tentativo a 1–99 prima di comporre la versione. Per 6.4 e 6.4.4 la procedura controlla dimensione dichiarata e ricevuta, limite di 256 MiB, numero di voci e somma delle dimensioni estratte. Sono previsti timeout separati per acquisizione e caricamento. La raccolta dell’output di gh precede il controllo finale della lunghezza e presuppone il servizio atteso. Ho ricontrollato i limiti dei messaggi dei moduli dinamici e le scadenze delle operazioni.",
+      "required": "Misurare le dimensioni effettive e verificare i limiti sul runner Apple. L’esito locale non risolve il precedente errore Linux relativo al worker dinamico e non qualifica l’intera CI.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "tests/test_mobile_console.py",
+        ".github/scripts/check-xcode-27.sh",
+        ".github/workflows/xcode-27-preview.yml",
+        "tests/test_xcode_27.py",
+        "mobile/ios/archive.py",
+        "mobile/ios/testflight.py",
+        "rust/src/dynamic_task.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/operation_timeout.rs"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Protezione delle copie e dei ripristini nel perimetro dei client remoti e delle anteprime interne.",
+      "rationale": "Per 5.1, 5.2.6 e 5.8.6 i client usano il servizio esistente senza introdurre un motore di backup o ruoli aggiuntivi. La configurazione macOS richiede isolamento e rete in uscita, mentre l’anteprima Android conserva un identificativo distinto. Per 6.1, 6.3, 6.4 e 6.4.5 le prove locali selezionate coprono annullamento della copia, rifiuto della sovrascrittura di una destinazione concorrente e controlli di recupero nativo. Queste evidenze riguardano il perimetro interno r662 e lasciano sospesi i due rilievi B-02 e B-03.",
+      "required": "Richiedere una prova di backup e ripristino su destinazione separata prima di estendere il perimetro. Restano da verificare la CI completa, i client nativi e i fornitori reali. Nessuna autorizzazione a pubblicare, caricare su TestFlight o modificare le qualifiche dei fornitori.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "tests/test_mobile_console.py",
+        "mobile/ios/Mac/Console.entitlements",
+        "mobile/android/app/build.gradle",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "mobile/README.md",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol/copy.rs",
+        "tests/test_native_recovery_archive.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

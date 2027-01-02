@@ -913,5 +913,46 @@
       "scripts/ci/apple-lab.py",
       "tests/test_apple_signing.py"
     ]
+  },
+  {
+    "id": "MB-16",
+    "status": "in_progress",
+    "title": "Verify Xcode 27 on Apple Silicon and preserve existing platform checks.",
+    "evidence": [
+      ".github/workflows/apple-signing.yml",
+      ".github/workflows/build-native.yml",
+      ".github/workflows/ci.yml",
+      ".github/workflows/cluster-vault-native.yml",
+      ".github/workflows/desktop-dependency-migration-probe.yml",
+      ".github/workflows/mobile-unsigned-preview.yml",
+      ".github/workflows/native-ca-contract.yml",
+      ".github/workflows/native-installers-r216.yml",
+      ".github/workflows/native-installers-r217.yml",
+      ".github/workflows/plugin-diagnostics-r320.yml",
+      ".github/workflows/provider-completion-r249.yml",
+      ".github/workflows/r176-native-gui-field-smoke.yml",
+      ".github/workflows/r260-portability.yml",
+      ".github/workflows/release-notices-v1.yml",
+      ".github/workflows/xcode-27-preview.yml",
+      "docs/APPLE_SIGNING.md",
+      "mobile/ios/.gitignore",
+      "mobile/ios/App/Info.plist",
+      "mobile/ios/App/MultiBackupApp.swift",
+      "mobile/ios/App/PrivacyInfo.xcprivacy",
+      "mobile/ios/Mac/Console.entitlements",
+      "mobile/ios/Mac/Info.plist",
+      "mobile/ios/archive.py",
+      "mobile/ios/archive.sh",
+      "mobile/ios/icons.swift",
+      "mobile/ios/project.yml",
+      "tests/test_ci_cost_policy.py",
+      "tests/test_mobile_console.py",
+      "tests/test_mobile_source_r218.py",
+      "tests/test_module_schedule.py",
+      "tests/test_production_restart.py",
+      "tests/test_windows_helpers.py",
+      ".github/scripts/check-xcode-27.sh",
+      "tests/test_xcode_27.py"
+    ]
   }
 ]

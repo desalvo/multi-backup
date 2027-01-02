@@ -1,5 +1,15 @@
 # Security decisions for 0.1.0 / Decisioni di sicurezza per la 0.1.0
 
+## MB-16 · Xcode 27 · 2027-01-02
+
+r662 selects Xcode 27 on Apple Silicon with separate native Intel tests. Verify the SDK and the device, simulator and universal Mac console archives alongside the existing desktop and agent jobs. No upload to Apple or new signing environment in this checkpoint.
+
+La r662 verifica Xcode 27 e gli SDK su Apple Silicon mantenendo i test Intel. La CI include gli archivi della console per iPhone, iPad e Mac e le prove native del desktop e dell’agente. La console usa il server HTTPS. La firma TestFlight e gli APK di prova restano separati.
+
+The console accepts only an HTTPS server origin. An untrusted server or redirect may target the session or credentials. Keep verified TLS, remote server authorization and CSP, disallow embedded credentials and use a temporary website data store. The Mac app is limited to sandboxed outbound access. Protect the versioned SDK, target IDs and build outputs from substitution. Check the actual SDK, bundle, executable slices, sandbox entitlements and privacy manifest. Use an ad hoc Mac signature only to test entitlements. Archives confer no distribution trust.
+
+La prova copre solo i client Apple. Le verifiche sui dispositivi fisici e il consenso alla distribuzione restano separati. Le prime revisioni A, B, C e D conservano anche i rilievi sulla proposta più ampia. B-02 e B-03 riguardano il filtro POST Android e l’ambiente dei processi di firma. La proposta separata ha un filtro sulle richieste Android. In questo ramo i controlli codesign hanno un ambiente minimo e la CI degli archivi non accede alle chiavi.
+
 ## r661 · [Apple Developer ID](./APPLE_SIGNING.md)
 
 r661 checks the exact Developer ID Installer status, certificate chain and leaf fingerprint. A signing failure reports only the exception category and source locations. The first run explains how to sign with existing identities without reading secrets.

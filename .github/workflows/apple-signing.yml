@@ -121,7 +121,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {arch: arm64, runner: macos-26}
+          - {arch: arm64, runner: xcode-27}
           - {arch: x86_64, runner: macos-15-intel}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 155
@@ -131,6 +131,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Verify Xcode 27 on Apple Silicon
+        if: matrix.arch == 'arm64'
+        run: bash .github/scripts/check-xcode-27.sh macosx
       - name: Recheck source and retrieve only exact successful CI inputs
         env:
           APPLE_REQUEST: ${{ vars.APPLE_REQUEST }}

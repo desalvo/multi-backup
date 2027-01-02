@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "b986bee06f71253dc0d2e98d409fbca18c5810ee62365df3c0051fc77f4374ae",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "R662, ambiente di compilazione Xcode 27, isolamento dei client e delle prove, separazione dal server e dalla replica PostgreSQL.",
+      "rationale": "Ho verificato che il lavoro di compatibilità separi Apple Silicon e Intel e controlli l’architettura nativa prima di compilare. Il controllo per Apple Silicon respinge versioni diverse da Xcode 27 e SDK non ammessi. La console Mac richiede sandbox e solo la capacità di rete in uscita. L’archivio viene ricontrollato prima dell’esportazione. Il manifesto Android disabilita traffico in chiaro e backup del dispositivo. Restano invariati l’isolamento per pod e namespace, il vincolo TLS sui flussi di replica e la verifica della posizione del WAL. Sono passati i test locali di isolamento del database e le prove simulate di rifiuto di architetture e SDK errati.",
+      "required": "Verificare sui runner effettivi entrambi i target Mac e gli SDK 27, la firma e le autorizzazioni dopo l’esportazione, il funzionamento su dispositivi fisici e l’applicazione delle regole di rete. Il precedente errore Linux richiede una verifica separata.",
+      "evidence": [
+        "deploy/replica-network.yaml",
+        "rust-server/src/cluster_durability.rs",
+        ".github/scripts/check-xcode-27.sh",
+        ".github/workflows/xcode-27-preview.yml",
+        "tests/test_xcode_27.py",
+        "mobile/ios/Mac/Console.entitlements",
+        "mobile/ios/archive.py",
+        "mobile/android/app/src/main/AndroidManifest.xml"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "R662, separazione di Developer ID, compilazione della console e TestFlight interno. Accesso dei client al server e privilegi di rete.",
+      "rationale": "Ho controllato che la compatibilità Xcode sul ramo dedicato non usi segreti di produzione e che Developer ID rimanga sul ramo di sviluppo. Le istruzioni e l’eventuale registrazione del primo tentativo non ricevono permessi dal token GitHub. Solo il lavoro TestFlight protetto usa il segreto di App Store Connect. Richiede un nuovo tentativo legato al titolare, all’operazione e all’esecuzione, un unico ramo e un solo revisore. Ricontrolla sorgente e protezioni prima di ogni invio. L’esportazione usa un ambiente ristretto e un file temporaneo con permessi 0600. I test coprono anche la rimozione in caso di timeout. La rete del lettore isolato mantiene la selezione del gateway per namespace e pod e il divieto di uscita.",
+      "required": "Verificare MFA, accessi di scrittura, regola di ramo effettiva e disattivazione del bypass amministrativo. Limitare i privilegi della chiave di team che può riguardare altre app. Richiedere l’approvazione del titolare per il singolo invio e per qualunque modifica oltre il ramo autorizzato.",
+      "evidence": [
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        ".github/workflows/apple-signing.yml",
+        ".github/workflows/mobile-testflight.yml",
+        ".github/workflows/xcode-27-preview.yml",
+        "mobile/ios/testflight.py",
+        "tests/test_mobile_console.py",
+        "docs/MOBILE_CLIENTS_R218_EN.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "R662, provenienza degli archivi della console, identità dei pacchetti e separazione della distribuzione interna dalle firme pubbliche.",
+      "rationale": "La verifica lega il commit corrente all’esecuzione riuscita della console, all’identificativo e all’impronta SHA-256 dell’artefatto, al numero di build e alle piattaforme richieste. Ho rieseguito i test di sostituzione del contenuto e del sorgente, confinamento dei percorsi e verifica di versione e famiglia di dispositivi. La preparazione controlla le architetture e la firma locale Mac. Il percorso di esportazione richiede TestFlight interno e mantiene il numero di build. La variante Android di prova ha identificativo distinto, debug disabilitato e firma temporanea. La CI verifica separatamente l’APK privo di firma. Le prove locali esistenti di catalogo e aggiornamento hanno confermato revoca, rifiuto delle regressioni e recupero dopo attivazione fallita.",
+      "required": "Confermare le prove native e i risultati degli archivi per entrambe le piattaforme. Attendere l’autorizzazione del titolare e controllare poi l’elaborazione effettiva e il gruppo interno in App Store Connect. Per Developer ID restano richieste le CI complete sul ramo di sviluppo. La prova Android non autorizza distribuzione pubblica.",
+      "evidence": [
+        "rust/src/plugin_catalog.rs",
+        "rust/src/updater.rs",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "mobile/ios/archive.sh",
+        "mobile/ios/archive.py",
+        "mobile/ios/testflight.py",
+        "mobile/android/app/build.gradle",
+        "tests/test_mobile_console.py",
+        "docs/MOBILE_CLIENTS_R218_IT.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "R662, analisi dei rischi tra server, browser incorporato, runner, archivi e servizio di distribuzione Apple.",
+      "rationale": "La compromissione della chiave di team e la sostituzione di un archivio hanno impatto elevato per l’ampiezza delle autorizzazioni e dei destinatari potenziali. Il vincolo alla build approvata, la rilettura delle protezioni, i limiti sulle dimensioni e il rifiuto di percorsi esterni, duplicati e collegamenti riducono le possibilità di sostituzione. Resta il rischio di un esito parziale tra iOS e Mac. È possibile selezionare la sola piattaforma mancante. I client controllano l’origine HTTPS e continuano ad affidarsi al server per autorizzazioni e contenuti. Anche i test di partizione su tre, cinque e sette votanti, rifiuto di scritture obsolete e alterazione del disco cifrato sono rimasti positivi.",
+      "required": "Prima di riprovare un invio controllare lo stato Apple di ogni piattaforma. Se il runner o la chiave risultano compromessi sospendere l’accesso, revocare la chiave e rivalutare gli archivi. Provare su dispositivi effettivi cambio server, certificati errati, reindirizzamenti e richieste originate dal contenuto web.",
+      "evidence": [
+        "rust/src/cluster_control.rs",
+        "rust-server/src/cluster_durability.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "mobile/ios/testflight.py",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "tests/test_mobile_console.py"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "R662, preferenze locali, cookie e sessioni della console, dati temporanei di firma, conservazione e recupero.",
+      "rationale": "Il client conserva l’origine senza credenziali, percorso applicativo o query. Il manifesto della console Apple dichiara l’uso delle preferenze e nessun tracciamento. WebKit usa un archivio di navigazione non persistente. Android disattiva cookie di terze parti e accesso ai file e al cambio server chiede la cancellazione di cookie, memoria web e cache. La guida richiede l’uscita per revocare la sessione sul server. Il filtro Android delle navigazioni non intercetta i POST. Ho verificato la politica del server che limita moduli e connessioni alla propria origine. Gli archivi TestFlight sono conservati per sette giorni, le anteprime per quattordici. Ho rieseguito le prove di rettifica senza perdita della titolarità, conservazione WORM e rifiuto di cancellazioni in presenza di marcatori non validi.",
+      "required": "Provare accesso, uscita e mancato riuso della sessione sui dispositivi reali, anche dopo un’interruzione del cambio server. Usare soltanto server fidati. Verificare visibilità degli artefatti, log e simboli inviati ad Apple, gruppi abilitati e tempi di conservazione presso i fornitori.",
+      "evidence": [
+        "rust-server/src/main.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/archive_management.rs",
+        "rust/src/backup_policy.rs",
+        "mobile/ios/App/PrivacyInfo.xcprivacy",
+        "mobile/ios/App/MultiBackupApp.swift",
+        "mobile/android/app/src/main/java/eu/desalvo/multibackup/mobile/MainActivity.java",
+        "docs/MOBILE_CLIENTS_R218_EN.md",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "mobile/ios/testflight.py"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

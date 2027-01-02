@@ -37,7 +37,7 @@ class MobileContracts(unittest.TestCase):
         rc = self.read(".github/workflows/rc-preflight-r217.yml")
         self.assertIn("app-release-unsigned.apk", mobile)
         self.assertIn("CODE_SIGNING_ALLOWED=NO", mobile)
-        self.assertIn("upload-artifact@v4", mobile)
+        self.assertIn("upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", mobile)
         self.assertNotIn("mobile-unsigned-preview", rc)
         self.assertNotIn("mobile-contract", rc)
         self.assertNotIn("ios-ipados-unsigned", rc)
