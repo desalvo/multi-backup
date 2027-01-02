@@ -18,6 +18,8 @@ Scegli IT o EN in alto a destra oppure segui la lingua del dispositivo. La scelt
 
 Inserisci l’origine HTTPS, ad esempio `https://backup.example.org:8443`. Tocca **Connetti** o il tasto di invio della tastiera. Inserisci le credenziali esclusivamente nella console. Esci dall’account prima di cambiare server.
 
+Per verificare la grafica su un commit con `[welcome-check]`, controlla i risultati di iPhone, iPad e Android in Multi Backup console. Ogni dispositivo salva la propria schermata con lo SHA del sorgente. I simulatori usano la stessa app verificata. Queste prove non inviano build ad Apple.
+
 ## Dichiarazione Apple e invii precedenti
 
 Dalla r669 le console iOS, iPadOS e macOS dichiarano `ITSAppUsesNonExemptEncryption` come booleano falso. Usano HTTPS tramite WebKit di sistema. Il server cifra i backup. La CI legge il valore negli archivi e lo controlla di nuovo dopo l’estrazione. Riesamina la [documentazione Apple](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations) prima di aggiungere librerie o funzioni crittografiche al client.

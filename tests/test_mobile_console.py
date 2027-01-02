@@ -249,6 +249,72 @@ class Console(unittest.TestCase):
         self.assertIn("mobile/checks/welcome-android.sh", flow)
         self.assertNotIn("welcome-check", (ROOT / ".github/workflows/mobile-testflight.yml").read_text())
 
+    def test_isolated_welcome_install_for_each_family(self):
+        module = runpy.run_path(str(ROOT / "mobile/checks/welcome-ios.py"))
+        capture = module["capture"]
+        bundle = "eu.desalvo.multibackup.mobile"
+        for product in ("iPhone", "iPad"):
+            for timeout in (True, False):
+                calls = []
+                def fake(command, *args, **kwargs):
+                    calls.append(command)
+                    if command == "list":
+                        return '{"devices":{}}'
+                    if command == "create":
+                        return "00000000-0000-0000-0000-000000000001"
+                    if command == "install":
+                        self.assertEqual(kwargs["timeout"], 420)
+                        if timeout:
+                            raise subprocess.TimeoutExpired(command, 420)
+                    if command == "spawn":
+                        return bundle
+                    if command == "io":
+                        args[-1].write_bytes(b"x" * 51000)
+                with tempfile.TemporaryDirectory() as dest, patch("time.sleep"), patch.dict(
+                        capture.__globals__, sim=fake, select=Mock(return_value=(product, "runtime"))):
+                    if timeout:
+                        with self.assertRaises(subprocess.TimeoutExpired):
+                            capture(product, Path("app"), Path(dest))
+                        self.assertNotIn("launch", calls)
+                    else:
+                        capture(product, Path("app"), Path(dest))
+                        self.assertTrue((Path(dest) / (product + ".png")).is_file())
+                    self.assertEqual(calls.count("create"), 1)
+                    self.assertEqual(calls[-2:], ["shutdown", "delete"])
+        flow = (ROOT / ".github/workflows/mobile-unsigned-preview.yml").read_text()
+        self.assertIn("product: [iPhone, iPad]", flow)
+        self.assertIn("fail-fast: false", flow.split("  apple-welcome:", 1)[1])
+        self.assertIn("needs.ios-ipados-unsigned.outputs.simulator_sha", flow)
+
+    def test_welcome_rejects_wrong_simulator_input(self):
+        unpack = runpy.run_path(str(ROOT / "mobile/checks/welcome-ios.py"))["unpack"]
+        with tempfile.TemporaryDirectory() as dest:
+            root = Path(dest)
+            (root / "SOURCE_SHA").write_text(SHA + "\n")
+            name = root / "multi-backup-r218-ios-ipados-simulator.zip"
+            info = dict(CFBundleIdentifier="eu.desalvo.multibackup.mobile", CFBundleExecutable="MultiBackupMobile",
+                        CFBundleSupportedPlatforms=["iPhoneSimulator"], ITSAppUsesNonExemptEncryption=False)
+            def make(props, extra="other", mode=stat.S_IFREG):
+                with zipfile.ZipFile(name, "w") as archive:
+                    for part, content in [("MultiBackupMobile", b"fixture"), ("Info.plist", plistlib.dumps(props)),
+                                          ("Assets.car", b"assets"), (extra, b"fixture")]:
+                        item = zipfile.ZipInfo("MultiBackupMobile.app/" + part)
+                        item.external_attr = (mode if part == extra else stat.S_IFREG) << 16
+                        archive.writestr(item, content)
+                return hashlib.sha256(name.read_bytes()).hexdigest()
+            digest = make(info)
+            with self.assertRaises(ValueError):
+                unpack(root, root, SHA, "0" * 64)
+            with self.assertRaises(ValueError):
+                unpack(root, root, "b" * 40, digest)
+            app = unpack(root, root, SHA, digest)
+            self.assertTrue((app / "MultiBackupMobile").stat().st_mode & 0o100)
+            for bad in [(info, "../escape"), (info, "link", stat.S_IFLNK),
+                        (dict(info, CFBundleSupportedPlatforms=["iPhoneOS"]),),
+                        (dict(info, ITSAppUsesNonExemptEncryption=0),)]:
+                with tempfile.TemporaryDirectory() as path, self.assertRaises(ValueError):
+                    unpack(root, Path(path), SHA, make(*bad))
+
     def test_console_export_declarations_in_source(self):
         project = (IOS / "project.yml").read_text()
         for target, path in (("MultiBackupMobile", "App/Info.plist"), ("MultiBackupMac", "Mac/Info.plist")):

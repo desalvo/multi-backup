@@ -113,6 +113,8 @@ jobs:
           if-no-files-found: error
 
   ios-ipados-unsigned:
+    outputs:
+      simulator_sha: ${{ steps.package.outputs.simulator_sha }}
     runs-on: xcode-27
     needs: mobile-contract
     timeout-minutes: 65
@@ -138,6 +140,7 @@ jobs:
             -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/mb-simulator" CODE_SIGNING_ALLOWED=NO build
       - name: Validate real unsigned app bundles and package source-bound artifacts
+        id: package
         run: |
           set -euo pipefail
           app="$RUNNER_TEMP/console/ios.xcarchive/Products/Applications/MultiBackupMobile.app"
@@ -159,6 +162,8 @@ jobs:
             mobile-artifacts/multi-backup-r218-ios-ipados-simulator.zip
           printf '%s\n' "$GITHUB_SHA" > mobile-artifacts/SOURCE_SHA
           (cd mobile-artifacts && shasum -a 256 *.ipa *.zip > SHA256SUMS)
+          hash="$(shasum -a 256 mobile-artifacts/multi-backup-r218-ios-ipados-simulator.zip)"
+          echo "simulator_sha=${hash%% *}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: multi-backup-r218-ios-ipados-unsigned
@@ -171,14 +176,33 @@ jobs:
           path: ${{ runner.temp }}/console/console.zip
           retention-days: 7
           if-no-files-found: error
-      - name: Capture the apple welcome screen on clean devices
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[welcome-check]')
-        timeout-minutes: 18
-        run: python3 -I mobile/checks/welcome-ios.py
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[welcome-check]')
+
+  apple-welcome:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[welcome-check]')
+    needs: ios-ipados-unsigned
+    runs-on: xcode-27
+    timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          name: welcome-apple
+          persist-credentials: false
+      - run: bash .github/scripts/check-xcode-27.sh iphonesimulator
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: multi-backup-r218-ios-ipados-unsigned
+          path: ${{ runner.temp }}/welcome-source
+      - name: Check the simulator build and capture one clean device
+        env:
+          MB_PRODUCT: ${{ matrix.product }}
+          MB_SIMULATOR_SHA: ${{ needs.ios-ipados-unsigned.outputs.simulator_sha }}
+        run: python3 -I -u mobile/checks/welcome-ios.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: welcome-${{ matrix.product }}-${{ github.run_attempt }}
           path: welcome-apple/
           retention-days: 7
           if-no-files-found: error

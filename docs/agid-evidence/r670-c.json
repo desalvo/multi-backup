@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "2776cb03ac07a82b8f76667c50f6fe76dca67600a6cbadcecbf4e26ca124e2d4",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "r670. Separazione degli ambienti di esecuzione dei simulatori e isolamento dei servizi.",
+      "rationale": "Ho verificato che ciascuna voce della matrice prepari una sola famiglia su un runner distinto con controllo di Xcode e SDK. Nelle simulazioni il contenitore privato ha modalità 0700, il binario 0755 e le risorse 0644. L’installazione ha un limite di 420 secondi. Dopo il timeout il flusso richiede spegnimento e rimozione del dispositivo. Invariati i vincoli di replay sulle repliche sincrone TLS. Superate le prove Python di isolamento del database.",
+      "required": "Controllare entrambe le esecuzioni native e i tempi di avvio e installazione. Un arresto forzato del job può impedire il completamento della pulizia. Verificare a parte le repliche durante un guasto.",
+      "evidence": [
+        "mobile/checks/welcome-ios.py",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "tests/test_mobile_console.py",
+        "rust-server/src/cluster_durability.rs",
+        "tests/test_db_network_isolation_r081.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "r670. Privilegi del flusso di cattura e accesso ai prodotti della CI.",
+      "rationale": "Il job richiede un push contrassegnato, dipende dalla compilazione della console e scarica il prodotto nominato nella stessa esecuzione. Il checkout non conserva le credenziali. Il flusso mantiene il permesso di lettura sui contenuti e non usa l’ambiente TestFlight. La selezione limita la famiglia a iPhone o iPad e richiede un modello disponibile con sistema 27. I controlli di rete delle repliche sono passati. Il lettore isolato mantiene i selettori di pod e namespace e il divieto di uscita.",
+      "required": "Verificare il download sulla stessa esecuzione anche dopo un nuovo tentativo. Conservare separatamente il controllo del proprietario sulle operazioni TestFlight e le verifiche di rete sull’infrastruttura reale.",
+      "evidence": [
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "mobile/checks/welcome-ios.py",
+        ".github/workflows/mobile-testflight.yml",
+        "tests/test_mobile_console.py",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "tests/test_replica_network.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "r670. Impronta del pacchetto del simulatore, provenienza e separazione della firma di prova.",
+      "rationale": "Il job produttore trasmette il SHA-256 dello ZIP tramite il proprio output. Ogni consumatore confronta la revisione e calcola l’impronta sullo stesso file aperto per l’estrazione. Ho simulato dati alterati e confermato il blocco prima della firma. Il caso valido verifica piattaforma, eseguibile, identificativo e dichiarazione booleana. La firma ad hoc agisce sulla sola copia privata e lascia intatto lo ZIP. I controlli dei due archivi Apple e quelli di revoca e regressione del catalogo sono invariati. Ho estratto senza avviarli i due pacchetti r669 relativi a 05c4117. Entrambi contengono sette file, indicano il simulatore 27.1 e corrispondono alle rispettive impronte nel manifesto. Superati 191 test Python.",
+      "required": "Confrontare l’output del nuovo produttore con il pacchetto r670 sui due runner. Questo controllo dipende dalla fiducia nel produttore e non attesta la firma di distribuzione.",
+      "evidence": [
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "mobile/checks/welcome-ios.py",
+        "mobile/ios/archive.py",
+        "tests/test_mobile_console.py",
+        "rust/src/plugin_catalog.rs",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "r670. Sostituzione dell’archivio, interruzione dell’installazione e separazione degli esiti.",
+      "rationale": "Ho eseguito 34 casi simulati sulle due famiglie. Comprendono rigetto di origine o impronta errate, percorsi annidati, nomi duplicati, collegamenti, FIFO, troppe voci, piattaforma o identità inattese. Un timeout impedisce di registrare il successo. Una prova fallita non annulla l’altra e conserva lo stato di errore del flusso. Il riferimento sorgente viene scritto solo dopo la cattura e la pulizia. Il codice non dimostra la causa dei due timeout precedenti. Invariati i controlli contro partizioni e stato obsoleto del catalogo.",
+      "required": "Ripetere le prove su entrambi i runner e ispezionare i PNG associati al commit. La dimensione dell’immagine e la presenza del processo non dimostrano la correttezza della schermata. Confermare separatamente quorum e replay in condizioni di guasto.",
+      "evidence": [
+        "mobile/checks/welcome-ios.py",
+        "tests/test_mobile_console.py",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "docs/SECURITY_DECISIONS.md",
+        "rust/src/cluster_control.rs",
+        "rust-server/src/cluster_durability.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "r670. Minimizzazione delle schermate, durata di conservazione e rimozione dei dati temporanei.",
+      "rationale": "Il percorso crea un nuovo simulatore per ciascuna prova senza inserire credenziali o indirizzi. Nel caso valido ho osservato solo il PNG della famiglia richiesta e SOURCE_SHA nella cartella da conservare. I prodotti distinguono famiglia e tentativo e scadono dopo sette giorni. Ho simulato anche un errore allo spegnimento, verificando la richiesta di rimozione e la pulizia della copia privata. Restano invariati le preferenze della console, la separazione dei diritti dell’utente, la rettifica dopo revoca e i vincoli WORM.",
+      "required": "Verificare l’assenza di notifiche e dati personali nelle immagini reali prima di condividerle. Controllare i registri del runner e le copie scaricate, la cui conservazione è indipendente dalla scadenza degli artefatti.",
+      "evidence": [
+        "mobile/checks/welcome-ios.py",
+        ".github/workflows/mobile-unsigned-preview.yml",
+        "tests/test_mobile_console.py",
+        "mobile/ios/App/WelcomeView.swift",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

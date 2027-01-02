@@ -1,5 +1,15 @@
 # Multi Backup - portable project handoff
 
+## r670 · MB-17 · [Simulator checks / Prove sui simulatori](https://github.com/desalvo/multi-backup/actions/runs/53290924652/job/165040077078)
+
+r670 isolates iPhone and iPad welcome captures on separate runners. Both check the same source and producer SHA-256 before simulator installation. The app code and the TestFlight workflow are unchanged.
+
+La r670 separa le prove iPhone e iPad su runner distinti. Entrambi controllano il sorgente e l’impronta SHA-256 del pacchetto prodotto dalla CI prima dell’installazione. Codice delle app e procedura TestFlight invariati.
+
+On r669 Android and documentation passed. Both Apple console archives 677.1 and 677.2 verified. Both iPhone captures ran but iPad installation timed out twice at 90 seconds, blocking screenshot retention. The 24 mobile and 2 Xcode tests passed locally after the change. Inspect both captures and require branch CI again. No upload.
+
+Sulla r669 la compilazione è riuscita. L’installazione su iPad ha superato due volte i 90 secondi. Il job comune non ha conservato le immagini. Entrambi gli archivi Xcode dei due tentativi hanno superato la verifica dei metadati. Il controllo Android ha prodotto la schermata prevista. La dichiarazione si applica ai prossimi invii. Restano da verificare in App Store Connect le build già caricate, iOS 675.1 e Mac 676.1.
+
 ## r669 · MB-17 · [Console / TestFlight](https://github.com/desalvo/multi-backup/actions/runs/53283887625/job/165028651919)
 
 r669 adds an offline welcome screen for iPhone, iPad and Android with original server artwork, a language selector, a connection guide and local version details. Both Apple console archives must declare exempt encryption as a Boolean.

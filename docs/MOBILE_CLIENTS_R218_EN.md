@@ -12,6 +12,8 @@ Choose IT, EN or the device language in the upper corner. The choice applies to 
 
 Enter the HTTPS origin, for example `https://backup.example.org:8443`. Tap **Connect** or use the keyboard action. Enter credentials only in the console. Sign out before switching servers.
 
+To review a commit marked `[welcome-check]`, inspect the iPhone, iPad and Android results in Multi Backup console. Each device saves a separate screenshot with the source SHA. Both simulators use the same verified app. These checks do not upload builds to Apple.
+
 ## Apple export declaration and previous uploads
 
 From r669 both Apple console targets set the Boolean `ITSAppUsesNonExemptEncryption` to false. The console uses system HTTPS through WebKit. Backup encryption happens on the server. CI verifies the built and extracted property lists. Review [Apple’s guidance](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations) when changing cryptographic code or libraries.
