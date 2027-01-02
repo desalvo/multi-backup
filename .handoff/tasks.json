@@ -904,8 +904,23 @@
   {
     "id": "MB-15",
     "status": "in_progress",
-    "title": "Require new first-attempt CI after the r661 worker failure, then verify both Developer ID notarization receipts with owner approval. Preserve existing identities.",
+    "title": "Verify two fresh first-attempt CI runs, then both Developer ID receipts and mounted app assessments with owner approval. Retain the imported identities.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/53dc6dce7edb2a357f1a6c64c45a9bad0fb2af0b",
+      "https://github.com/desalvo/multi-backup/actions/runs/53233088705",
+      "https://github.com/desalvo/multi-backup/actions/runs/53233088884",
+      "https://github.com/desalvo/multi-backup/actions/runs/53233088543/job/164887150497",
+      "https://github.com/desalvo/multi-backup/actions/runs/53233088543/job/164887150499",
+      "https://github.com/desalvo/multi-backup/actions/runs/53233088555",
+      "scripts/ci/apple-package.py",
+      "scripts/package-rust-macos-preview.sh",
+      "tests/test_apple_gatekeeper.py",
+      "tests/test_apple_signing.py",
+      "docs/APPLE_SIGNING.md",
+      "scripts/ci/apple-control.py",
+      ".github/workflows/apple-signing.yml",
+      "docs/SECURITY_DECISIONS.md",
+      "docs/INTERNAL_QUALIFICATION.md",
       "https://github.com/desalvo/multi-backup/actions/runs/53227196652/job/164838534038",
       "https://github.com/desalvo/multi-backup/actions/runs/53227196367",
       "rust/tests/dynamic_plugins.rs",
@@ -913,13 +928,8 @@
       "https://github.com/desalvo/multi-backup/actions/runs/53212010130",
       "https://github.com/desalvo/multi-backup/actions/runs/53212009731/attempts/3",
       "https://github.com/desalvo/multi-backup/actions/runs/53212009731/attempts/4",
-      "docs/APPLE_SIGNING.md",
-      ".github/workflows/apple-signing.yml",
-      "scripts/ci/apple-control.py",
       "scripts/ci/apple-keys.py",
-      "scripts/ci/apple-package.py",
-      "scripts/ci/apple-lab.py",
-      "tests/test_apple_signing.py"
+      "scripts/ci/apple-lab.py"
     ]
   }
 ]

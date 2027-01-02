@@ -1,5 +1,15 @@
 # Multi Backup - portable project handoff
 
+## r667 · [Gatekeeper](APPLE_SIGNING.md) · MB-15
+
+r667 normalizes public Mac payload permissions, declares the app bundle type and checks fresh Gatekeeper verdicts and the read-only DMG before issuing a receipt.
+
+La r667 separa i permessi dei file pubblici da quelli delle chiavi, dichiara il tipo di applicazione e controlla Gatekeeper e la copia montata dal DMG in sola lettura prima di produrre la ricevuta.
+
+Both full r663 runs passed on attempt 1. In Apple attempt 2 both apps reached Gatekeeper after notarization and ticket validation. The app assessment failed on both architectures. No final receipts. Require new first-attempt CI, owner approval and two verified receipts on r667. No publication.
+
+[Production CI](https://github.com/desalvo/multi-backup/actions/runs/53233088705) · [Integrated CI](https://github.com/desalvo/multi-backup/actions/runs/53233088884) · [ARM64](https://github.com/desalvo/multi-backup/actions/runs/53233088543/job/164887150497) · [Intel](https://github.com/desalvo/multi-backup/actions/runs/53233088543/job/164887150499) · [Windows lab](https://github.com/desalvo/multi-backup/actions/runs/53233088555)
+
 ## r663 · Linux plugin tests / Prove dei plugin Linux
 
 r663 isolates Linux worker tests from unrelated compiler and probe forks. A retained receipt pipe must fail for the expected reason. The next clean task and a quiescent uninstall must succeed on the first attempt.

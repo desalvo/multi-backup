@@ -1,4 +1,4 @@
-# Apple Developer ID · Multi Backup r661
+# Apple Developer ID · Multi Backup r667
 
 [GitHub Actions](https://github.com/desalvo/multi-backup/actions/workflows/apple-signing.yml) · [Environments](https://github.com/desalvo/multi-backup/settings/environments) · [Actions variables](https://github.com/desalvo/multi-backup/settings/variables/actions) · [Apple certificates](https://developer.apple.com/account/resources/certificates/list) · [Team](https://developer.apple.com/account) · [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api)
 
@@ -9,6 +9,14 @@ Usa Safari, se necessario nella versione desktop. Usa solo il repository `desalv
 ### Se hai già importato i certificati
 
 Con `MB_APPLE_IDENTITIES` presente, passa al punto 4. Dopo un nuovo push con CI completa usa l’esecuzione del nuovo commit. Se entrambe le pipeline hanno avuto successo al primo tentativo, copia il valore `sign-ID-2` dal riepilogo di **instructions** per il secondo tentativo. Mantieni i segreti della notarizzazione e il Team ID. Non ripetere la generazione delle chiavi. In caso di errore controlla le righe di codice indicate sul commit eseguito. Non attivare i log di debug. Se la firma si interrompe durante l’invio ad Apple, controlla prima lo stato delle richieste già inviate.
+
+### Controllo di Gatekeeper
+
+Sulla r663 la notarizzazione dell’app e la convalida del ticket sono riuscite su Intel e Apple Silicon. Il controllo successivo con `spctl` si è fermato sulla riga 290. Mancano le ricevute finali. I log non identificano il motivo. Conservare le identità già importate e usare solo il nuovo commit verificato.
+
+La r667 usa la build 667, prepara i file pubblici con i permessi previsti e ripristina la ricerca dei portachiavi del runner durante le verifiche. La CI monta in sola lettura un’immagine di prova senza credenziali Apple. Nel tentativo autorizzato, verificare nel log i risultati per `app`, `dmg`, `mounted-app` e `pkg`. Le applicazioni devono anche superare `syspolicy_check distribution`. Per ogni architettura controllare la ricevuta con i quattro passaggi, le tre notarizzazioni e le impronte del DMG e del PKG.
+
+Se il processo si arresta, annotare solo il passaggio, il codice e la categoria riportati. Verificare catena e ticket se appare `signature` o `ticket`. Per `policy-disabled` o `policy-override` occorre un runner con criteri di sistema attivi e senza eccezioni locali. Non disabilitare Gatekeeper, non modificare gli attributi di quarantena e non distribuire risultati parziali.
 
 ### 1 · Proteggi l’ambiente
 
@@ -67,3 +75,13 @@ The CI jobs prepare a separate native Preview input. Their disposable tests incl
 Gli input Preview sono separati dai pacchetti storici. La prova usa certificati temporanei senza dare loro fiducia, verifica i file alterati ed espande il PKG. Il percorso di firma esclude lo ZIP di Pillow riservato al laboratorio. Non modifica la deroga MB-58. I job con credenziali controllano le impronte degli artifact senza eseguire il software ricevuto. Il runner autorizzato accede temporaneamente alle chiavi. Le chiavi rimangono fuori dagli artifact. Non disattivare Gatekeeper.
 
 [Developer ID](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) · [Notarization](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) · [GitHub environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) · [Re-runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+
+### Gatekeeper assessment
+
+On r663 both apps passed notarization, stapling and ticket validation. Both app assessments failed before packaging finished. The logs do not establish why. Keep the existing identities. Use only a new verified source and its matching request.
+
+Build 667 declares APPL, normalizes public files and uses the original user keychain search list during assessments. Ordinary CI verifies the ad hoc image on a read-only mount. After owner approval, require fresh notarized Developer ID verdicts for the app, DMG, mounted app and PKG. Both app locations also require the macOS distribution check. Compare each receipt with the source, both CI IDs, three notarization IDs and two file digests. A missing receipt blocks use.
+
+Record only the failed stage, exit code and fixed category. Check signatures and tickets for signing or ticket failures. Use a runner with active system assessments and no local exceptions for disabled or overridden policies. Never disable Gatekeeper or change quarantine attributes.
+
+[Apple bundle metadata](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundlepackagetype) · [Apple distribution checks](https://developer.apple.com/forums/thread/774247)

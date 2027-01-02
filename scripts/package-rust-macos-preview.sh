@@ -70,6 +70,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>Multi Backup Rust Preview</string>
   <key>CFBundleDisplayName</key><string>Multi Backup Rust Preview</string>
   <key>CFBundleIdentifier</key><string>net.adsnet.multibackup.rust-preview</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>Multi Backup</string>
   <key>CFBundleIconFile</key><string>MultiBackup</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>

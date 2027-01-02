@@ -204,15 +204,17 @@
         "scripts/ci/apple-lab.py",
         "tests/test_apple_signing.py",
         "rust/tests/dynamic_plugins.rs",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-a.json",
-        "record_sha256": "4bd87d1defc52646eabd96442619fda506e4c0dd61e166c69cc07141ccd0cd89",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Ho confrontato il piano di qualifica e la decisione bilingue con il comportamento del supervisore. La prova impone l’esclusione fra i tre casi che eseguono il processo e i test che possono ereditare temporaneamente i descrittori. L’operatore deve verificare la destinazione in caso di ricevuta ambigua. Il manutentore deve ripetere l’intero ciclo sul sorgente corretto. La decisione sull’accesso alle chiavi rimane al titolare. Ho verificato la coerenza di queste responsabilità con i controlli del ramo di sviluppo e superato le 41 prove mappate."
+        "record": "docs/agid-evidence/r667-a.json",
+        "record_sha256": "1aaaadda73436ae8aacad27d67eadc3f2bbfd5226b20204293851fadbb9dfdbc",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Ho confrontato le istruzioni italiane e inglesi con il codice che prepara i pacchetti e separa le credenziali dalla CI ordinaria. Il manutentore verifica tipo APPL, permessi e immagine di prova. Il titolare autorizza il singolo tentativo dopo due verifiche complete. Le istruzioni per l’operatore richiedono il controllo delle due ricevute e spiegano come reagire a una firma respinta o a criteri disabilitati senza abbassare le protezioni. La causa del rifiuto su r663 rimane indeterminata. Superate le 41 prove previste e le sei nuove prove Gatekeeper."
       }
     },
     {
@@ -460,15 +462,17 @@
         "scripts/ci/apple-package.py",
         "scripts/ci/apple-lab.py",
         "tests/test_apple_signing.py",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-a.json",
-        "record_sha256": "4bd87d1defc52646eabd96442619fda506e4c0dd61e166c69cc07141ccd0cd89",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Ho confrontato il PDF originale dell’allegato A con l’impronta prevista e verificato la corrispondenza delle dieci sezioni. Sul commit r660 ho recuperato le impronte di Actions e verificato nuovamente tutti i dodici ZIP delle esecuzioni 53212009948 e 53212010130 con il validatore di quella revisione. Risultano 180 moduli coincidenti e 236 operazioni per flusso. Il rapporto 18437004179 sul commit r661 ha l’impronta attesa e registra sette controlli Windows, il rifiuto della copia alterata e due disinstallazioni. Il job Linux 164838534038 ha fallito la prova del ciclo di vita, rendendo r661 inidonea alla firma. I 55 test mappati hanno avuto esito positivo."
+        "record": "docs/agid-evidence/r667-a.json",
+        "record_sha256": "1aaaadda73436ae8aacad27d67eadc3f2bbfd5226b20204293851fadbb9dfdbc",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Ho calcolato l’impronta del sorgente in esame e verificato la corrispondenza delle sezioni dell’allegato A con l’indice delle pagine. Ho verificato il rifiuto del controllo completo con impronta estranea. I test su revisore, cronologia, risultati obsoleti, ramo, attore, numero di tentativo e digest delle due fonti hanno superato le 55 prove mappate. Lo script richiede ancora due flussi distinti riusciti al primo tentativo sul commit corrente e una richiesta esplicita per il tentativo protetto. L’esito favorevole delle CI r663 non abilita la r667."
       }
     },
     {
@@ -774,15 +778,16 @@
         "scripts/ci/apple-package.py",
         "scripts/ci/apple-lab.py",
         "tests/test_apple_signing.py",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-a.json",
-        "record_sha256": "4bd87d1defc52646eabd96442619fda506e4c0dd61e166c69cc07141ccd0cd89",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Ho confrontato le tre analisi specialistiche r632 sull’integrità delle copie client, la revoca delle sessioni tra repliche e i dinieghi prima dell’avvio dei plugin con la modifica al solo banco di prova Rust. Le 15 prove in lettura possono procedere in parallelo. Le tre esclusive isolano i processi Linux. Il discendente simulato mantiene aperta la pipe e deve produrre l’errore di pulizia entro la scadenza, seguito da una nuova esecuzione valida. Restano il rifiuto della rimozione durante il blocco e la verifica della rimozione al primo tentativo quando il blocco è rilasciato. La dichiarazione FFI di write usa il puntatore C atteso. Ho controllato i risultati dei 18 casi e di cinque ripetizioni dei quattro mirati. Ho ripetuto personalmente nove casi signed_ con otto thread. Questi e le 96 prove mappate sono riusciti."
+        "record": "docs/agid-evidence/r667-a.json",
+        "record_sha256": "1aaaadda73436ae8aacad27d67eadc3f2bbfd5226b20204293851fadbb9dfdbc",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Ho riletto le tre analisi r632 su protezione delle copie e componenti client, revoca delle sessioni tra repliche server, integrità e autorizzazione dei moduli. Il delta di codice rispetto a r663 riguarda i pacchetti Mac. Ho verificato i 96 test mappati, le sei prove Gatekeeper e 53 casi aggiuntivi con dati sintetici. Sono stati corretti e ricontrollati il rifiuto di un percorso diverso, di un’eccezione locale e dei permessi alterati e lo smontaggio dopo un timeout parziale. Le prove simulano anche firma respinta, contenuti cambiati, collegamenti, volume scrivibile, rifiuto del secondo controllo e diagnostica senza contenuti sensibili. L’errore interrompe il percorso prima della ricevuta."
       }
     },
     {
@@ -976,15 +981,17 @@
         "scripts/ci/apple-lab.py",
         "tests/test_apple_signing.py",
         "rust/tests/dynamic_plugins.rs",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-a.json",
-        "record_sha256": "4bd87d1defc52646eabd96442619fda506e4c0dd61e166c69cc07141ccd0cd89",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "La r663 lascia intatti il limite sui dati ricevuti, la scadenza, la terminazione del gruppo di processi e il rifiuto delle risposte ambigue. La ripetizione del test avvia una nuova operazione sintetica senza ripetere una scrittura reale. I due manifesti Python restano invariati. PyPI riporta 13.0.0, l’avviso GHSA-rr9w-vmjp-9cg9 e nessuna versione corretta. Ho verificato anche la scheda GitHub, il controllo locale sull’uso diretto e l’esclusione di Pillow dai quattro ingressi Apple r660. Le 18 verifiche mappate hanno avuto esito positivo."
+        "record": "docs/agid-evidence/r667-a.json",
+        "record_sha256": "1aaaadda73436ae8aacad27d67eadc3f2bbfd5226b20204293851fadbb9dfdbc",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Ho verificato che il rifiuto di sistema interrompe la procedura e che i log riportano categorie predefinite. Ho confrontato entrambi i manifesti Python e il criterio di audit con r663. Entrambi mantengono Pillow da 13.0.0 fino alla versione 14 esclusa. La ricerca locale non ha individuato usi diretti di ImageMath. I due elenchi di ingressi Apple escludono la wheel di laboratorio. Le 18 verifiche mappate coprono un nuovo avviso, una correzione, la scadenza, un contesto errato e metadati insufficienti. Non ho interrogato servizi esterni durante questa revisione."
       }
     },
     {
@@ -1240,15 +1247,16 @@
         "scripts/ci/apple-lab.py",
         "tests/test_apple_signing.py",
         "rust/tests/dynamic_plugins.rs",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_a",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-a.json",
-        "record_sha256": "4bd87d1defc52646eabd96442619fda506e4c0dd61e166c69cc07141ccd0cd89",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Ho confrontato gli hash dei tre lockfile e dei due indici degli archivi e dei componenti con r660 e r661. Restano invariati, con 555 dipendenze esterne Rust distinte e il riferimento alla licenza di pycparser 3.13. Nei log Rocky 10 dei job 164805734624 e 164805734703 ho riscontrato la generazione dei due RPM x86-64. I quattro ZIP degli ingressi Apple r660 coincidono con le impronte originali e superano il controllo di contenuti e architetture senza esecuzione dei binari. Per ciascuna architettura il desktop contiene 14 file e l’agente uno. La rilettura delle due CI r660 ha confermato 568 archivi e 1.704 dinieghi per flusso. Ho eseguito le 149 prove mappate con esito positivo."
+        "record": "docs/agid-evidence/r667-a.json",
+        "record_sha256": "1aaaadda73436ae8aacad27d67eadc3f2bbfd5226b20204293851fadbb9dfdbc",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Ho confrontato i tre lockfile e i due indici degli archivi e dei componenti con r663. Le impronte di 555 dipendenze esterne Rust corrispondono alle registrazioni. Le 16 voci Python includono versioni conformi ai due manifesti. Ho verificato le dichiarazioni di licenza, l’impronta della chiave di controllo di age e i riferimenti ad age e age-keygen 1.4.0 per entrambi i processori. Il desktop ammette 14 file in ingresso e l’agente uno. La rilettura del DMG confronta directory, permessi e impronte con l’app preparata e ripete la verifica della firma. Le 149 prove mappate sugli inventari, comprese quelle su immagini e distinta dei componenti, hanno avuto esito positivo."
       }
     },
     {
@@ -1518,15 +1526,17 @@
         "scripts/ci/apple-keys.py",
         "scripts/ci/apple-package.py",
         "scripts/ci/apple-lab.py",
-        "tests/test_apple_signing.py"
+        "tests/test_apple_signing.py",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-b.json",
-        "record_sha256": "25fd961cb965695b87e2fe6ff42f3229aef776cc9c6966e7cd5c02b91daf072e",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Per 6.1 le prove usano parametri espliciti del compilatore e richieste sintetiche costanti. Restano i rifiuti di dati malformati, ricevute non strutturate e identificativi inattesi. Per 6.1.6 il pacchetto richiede elenco esatto e radice canonica. Ho ripetuto i rifiuti per percorsi non validi. Per 6.1.3, 7.5 e 7.5.9 i test del lettore libvirt isolato respingono DTD ed entità esterne anche in UTF-16. Per 6.1.7 ho rieseguito i controlli sulla forma delle query Proxmox e il passaggio separato dei dati."
+        "record": "docs/agid-evidence/r667-b.json",
+        "record_sha256": "c33e5953f6fa527da06f6f07c12cd1b24fc172be99381ff72d33d90ae0932e6d",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Per 6.1 ho controllato la lista chiusa di file e il tipo APPL con identificativo, eseguibile e versione esatti. Le prove rifiutano bundle diversi e risultati spctl riferiti ad altri percorsi. Per 6.1.6 ho verificato voci ZIP, collegamenti e attraversamento delle directory. Ho rieseguito i test di separazione tra istruzioni SQL e dati Proxmox per 6.1.7 e di rifiuto di DTD ed entità esterne in libvirt per 6.1.3, 7.5 e 7.5.9."
       }
     },
     {
@@ -1795,15 +1805,17 @@
         "scripts/ci/apple-keys.py",
         "scripts/ci/apple-package.py",
         "scripts/ci/apple-lab.py",
-        "tests/test_apple_signing.py"
+        "tests/test_apple_signing.py",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-b.json",
-        "record_sha256": "25fd961cb965695b87e2fe6ff42f3229aef776cc9c6966e7cd5c02b91daf072e",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Per 5.7, 5.7.1 e 5.7.5 i tre casi esclusivi continuano a usare la verifica reale di politica e firma. Ho rieseguito i casi che negano il ruolo di destinazione a un modulo abilitato alla sola lettura, il cambio di impronta e la revoca. Per 6.2 e 6.2.1.3 restano i controlli lato server. Ho esaminato la prova di logout su repliche e quella di rifiuto della scrittura al lettore. Ho ripetuto sul nucleo locale la revoca della delega fra siti. La richiesta Apple resta legata a titolare, ramo, revisione e singolo tentativo."
+        "record": "docs/agid-evidence/r667-b.json",
+        "record_sha256": "c33e5953f6fa527da06f6f07c12cd1b24fc172be99381ff72d33d90ae0932e6d",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Per 5.7, 5.7.1 e 5.7.5 restano vincolanti l'identità del titolare, il ramo, la coppia esecuzione e tentativo e le due CI sullo stesso sorgente. Ho verificato il rifiuto delle richieste discordanti. Per 6.2 e 6.2.1.3 ho ripetuto i test Rust di separazione dei siti e revoca delle deleghe e letto le prove di logout fra repliche e il divieto di ripristino per il lettore. Le nuove verifiche locali non assegnano diritti."
       }
     },
     {
@@ -2075,15 +2087,17 @@
         "scripts/ci/apple-lab.py",
         "tests/test_apple_signing.py",
         "rust/tests/dynamic_plugins.rs",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-b.json",
-        "record_sha256": "25fd961cb965695b87e2fe6ff42f3229aef776cc9c6966e7cd5c02b91daf072e",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Per 5.2.3 e 5.7 il broker mantiene l’ambiente ridotto e una directory privata per la libreria. La prova controlla la limitazione dei privilegi del processo e la disattivazione dei dump. Per 5.8, 5.8.1 e 6.3.4 le coppie di laboratorio sono effimere. Nessuna chiave Apple viene richiesta dai test. Ho controllato la separazione del token nel profilo pubblico GitHub e le prove locali di rifiuto degli alias e dei permessi aperti sul deposito cifrato. Il blocco introdotto non è un controllo di accesso per la produzione."
+        "record": "docs/agid-evidence/r667-b.json",
+        "record_sha256": "c33e5953f6fa527da06f6f07c12cd1b24fc172be99381ff72d33d90ae0932e6d",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Per 5.2.3 e 5.7 le valutazioni eseguono strumenti di sistema col solo ambiente HOME, PATH e LC_ALL, dopo il ripristino della ricerca originale dei portachiavi. Per 5.8, 5.8.1 e 6.3.4 i permessi pubblici sono limitati al contenuto distribuibile. Ho provato che link simbolici e fisici a un file privato sono respinti senza modificarne i permessi. Resta circoscritto alla singola operazione il token GitHub, escluso dall'ambiente Git e LFS in modalità pubblica."
       }
     },
     {
@@ -2354,15 +2368,17 @@
         "scripts/ci/apple-package.py",
         "scripts/ci/apple-lab.py",
         "tests/test_apple_signing.py",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-b.json",
-        "record_sha256": "25fd961cb965695b87e2fe6ff42f3229aef776cc9c6966e7cd5c02b91daf072e",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Per 5.8 e 5.8.6 il controllo confronta la versione e l’impronta autorizzata con il contenuto firmato. Le prove ripetute respingono una libreria modificata e una sostituzione priva della precedente chiave durante la rotazione. Per 6.3 e 6.3.1 nessun trasporto è stato modificato. Ho rieseguito i controlli del protocollo agente contro replay e metadati alterati e gli esami Apple sulla provenienza dei file e sui tentativi. Un processo terminato con un canale ancora aperto non produce un risultato accettato."
+        "record": "docs/agid-evidence/r667-b.json",
+        "record_sha256": "c33e5953f6fa527da06f6f07c12cd1b24fc172be99381ff72d33d90ae0932e6d",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Per 5.8 e 5.8.6 ho provato i controlli senza cache per app, DMG, copia montata e PKG. Il percorso deve corrispondere e la fonte deve essere Notarized Developer ID. Anche syspolicy_check deve riuscire sulle due copie dell’app. Una decisione mancante, locale, negativa o ambigua blocca la ricevuta. Restano le verifiche di firma, ticket e impronta. Per 6.3 e 6.3.1 ho ripetuto fuori rete il rifiuto di un certificato autofirmato non fidato nel client di aggiornamento, di un destinatario age diverso nel vault e di una sequenza agente riutilizzata. Il protocollo controlla prova e metadati prima di ammettere la richiesta."
       }
     },
     {
@@ -2613,15 +2629,17 @@
         "scripts/ci/apple-keys.py",
         "scripts/ci/apple-package.py",
         "scripts/ci/apple-lab.py",
-        "tests/test_apple_signing.py"
+        "tests/test_apple_signing.py",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-b.json",
-        "record_sha256": "25fd961cb965695b87e2fe6ff42f3229aef776cc9c6966e7cd5c02b91daf072e",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Per 5.6 e 6.1 la modifica riguarda le prove con directory temporanee separate. Per 6.4, 6.4.5 e 6.4.6 ho verificato che ciascuno dei 18 casi acquisisca il blocco prima delle risorse di prova. I tre utilizzatori del processo esecutore prendono il blocco esclusivo, gli altri mantengono concorrenza di lettura. Il codice operativo conserva i controlli sul proprietario e sullo stato incompleto. La prova verifica il diniego a blocco occupato, preserva il file estraneo e ora richiede il successo immediato dopo il rilascio, senza ritentare."
+        "record": "docs/agid-evidence/r667-b.json",
+        "record_sha256": "c33e5953f6fa527da06f6f07c12cd1b24fc172be99381ff72d33d90ae0932e6d",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Per 5.6 e 6.1 il punto di montaggio è privato, esterno all'albero di firma e in sola lettura. Ho simulato contenuto cambiato, bit di esecuzione rimossi, permessi di scrittura aggiunti, link imprevisti e destinazione Applications errata. Per 6.4, 6.4.5 e 6.4.6 il distacco è richiesto anche dopo un timeout a volume già montato. Un errore di distacco impedisce la ricevuta e il codice evita la rimozione ricorsiva del volume. Ho ripetuto i test Linux sulla pubblicazione senza sostituzione e sull'annullamento delle copie."
       }
     },
     {
@@ -2865,15 +2883,17 @@
         "scripts/ci/apple-package.py",
         "scripts/ci/apple-lab.py",
         "tests/test_apple_signing.py",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-b.json",
-        "record_sha256": "25fd961cb965695b87e2fe6ff42f3229aef776cc9c6966e7cd5c02b91daf072e",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Per 5.4 e 5.4.4 la prova contiene ancora un evento valido e un messaggio sintetico privato. Per 6.4 e 6.4.2 ho verificato il rifiuto del figlio con canale aperto e la distinzione tra arresto ed errore di telemetria nel giornale. Per 6.6, 6.6.1 e 6.6.2 il test rieseguito controlla che testo privato, identificativo del modulo e identificativo di sessione non entrino nel giornale. Ho rieseguito i controlli sugli artefatti riservati e sulla diagnostica limitata del processo Apple."
+        "record": "docs/agid-evidence/r667-b.json",
+        "record_sha256": "c33e5953f6fa527da06f6f07c12cd1b24fc172be99381ff72d33d90ae0932e6d",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Per 5.4, 5.4.4, 6.4 e 6.4.2 ho inserito marcatori sintetici in nomi, testo degli strumenti ed eccezioni. Nei messaggi non compaiono né i marcatori né gli argomenti dei programmi. Per 6.6, 6.6.1 e 6.6.2 la diagnostica usa categorie fisse, fase ed esito. Le quattro valutazioni sono registrate insieme solo al completamento. Ho ripetuto le verifiche sugli artefatti riservati e sui log di firma."
       }
     },
     {
@@ -3112,15 +3132,17 @@
         "scripts/ci/apple-keys.py",
         "scripts/ci/apple-package.py",
         "scripts/ci/apple-lab.py",
-        "tests/test_apple_signing.py"
+        "tests/test_apple_signing.py",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-b.json",
-        "record_sha256": "25fd961cb965695b87e2fe6ff42f3229aef776cc9c6966e7cd5c02b91daf072e",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Per 5.5 e 5.3.5 la dichiarazione della funzione write di prova usa ora un puntatore const a c_void e conserva la lunghezza esatta dei due buffer vivi. Per 6.5 e 6.5.5 ho verificato il limite di 64 KiB, il controllo saturante della somma e la prova sul buffer insufficiente. Per 6.4 e 6.4.4 l’uscita del capogruppo è osservata prima della raccolta definitiva. Il caso con discendente richiede l’errore specifico prima di cinque secondi e il successivo processo pulito deve riuscire. Undici prove del binario di integrazione locale sono passate con otto thread. Il resoconto completo riporta 18 su 18."
+        "record": "docs/agid-evidence/r667-b.json",
+        "record_sha256": "c33e5953f6fa527da06f6f07c12cd1b24fc172be99381ff72d33d90ae0932e6d",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Per 5.5, 5.3.5, 6.5 e 6.5.5 restano i limiti numerici e le letture con controllo di identità e dimensione dei file. Il codice non modifica l'ABI dei plugin. Ho riesaminato il limite sulle ricevute e le somme saturanti. Per 6.4.4 ho ripetuto i test Rust su scadenze non valide, output eccessivo e terminazione, e simulato strumenti Apple indisponibili o in timeout. Le valutazioni hanno un limite di 180 secondi per comando e falliscono senza riprovare il verdetto."
       }
     },
     {
@@ -3471,15 +3493,16 @@
         "scripts/ci/apple-keys.py",
         "scripts/ci/apple-package.py",
         "scripts/ci/apple-lab.py",
-        "tests/test_apple_signing.py"
+        "tests/test_apple_signing.py",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_b",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-b.json",
-        "record_sha256": "25fd961cb965695b87e2fe6ff42f3229aef776cc9c6966e7cd5c02b91daf072e",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Per 5.1 e 5.2.6 la prova del figlio interrotto invoca un modulo sintetico senza dati di backup. Il successivo caso positivo apre una nuova esecuzione. Per 6.1, 6.3, 5.8.6 e 6.4.5 ho verificato la conservazione dei file estranei, il rifiuto dell’aggiornamento manomesso e le prove locali di copia annullata e di destinazione creata in concorrenza. Per 6.4 il documento di sicurezza esclude la ripetizione automatica di scritture ambigue. Le 93 prove Python selezionate sono passate e includono i controlli sulle evidenze di recupero."
+        "record": "docs/agid-evidence/r667-b.json",
+        "record_sha256": "c33e5953f6fa527da06f6f07c12cd1b24fc172be99381ff72d33d90ae0932e6d",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Per 5.1, 5.2.6 e 5.8.6 il confronto di percorsi, modalità e impronte del contenuto montato precede la ricevuta. Il candidato non viene avviato durante la firma. Per 6.1, 6.3, 6.4 e 6.4.5 ho creato e verificato un archivio TAR sintetico e ricostruito la copia Git in una nuova directory tramite ZIP in memoria. Dopo tentativi duplicati e un percorso illecito ho verificato contenuto e inode di sorgente, archivio e prima copia. Le prove di recupero isolato confermano il rifiuto di ricevute incongruenti."
       }
     },
     {
@@ -3712,15 +3735,17 @@
         "scripts/ci/apple-lab.py",
         "tests/test_apple_signing.py",
         "rust/tests/dynamic_plugins.rs",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-c.json",
-        "record_sha256": "52240e9595b2275257bc0254e22ae0a978d450377afc9560d8456b6c7ed275a0",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Ho verificato la presenza del blocco condiviso nei quindici casi senza esecuzione di attività e di quello esclusivo nei tre che avviano i processi di lavoro. I blocchi coprono anche la preparazione e la rimozione dei file temporanei. Il controllo di EOF prima della terminazione del gruppo, i limiti di lettura e l’ambiente ridotto del processo effettivo restano invariati. Le prove Python di isolamento del database sono passate. Il controllo della replica distingue i mittenti, richiede TLS e verifica la posizione di replay sul gruppo sincrono."
+        "record": "docs/agid-evidence/r667-c.json",
+        "record_sha256": "c4de8bcf9b37a1855c51284966993c77e9e0953b038f92888fc5f4081ce345aa",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Ho verificato la classificazione APPL, i modi 0755 per eseguibili e cartelle e 0644 per risorse e dati di firma. Su un albero temporaneo ho controllato il rifiuto di collegamenti simbolici e fisici senza modificare il file privato di destinazione. Il montaggio impone la sola lettura e nessun avvio automatico. Ho rieseguito i test di isolamento del database e riletto il controllo PostgreSQL che confronta la soglia configurata con i mittenti distinti, la copertura TLS e il replay del WAL."
       }
     },
     {
@@ -3925,15 +3950,17 @@
         "scripts/ci/apple-lab.py",
         "tests/test_apple_signing.py",
         "rust/tests/dynamic_plugins.rs",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-c.json",
-        "record_sha256": "52240e9595b2275257bc0254e22ae0a978d450377afc9560d8456b6c7ed275a0",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Il test continua a richiedere il ruolo esatto, la conferma esplicita e il permesso locale corrente. Ho rieseguito i rifiuti di ruolo errato, revoca e blocco occupato. Il processo di prova verifica che i nuovi privilegi siano impediti e il dump disabilitato. La modifica non estende le autorizzazioni della CI. Il modello Helm del lettore isolato richiede un gateway identificato da pod e namespace e chiude le uscite. Le prove di rete e quelle su richiedente e ambiente Apple sono passate."
+        "record": "docs/agid-evidence/r667-c.json",
+        "record_sha256": "c4de8bcf9b37a1855c51284966993c77e9e0953b038f92888fc5f4081ce345aa",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "La richiesta resta vincolata al proprietario, al ramo, al tentativo e alle due esecuzioni complete sulla stessa revisione. Simulando il ciclo di firma ho osservato la lista originale dei portachiavi durante le valutazioni e quella temporanea per la firma del DMG. I comandi di verifica ricevono solo HOME, PATH e LC_ALL. I test di rete delle repliche sono passati. Il lettore isolato richiede sia il namespace sia le etichette del gateway e non autorizza uscite. Il database ammette i pod server dello stesso namespace sulla porta PostgreSQL."
       }
     },
     {
@@ -4161,15 +4188,16 @@
         "scripts/ci/apple-keys.py",
         "scripts/ci/apple-package.py",
         "scripts/ci/apple-lab.py",
-        "tests/test_apple_signing.py"
+        "tests/test_apple_signing.py",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-c.json",
-        "record_sha256": "52240e9595b2275257bc0254e22ae0a978d450377afc9560d8456b6c7ed275a0",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Le prove rieseguite rifiutano un binario alterato, un aggiornamento senza la precedente chiave di verifica e la rimozione con file estranei o blocco ancora attivo. Dopo lo sblocco la rimozione deve riuscire subito. Il vecchio ciclo di ritentativi è stato eliminato. Ho verificato scadenza, regressione di versione, revoca e corrispondenza del pacchetto nel catalogo. I controlli delle coppie di prove e delle diverse fasi di firma restano operativi. Gli esiti delle revisioni precedenti non autorizzano la firma della nuova."
+        "record": "docs/agid-evidence/r667-c.json",
+        "record_sha256": "c4de8bcf9b37a1855c51284966993c77e9e0953b038f92888fc5f4081ce345aa",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "La verifica del candidato mantiene i controlli su identità, impronta, firma e ticket. spctl esclude la cache e vincola il verdetto al percorso e alla fonte Notarized Developer ID. La verifica di distribuzione si aggiunge per le due copie dell’app. Ho rieseguito i 171 test Python pertinenti e simulato il rifiuto in ciascuna delle quattro fasi e controllato l’assenza di ricevuta in ogni caso. La prova locale usa firme effimere. Ho verificato anche le regole del catalogo su revoca, scadenza, regressione e corrispondenza del pacchetto e rieseguito i test Python sulle coppie di prove e sull’inventario."
       }
     },
     {
@@ -4492,15 +4520,17 @@
         "scripts/ci/apple-package.py",
         "scripts/ci/apple-lab.py",
         "tests/test_apple_signing.py",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-c.json",
-        "record_sha256": "52240e9595b2275257bc0254e22ae0a978d450377afc9560d8456b6c7ed275a0",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "Un descrittore ereditato prima di exec può mantenere aperto il canale. L’errore osservato non identifica chi lo tratteneva. La separazione dei test riduce le interferenze senza allentare la risposta del sistema a un risultato dubbio. Ho verificato il rifiuto prima della scadenza quando il discendente trattiene realmente il canale e il successo di una nuova operazione sintetica. La diagnostica raggruppa canale aperto e problemi di pulizia. Un esito ambiguo richiede verifica del destinatario. Superate anche le prove di partizione a tre, cinque e sette nodi, rifiuto persistente della concessione e alterazione dello stato cifrato."
+        "record": "docs/agid-evidence/r667-c.json",
+        "record_sha256": "c4de8bcf9b37a1855c51284966993c77e9e0953b038f92888fc5f4081ce345aa",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Il passaggio da app firmata a immagine montata espone al rischio di distribuire contenuto diverso da quello verificato. Ho simulato variazioni di byte e permessi, destinazione Applications errata, volume scrivibile, aggancio parziale, firma o ticket rifiutati. I casi falliscono e richiedono lo smontaggio. La verifica riguarda l’albero dell’app e il layout visibile della radice. Restano distinti i controlli contro partizioni e stato obsoleto. Ho riletto i casi di voto a tre, cinque e sette nodi, revoca della concessione e catalogo cifrato alterato."
       }
     },
     {
@@ -4680,15 +4710,17 @@
         "scripts/ci/apple-lab.py",
         "tests/test_apple_signing.py",
         "rust/tests/dynamic_plugins.rs",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_apple_gatekeeper.py"
       ],
       "review": {
         "reviewer": "review_c",
         "date": "2027-01-02",
-        "record": "docs/agid-evidence/r663-c.json",
-        "record_sha256": "52240e9595b2275257bc0254e22ae0a978d450377afc9560d8456b6c7ed275a0",
-        "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
-        "rationale": "La correzione della dichiarazione C di write mantiene puntatori e lunghezze dei due buffer di prova. Dopo il crash simulato il giornale conserva eventi utili ed esclude il testo riservato, il nome del modulo di prova e l’identificativo locale. Ho ripetuto i sette test della diagnostica, compresi rifiuto delle cartelle non private, recupero dopo interruzione e protezione delle sessioni attive. I test su diritti distinti, rettifica dopo revoca della delega, WORM e rimozione selettiva sono passati. Nessun dato di produzione è richiesto dalla nuova prova."
+        "record": "docs/agid-evidence/r667-c.json",
+        "record_sha256": "c4de8bcf9b37a1855c51284966993c77e9e0953b038f92888fc5f4081ce345aa",
+        "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+        "rationale": "Iniettando testo riservato simulato nelle risposte dei comandi ho osservato solo fase, stato e categorie fisse nei messaggi. La ricevuta include gli esiti e i riferimenti di provenienza, senza trascrivere gli output. Il flusso limita a tre giorni la conservazione dei candidati in Actions. Ho verificato nel codice la separazione fra amministrazione del cluster e accesso ai dati, la rettifica dopo revoca, i conteggi anonimi e i limiti alla cancellazione per protezione esplicita e WORM."
       }
     }
   ]

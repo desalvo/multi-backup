@@ -61,7 +61,7 @@ def validate(files, kind, arch):
         info = plistlib.loads(files["Contents/Info.plist"])
         require(info["CFBundleIdentifier"] == APP_ID and info["CFBundleExecutable"] == "Multi Backup"
                 and info["CFBundleShortVersionString"] == "0.1.0" and info["LSMinimumSystemVersion"] == "13.0"
-                and info["CFBundleVersion"] == "660",
+                and info["CFBundleVersion"] == "667" and info["CFBundlePackageType"] == "APPL",
                 "Unexpected Rust app metadata")
 
 
@@ -115,10 +115,16 @@ def verify(path, identity, disk=False):
 
 
 def public_modes(root):
-    root.chmod(0o755)
-    for folder in root.rglob("*"):
-        if folder.is_dir():
-            folder.chmod(0o755)
+    # Normalize only public payloads, never the temporary keychain or its parent.
+    INV["ordinary"](root, directory=True)
+    for entry in [root, *root.rglob("*")]:
+        info = entry.lstat()
+        if stat.S_ISDIR(info.st_mode):
+            entry.chmod(0o755)
+        else:
+            require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, "Unexpected payload link")
+            executable = entry.relative_to(root).as_posix() in INV["MAC_PROGRAMS"] | {"usr/local/bin/" + BIN}
+            entry.chmod(0o755 if executable else 0o644)
 
 
 def prepare(kind, files, arch, work, identity=None):
@@ -172,7 +178,7 @@ def check_installer(proof, installer):
 
 def package(root, dest, installer=None, keychain=None):
     opts = ["--sign", installer["name"], "--keychain", str(keychain), "--timestamp"] if installer else []
-    execute("/usr/bin/pkgbuild", "--root", root, "--identifier", PKG_ID, "--version", "0.1.0.660",
+    execute("/usr/bin/pkgbuild", "--root", root, "--identifier", PKG_ID, "--version", "0.1.0.667",
             "--install-location", "/", "--ownership", "recommended", *opts, dest)
     if installer:
         proof = execute("/usr/sbin/pkgutil", "--check-signature", dest).decode()
@@ -185,6 +191,8 @@ def package(root, dest, installer=None, keychain=None):
 
 
 def image(app, dmg, identity):
+    INV["ordinary"](app.parent, directory=True)
+    app.parent.chmod(0o755)
     (app.parent / "Applications").symlink_to("/Applications")
     for trial in range(4):
         try:
@@ -199,6 +207,123 @@ def image(app, dmg, identity):
     sign(dmg, identity, True)
 
 
+def policy_tool():
+    for path in ("/usr/bin/syspolicy_check", "/usr/sbin/syspolicy_check"):
+        if os.access(path, os.X_OK):
+            return path
+    raise FileNotFoundError("Missing macOS distribution checker")
+
+
+def policy_reason(output):
+    # Return only fixed labels. Tool text can include paths, names and signing details.
+    data = output.lower()
+    for marker, category in (
+        (b"assessments disabled", "policy-disabled"),
+        (b"security disabled", "policy-disabled"),
+        (b"override=", "policy-override"),
+        (b"revoked", "revoked"),
+        (b"unnotarized", "unnotarized"),
+        (b"notary ticket", "ticket"),
+        (b"no usable signature", "signature"),
+        (b"invalid signature", "signature"),
+        (b"sealed resource", "resource"),
+        (b"does not seem to be an app", "bundle"),
+        (b"bundle format", "bundle"),
+        (b"insufficient user context", "session"),
+        (b"permission denied", "permissions"),
+        (b"operation not permitted", "permissions"),
+        (b"internal error", "system-error"),
+        (b"rejected", "rejected"),
+    ):
+        if marker in data:
+            return category
+    return "unclassified"
+
+
+def assess(kind, target):
+    modes = {"app": "execute", "mounted-app": "execute", "dmg": "open", "pkg": "install"}
+    mode = modes[kind]
+    target = target.resolve(strict=True)
+    flags = ["--context", "context:primary-signature"] if kind == "dmg" else []
+    # Neither consume a pre-stapling assessment nor seed the next one.
+    command = ["/usr/sbin/spctl", "--assess", "--ignore-cache", "--no-cache",
+               "--verbose=2", "--type", mode, *flags, target]
+    checks = [("spctl", command)]
+    if mode == "execute":
+        checks.append(("distribution", [policy_tool(), "distribution", target]))
+    env = {"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LC_ALL": "C"}
+    for check, argv in checks:
+        try:
+            proc = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                                  timeout=180, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            print(f"Gatekeeper {kind} {check} unavailable-or-timeout", flush=True)
+            raise
+        output = proc.stdout + b"\n" + proc.stderr
+        reason = policy_reason(output)
+        if proc.returncode != 0 or reason in ("policy-disabled", "policy-override"):
+            print(f"Gatekeeper {kind} {check} exit={proc.returncode} reason={reason}", flush=True)
+            raise ValueError("macOS assessment failed")
+        if check == "spctl":
+            lines = [line.strip() for line in output.splitlines()]
+            # A local rule or disabled assessment is not Developer ID acceptance.
+            if (reason != "unclassified"
+                    or [x for x in lines if x.endswith(b": accepted")] != [os.fsencode(target) + b": accepted"]
+                    or [x for x in lines if x.startswith(b"source=")] != [b"source=Notarized Developer ID"]
+                    or b"rejected" in output.lower()):
+                print(f"Gatekeeper {kind} spctl unexpected-verdict reason={reason}", flush=True)
+                raise ValueError("Missing notarized Developer ID verdict")
+        print(f"Gatekeeper {kind} {check} passed", flush=True)
+
+
+def payload_digest(app):
+    require(stat.S_IMODE(INV["ordinary"](app, directory=True).st_mode) == 0o755, "App mode")
+    records = {}
+    for entry in app.rglob("*"):
+        info = entry.lstat()
+        name = entry.relative_to(app).as_posix()
+        mode = stat.S_IMODE(info.st_mode)
+        if stat.S_ISDIR(info.st_mode):
+            require(mode == 0o755, "App directory mode")
+            records[name] = (mode, None)
+            continue
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, "Unexpected app entry")
+        require(mode == (0o755 if name in INV["MAC_PROGRAMS"] else 0o644), "App file mode")
+        records[name] = (mode, hashlib.sha256(INV["read"](entry, CAP)).hexdigest())
+    require(FILES["desktop"] <= records.keys(), "Incomplete application")
+    return records
+
+
+def verify_image(dmg, app, signer):
+    # A private mount point outside the signing tree. Never launch the app here.
+    expected = payload_digest(app)
+    mount = Path(tempfile.mkdtemp(prefix="mb-readonly-"))
+    attached = False
+    try:
+        try:
+            execute("/usr/bin/hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen",
+                    "-owners", "on", "-mountpoint", mount, dmg)
+            attached = True
+            require(os.path.ismount(mount) and os.statvfs(mount).f_flag & os.ST_RDONLY,
+                    "Expected a read-only mount")
+            require({p.name for p in mount.iterdir() if not p.name.startswith(".")} ==
+                    {PRODUCT, "Applications"} and os.readlink(mount / "Applications") == "/Applications",
+                    "Unexpected image layout")
+            installed = mount / PRODUCT
+            require(payload_digest(installed) == expected, "Mounted app differs")
+            verify(installed, signer)
+            if signer is not None:
+                execute("/usr/bin/xcrun", "stapler", "validate", installed)
+                assess("mounted-app", installed)
+        finally:
+            if attached or os.path.ismount(mount):
+                execute("/usr/bin/hdiutil", "detach", mount)
+    finally:
+        # Never recursively remove a mount, including on an unsuccessful detach.
+        if mount.exists() and not os.path.ismount(mount):
+            mount.rmdir()
+
+
 def stage(kind, arch, dest):
     if kind == "desktop":
         original = ROOT / "dist-rust" / PRODUCT
@@ -209,7 +334,7 @@ def stage(kind, arch, dest):
         require(hashlib.sha256(wheel).hexdigest() == pins["macos-" + arch]["zip"], "Unexpected lab wheel")
         del files["Contents/_CodeSignature/CodeResources"]
         info = plistlib.loads(files["Contents/Info.plist"])
-        info["CFBundleVersion"] = "660"
+        info["CFBundleVersion"] = "667"
         files["Contents/Info.plist"] = plistlib.dumps(info)
     else:
         files = {BIN: INV["read"](ROOT / "rust/target/release" / BIN)}
@@ -219,6 +344,10 @@ def stage(kind, arch, dest):
         if kind == "agent":
             package(artifact, work / "agent.pkg")
         else:
+            policy_tool()
+            disk = work / "desktop.dmg"
+            image(artifact, disk, None)
+            verify_image(disk, artifact, None)
             marker = artifact / "Contents/Resources/licenses/LICENSE"
             with marker.open("ab") as out:
                 out.write(b"altered")
@@ -263,7 +392,7 @@ def notarize(target, submission, key, key_id, issuer):
     return result
 
 
-def release(arch, work, inp, out):
+def release(arch, work, inp, out, original_search):
     team, key_id, issuer = (os.environ["APPLE_" + k] for k in ("TEAM_ID", "NOTARY_API_KEY_ID", "NOTARY_API_ISSUER_ID"))
     require(TOKEN_ID.fullmatch(key_id) and UUID.fullmatch(issuer), "Invalid notary identity")
     raw = KEYS["decode"](os.environ["APPLE_NOTARY_API_KEY_BASE64"])
@@ -286,15 +415,23 @@ def release(arch, work, inp, out):
     package(root, pkg, identities["Installer"], chain)
     verify(root / "usr/local/bin" / BIN, signer)
     proof = {"app": notarize(app, desktop, key, key_id, issuer)}
+    public_modes(app)
     verify(app, signer)
-    execute("/usr/sbin/spctl", "--assess", "--type", "execute", app)
+    # Assess outside the temporary signing search list. Restore it only for DMG signing.
+    security = "/usr/bin/security"
+    execute(security, "list-keychains", "-d", "user", "-s", *original_search)
+    assess("app", app)
+    execute(security, "list-keychains", "-d", "user", "-s", chain)
     image(app, dmg, signer)
+    execute(security, "list-keychains", "-d", "user", "-s", *original_search)
     for target in [dmg, pkg]:
         proof[target.suffix] = notarize(target, target, key, key_id, issuer)
     verify(dmg, signer, True)
-    execute("/usr/sbin/spctl", "--assess", "--type", "open", "--context", "context:primary-signature", dmg)
-    execute("/usr/sbin/spctl", "--assess", "--type", "install", pkg)
-    receipt = {"source": os.environ["GITHUB_SHA"], "run": os.environ["GITHUB_RUN_ID"],
+    assess("dmg", dmg)
+    verify_image(dmg, app, signer)
+    assess("pkg", pkg)
+    receipt = {"gatekeeper": ["app", "dmg", "mounted-app", "pkg"],
+                   "source": os.environ["GITHUB_SHA"], "run": os.environ["GITHUB_RUN_ID"],
                    "attempt": os.environ["GITHUB_RUN_ATTEMPT"], "ci": json.loads((inp / "ci.json").read_bytes()),
                    "arch": arch, "notarizations": proof, "certificates": {k: v["fingerprint"] for k, v in identities.items()},
                    "sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (dmg, pkg)}}
@@ -316,7 +453,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=folder) as temp:
         work = Path(temp)
         try:
-            release(arch, work, folder / "apple-input", folder / "apple-verified")
+            release(arch, work, folder / "apple-input", folder / "apple-verified", old)
         finally:
             chain = work / "apple.keychain-db"
             try:

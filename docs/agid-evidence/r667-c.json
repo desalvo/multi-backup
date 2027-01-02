@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "ebe7bcdedd59ce8bb9b57e27d53065ea3d0a5e977c3f9a9b1cbe26e7f994e0d4",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "r667. Permessi del pacchetto, protezione del sistema ospite e separazione della replica del catalogo.",
+      "rationale": "Ho verificato la classificazione APPL, i modi 0755 per eseguibili e cartelle e 0644 per risorse e dati di firma. Su un albero temporaneo ho controllato il rifiuto di collegamenti simbolici e fisici senza modificare il file privato di destinazione. Il montaggio impone la sola lettura e nessun avvio automatico. Ho rieseguito i test di isolamento del database e riletto il controllo PostgreSQL che confronta la soglia configurata con i mittenti distinti, la copertura TLS e il replay del WAL.",
+      "required": "Verificare sui due runner macOS le modalità effettive del volume e la compatibilità dei comandi. Provare la separazione dei pod e il replay su repliche guaste in ambiente autorizzato.",
+      "evidence": [
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_gatekeeper.py",
+        "tests/test_apple_signing.py",
+        "scripts/ci/native-payload-inventory.py",
+        "rust-server/src/cluster_durability.rs",
+        "deploy/replica-network.yaml",
+        "tests/test_db_network_isolation_r081.py"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "r667. Accesso alle identità Apple e limiti delle comunicazioni tra servizi.",
+      "rationale": "La richiesta resta vincolata al proprietario, al ramo, al tentativo e alle due esecuzioni complete sulla stessa revisione. Simulando il ciclo di firma ho osservato la lista originale dei portachiavi durante le valutazioni e quella temporanea per la firma del DMG. I comandi di verifica ricevono solo HOME, PATH e LC_ALL. I test di rete delle repliche sono passati. Il lettore isolato richiede sia il namespace sia le etichette del gateway e non autorizza uscite. Il database ammette i pod server dello stesso namespace sulla porta PostgreSQL.",
+      "required": "Mantenere la verifica del proprietario e dell’ambiente prima delle operazioni reali. Confermare i permessi di modifica delle etichette e l’effetto congiunto delle politiche di rete sul cluster.",
+      "evidence": [
+        ".github/workflows/apple-signing.yml",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_gatekeeper.py",
+        "tests/test_apple_signing.py",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        "tests/test_replica_network.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "r667. Integrità e provenienza della distribuzione desktop e dell’installatore dell’agente.",
+      "rationale": "La verifica del candidato mantiene i controlli su identità, impronta, firma e ticket. spctl esclude la cache e vincola il verdetto al percorso e alla fonte Notarized Developer ID. La verifica di distribuzione si aggiunge per le due copie dell’app. Ho rieseguito i 171 test Python pertinenti e simulato il rifiuto in ciascuna delle quattro fasi e controllato l’assenza di ricevuta in ogni caso. La prova locale usa firme effimere. Ho verificato anche le regole del catalogo su revoca, scadenza, regressione e corrispondenza del pacchetto e rieseguito i test Python sulle coppie di prove e sull’inventario.",
+      "required": "Richiedere due prime esecuzioni verdi sul nuovo commit prima di una richiesta autorizzata. Convalidare separatamente arm64 e x86_64 con le prove native. Il giudizio interno non attesta firma, notarizzazione o pubblicazione.",
+      "evidence": [
+        "scripts/package-rust-macos-preview.sh",
+        "scripts/ci/apple-package.py",
+        "scripts/ci/apple-control.py",
+        "tests/test_apple_gatekeeper.py",
+        "tests/test_apple_signing.py",
+        "tests/test_verify_lab_pair.py",
+        "tests/test_signpath.py",
+        "rust/src/plugin_catalog.rs"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "r667. Sostituzione dell’app sul volume, esiti obsoleti e perdita della certezza di scrittura.",
+      "rationale": "Il passaggio da app firmata a immagine montata espone al rischio di distribuire contenuto diverso da quello verificato. Ho simulato variazioni di byte e permessi, destinazione Applications errata, volume scrivibile, aggancio parziale, firma o ticket rifiutati. I casi falliscono e richiedono lo smontaggio. La verifica riguarda l’albero dell’app e il layout visibile della radice. Restano distinti i controlli contro partizioni e stato obsoleto. Ho riletto i casi di voto a tre, cinque e sette nodi, revoca della concessione e catalogo cifrato alterato.",
+      "required": "Provare montaggio e distacco effettivi su entrambi i sistemi. In caso di errore verificare i volumi residui e la causa prima di un nuovo tentativo. Conservare lo stato pendente delle scritture prive di conferma della replica.",
+      "evidence": [
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_gatekeeper.py",
+        "tests/test_apple_signing.py",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_offline.rs",
+        "rust/src/lease_checkpoint.rs",
+        "rust-server/src/cluster_durability.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "r667. Minimizzazione della diagnostica, materiali temporanei e accesso ai metadati degli archivi.",
+      "rationale": "Iniettando testo riservato simulato nelle risposte dei comandi ho osservato solo fase, stato e categorie fisse nei messaggi. La ricevuta include gli esiti e i riferimenti di provenienza, senza trascrivere gli output. Il flusso limita a tre giorni la conservazione dei candidati in Actions. Ho verificato nel codice la separazione fra amministrazione del cluster e accesso ai dati, la rettifica dopo revoca, i conteggi anonimi e i limiti alla cancellazione per protezione esplicita e WORM.",
+      "required": "Controllare i registri effettivi e l’eliminazione dei dati temporanei dopo interruzioni. Verificare chi può scaricare gli artefatti e la conservazione delle copie esportate, distinta dalla scadenza in Actions.",
+      "evidence": [
+        "scripts/ci/apple-package.py",
+        ".github/workflows/apple-signing.yml",
+        "tests/test_apple_gatekeeper.py",
+        "tests/test_apple_signing.py",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "rust-server/src/monitoring.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

@@ -1,5 +1,15 @@
 # Internal review and qualification / Revisione e qualifica interne
 
+## r667 · [Gatekeeper](APPLE_SIGNING.md) · MB-15
+
+r667 normalizes public Mac payload permissions, declares the app bundle type and checks fresh Gatekeeper verdicts and the read-only DMG before issuing a receipt.
+
+La r667 separa i permessi dei file pubblici da quelli delle chiavi, dichiara il tipo di applicazione e controlla Gatekeeper e la copia montata dal DMG in sola lettura prima di produrre la ricevuta.
+
+The 19 Apple tests include simulated verdicts, a partial attach, detach failure, ticket denial, wrong signer source, a modified executable and refusal before a receipt. In r663 the two CI runs agreed on 180 module hashes and 236 operations each. Windows verified seven files with a lab certificate. All 118 restricted roles remain lab only.
+
+Le 19 prove Apple locali non attestano una firma reale. La CI macOS deve montare un DMG di laboratorio per ogni architettura. Il tentativo protetto deve inoltre verificare identità, ticket e decisioni di sistema. Restano aperte le attestazioni operative di produzione.
+
 ## r663 · Linux plugin tests / Prove dei plugin Linux
 
 r663 isolates Linux worker tests from unrelated compiler and probe forks. A retained receipt pipe must fail for the expected reason. The next clean task and a quiescent uninstall must succeed on the first attempt.

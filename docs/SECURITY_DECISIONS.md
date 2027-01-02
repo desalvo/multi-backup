@@ -1,5 +1,15 @@
 # Security decisions for 0.1.0 / Decisioni di sicurezza per la 0.1.0
 
+## r667 · [Gatekeeper](APPLE_SIGNING.md) · MB-15
+
+r667 normalizes public Mac payload permissions, declares the app bundle type and checks fresh Gatekeeper verdicts and the read-only DMG before issuing a receipt.
+
+La r667 separa i permessi dei file pubblici da quelli delle chiavi, dichiara il tipo di applicazione e controlla Gatekeeper e la copia montata dal DMG in sola lettura prima di produrre la ricevuta.
+
+The signed archive, signing keychain and runner policy are separate trust boundaries. Correct the public modes before assessment. Reject payload links, extra signing sources, local overrides, conflicting verdicts and writable or altered images. Use the original keychain search list during assessment. Keep Gatekeeper enabled and never run an application from the signing job. Publish no tool text, path, key, fingerprint or account name in diagnostics.
+
+La chiave privata rimane confinata. Il controllo esclude collegamenti nel pacchetto, firme locali, eccezioni di sistema, volumi scrivibili e modifiche ai file. L’unico collegamento previsto nel DMG è quello esterno all’app verso Applicazioni. Lo smontaggio è obbligatorio. Un errore interrompe il processo prima della ricevuta. I log della r663 non identificano la causa del rifiuto.
+
 ## r663 · Linux plugin tests / Prove dei plugin Linux
 
 r663 isolates Linux worker tests from unrelated compiler and probe forks. A retained receipt pipe must fail for the expected reason. The next clean task and a quiescent uninstall must succeed on the first attempt.
