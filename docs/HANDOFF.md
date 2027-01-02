@@ -1,5 +1,15 @@
 # Multi Backup - portable project handoff
 
+## r663 · Linux plugin tests / Prove dei plugin Linux
+
+r663 isolates Linux worker tests from unrelated compiler and probe forks. A retained receipt pipe must fail for the expected reason. The next clean task and a quiescent uninstall must succeed on the first attempt.
+
+La r663 isola le prove dei processi Linux dagli avvii del compilatore e delle altre sonde. Il test richiede il rifiuto specifico di un canale lasciato aperto, poi verifica una nuova operazione valida e la rimozione immediata del modulo senza tentativi aggiuntivi.
+
+[r661 Linux](https://github.com/desalvo/multi-backup/actions/runs/53227196652/job/164838534038) · [Production CI](https://github.com/desalvo/multi-backup/actions/runs/53227196367) · [Windows lab](https://github.com/desalvo/multi-backup/actions/runs/53227196206) · [Rocky 10 desktop](https://github.com/desalvo/multi-backup/actions/runs/53212009948/job/164805734624) · [Rocky 10 agent](https://github.com/desalvo/multi-backup/actions/runs/53212009948/job/164805734703) · [r660 integrated](https://github.com/desalvo/multi-backup/actions/runs/53212010130) · [r660 production](https://github.com/desalvo/multi-backup/actions/runs/53212009948)
+
+The r661 integrated Linux x86-64 lifecycle check failed before the installer stages. That revision cannot authorize Apple signing. Both r660 workflows, twelve original archives, 180 module identities and both Rocky 10 builds were checked independently. On r661 the Windows lab verified seven files, rejected tampering and removed both installations. Require two fresh successful first attempts on r663 and owner approval before notarization.
+
 ## r661 · [Apple Developer ID](./APPLE_SIGNING.md)
 
 r661 checks the exact Developer ID Installer status, certificate chain and leaf fingerprint. A signing failure reports only the exception category and source locations. The first run explains how to sign with existing identities without reading secrets.

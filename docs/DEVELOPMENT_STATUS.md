@@ -1,3 +1,9 @@
+## r663 · Linux plugin tests / Prove dei plugin Linux
+
+r663 isolates Linux worker tests from unrelated compiler and probe forks. A retained receipt pipe must fail for the expected reason. The next clean task and a quiescent uninstall must succeed on the first attempt.
+
+La r663 isola le prove dei processi Linux dagli avvii del compilatore e delle altre sonde. Il test richiede il rifiuto specifico di un canale lasciato aperto, poi verifica una nuova operazione valida e la rimozione immediata del modulo senza tentativi aggiuntivi.
+
 ## r661 · [Apple Developer ID](./APPLE_SIGNING.md)
 
 r661 checks the exact Developer ID Installer status, certificate chain and leaf fingerprint. A signing failure reports only the exception category and source locations. The first run explains how to sign with existing identities without reading secrets.

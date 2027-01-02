@@ -1,0 +1,193 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Ingressi delle prove Linux r663 e controlli di formato invariati.",
+      "rationale": "Per 6.1 le prove usano parametri espliciti del compilatore e richieste sintetiche costanti. Restano i rifiuti di dati malformati, ricevute non strutturate e identificativi inattesi. Per 6.1.6 il pacchetto richiede elenco esatto e radice canonica. Ho ripetuto i rifiuti per percorsi non validi. Per 6.1.3, 7.5 e 7.5.9 i test del lettore libvirt isolato respingono DTD ed entità esterne anche in UTF-16. Per 6.1.7 ho rieseguito i controlli sulla forma delle query Proxmox e il passaggio separato dei dati.",
+      "required": "Ripetere le verifiche di ammissione in CI su tutte le architetture previste.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/archive.rs",
+        "tests/test_libvirt_xml_security.py",
+        "tests/test_ha_proxmox_vm.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Verifica del ruolo richiesto e dell’autorità locale in presenza del nuovo isolamento dei processi di prova.",
+      "rationale": "Per 5.7, 5.7.1 e 5.7.5 i tre casi esclusivi continuano a usare la verifica reale di politica e firma. Ho rieseguito i casi che negano il ruolo di destinazione a un modulo abilitato alla sola lettura, il cambio di impronta e la revoca. Per 6.2 e 6.2.1.3 restano i controlli lato server. Ho esaminato la prova di logout su repliche e quella di rifiuto della scrittura al lettore. Ho ripetuto sul nucleo locale la revoca della delega fra siti. La richiesta Apple resta legata a titolare, ramo, revisione e singolo tentativo.",
+      "required": "Rieseguire la verifica su repliche PostgreSQL. Non autorizzare l’uso delle identità Apple sulla revisione precedente con verifica integrata fallita.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        "scripts/ci/apple-control.py",
+        "tests/test_apple_signing.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Chiavi di prova, processi figli e confine con i segreti di firma.",
+      "rationale": "Per 5.2.3 e 5.7 il broker mantiene l’ambiente ridotto e una directory privata per la libreria. La prova controlla la limitazione dei privilegi del processo e la disattivazione dei dump. Per 5.8, 5.8.1 e 6.3.4 le coppie di laboratorio sono effimere. Nessuna chiave Apple viene richiesta dai test. Ho controllato la separazione del token nel profilo pubblico GitHub e le prove locali di rifiuto degli alias e dei permessi aperti sul deposito cifrato. Il blocco introdotto non è un controllo di accesso per la produzione.",
+      "required": "Conservare l’approvazione dell’ambiente e verificare la rimozione delle credenziali dopo l’operazione autorizzata. Evitare il debug di sessioni con segreti.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/plugins/github/src/github_native.rs",
+        "rust/src/vault.rs",
+        "scripts/ci/apple-control.py",
+        "scripts/ci/apple-package.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Integrità dei moduli, delle ricevute e degli ingressi di firma.",
+      "rationale": "Per 5.8 e 5.8.6 il controllo confronta la versione e l’impronta autorizzata con il contenuto firmato. Le prove ripetute respingono una libreria modificata e una sostituzione priva della precedente chiave durante la rotazione. Per 6.3 e 6.3.1 nessun trasporto è stato modificato. Ho rieseguito i controlli del protocollo agente contro replay e metadati alterati e gli esami Apple sulla provenienza dei file e sui tentativi. Un processo terminato con un canale ancora aperto non produce un risultato accettato.",
+      "required": "Verificare le due esecuzioni complete sullo stesso sorgente e le ricevute notarili solo dopo consensi e firma reali.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/agent_protocol.rs",
+        "scripts/ci/apple-control.py",
+        "tests/test_apple_signing.py"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Concorrenza nel programma di test e atomicità del ciclo di installazione Linux.",
+      "rationale": "Per 5.6 e 6.1 la modifica riguarda le prove con directory temporanee separate. Per 6.4, 6.4.5 e 6.4.6 ho verificato che ciascuno dei 18 casi acquisisca il blocco prima delle risorse di prova. I tre utilizzatori del processo esecutore prendono il blocco esclusivo, gli altri mantengono concorrenza di lettura. Il codice operativo conserva i controlli sul proprietario e sullo stato incompleto. La prova verifica il diniego a blocco occupato, preserva il file estraneo e ora richiede il successo immediato dopo il rilascio, senza ritentare.",
+      "required": "Il log r661 non identifica il processo che tratteneva il canale. L’isolamento riduce l’interferenza tra prove, senza dimostrare l’assenza di altre cause in esecuzioni concorrenti reali.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/dynamic_plugins.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol/copy.rs"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Telemetria del processo di prova e riservatezza dei resoconti.",
+      "rationale": "Per 5.4 e 5.4.4 la prova contiene ancora un evento valido e un messaggio sintetico privato. Per 6.4 e 6.4.2 ho verificato il rifiuto del figlio con canale aperto e la distinzione tra arresto ed errore di telemetria nel giornale. Per 6.6, 6.6.1 e 6.6.2 il test rieseguito controlla che testo privato, identificativo del modulo e identificativo di sessione non entrino nel giornale. Ho rieseguito i controlli sugli artefatti riservati e sulla diagnostica limitata del processo Apple.",
+      "required": "Riesaminare campioni privi di dati sensibili della CI nativa. Evitare la registrazione dei byte delle ricevute e dei valori di ambiente.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/plugin_diagnostics.rs",
+        "tests/test_confidential_artifacts.py",
+        "scripts/ci/apple-package.py",
+        "tests/test_apple_signing.py"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Interfaccia nativa, gestione delle lunghezze e durata dei processi su Linux.",
+      "rationale": "Per 5.5 e 5.3.5 la dichiarazione della funzione write di prova usa ora un puntatore const a c_void e conserva la lunghezza esatta dei due buffer vivi. Per 6.5 e 6.5.5 ho verificato il limite di 64 KiB, il controllo saturante della somma e la prova sul buffer insufficiente. Per 6.4 e 6.4.4 l’uscita del capogruppo è osservata prima della raccolta definitiva. Il caso con discendente richiede l’errore specifico prima di cinque secondi e il successivo processo pulito deve riuscire. Undici prove del binario di integrazione locale sono passate con otto thread. Il resoconto completo riporta 18 su 18.",
+      "required": "Verificare le scadenze anche sotto carico sui runner. Una ricevuta incerta richiede ispezione della destinazione prima di qualsiasi ulteriore operazione.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/dynamic_task.rs",
+        "rust/src/operation_timeout.rs",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Tutela dei dati durante gli errori di modulo e le verifiche di ripristino.",
+      "rationale": "Per 5.1 e 5.2.6 la prova del figlio interrotto invoca un modulo sintetico senza dati di backup. Il successivo caso positivo apre una nuova esecuzione. Per 6.1, 6.3, 5.8.6 e 6.4.5 ho verificato la conservazione dei file estranei, il rifiuto dell’aggiornamento manomesso e le prove locali di copia annullata e di destinazione creata in concorrenza. Per 6.4 il documento di sicurezza esclude la ripetizione automatica di scritture ambigue. Le 93 prove Python selezionate sono passate e includono i controlli sulle evidenze di recupero.",
+      "required": "Confrontare le nuove evidenze originali di recupero dei due flussi. Queste prove non qualificano in produzione alcun servizio o ruolo aggiuntivo.",
+      "evidence": [
+        "docs/AGID_AUTOMATION.json",
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/dynamic_plugins.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol/copy.rs",
+        "tests/test_verify_lab_pair.py",
+        "tests/test_native_recovery_archive.py",
+        "tests/test_provider_recovery_join.py"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

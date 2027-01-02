@@ -3,6 +3,14 @@ use ring::{rand::SystemRandom,signature::{Ed25519KeyPair,KeyPair}};
 use sha2::{Digest,Sha256};
 use std::{collections::{BTreeMap,BTreeSet},fs,path::{Path,PathBuf},process::Command};
 
+// The Linux broker requires EOF at worker exit, before signalling the group.
+// A sibling test forking rustc or a probe can hold a CLOEXEC pipe writer or
+// package lock until exec. Keep those fixtures parallel with each other, but
+// give the three worker tests exclusive access to this process's fd table.
+// No changes to the production broker, timeouts, or authorization decisions.
+#[cfg(target_os="linux")]
+static FIXTURE_PROCESSES: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
 fn private_write(path:&Path,bytes:&[u8]){
     fs::write(path,bytes).unwrap();
     #[cfg(unix)]{
@@ -31,10 +39,10 @@ fn versioned_fixture(root:&Path,abi:u32,name:&str,roles:Vec<String>,revision:u32
     let body=unsafe{std::slice::from_raw_parts(p,n)};
     #[cfg(target_os="linux")]
     if std::env::var_os("MB_INTERNAL_WORKER_DIAGNOSTICS_V1").is_some(){
-        extern "C"{fn write(fd:i32,p:*const u8,n:usize)->isize;}
+        extern "C"{fn write(fd:i32,p:*const std::ffi::c_void,n:usize)->isize;}
         let typed=[20u8,2,1,0,0,0,11,0xA7];
         let secret=b"synthetic-private-diagnostic-string";
-        unsafe{write(198,typed.as_ptr(),typed.len());write(198,secret.as_ptr(),secret.len());}
+        unsafe{write(198,typed.as_ptr().cast(),typed.len());write(198,secret.as_ptr().cast(),secret.len());}
     }
     #[cfg(target_os="linux")]
     if body==b"{\"case\":\"synthetic-crash\"}"{
@@ -90,6 +98,8 @@ fn versioned_fixture(root:&Path,abi:u32,name:&str,roles:Vec<String>,revision:u32
 }
 #[test]
 fn signed_native_module_requires_local_approval_and_can_be_revoked_without_restart(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     let temp=tempfile::tempdir().unwrap();
     let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
     let (policy,binary)=fixture(&root,1);
@@ -120,6 +130,8 @@ fn signed_native_module_requires_local_approval_and_can_be_revoked_without_resta
 }
 #[test]
 fn authentic_library_with_wrong_exported_abi_is_rejected_by_host(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     let temp=tempfile::tempdir().unwrap();
     let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
     let (policy,_)=fixture(&root,2);
@@ -129,6 +141,8 @@ fn authentic_library_with_wrong_exported_abi_is_rejected_by_host(){
 
 #[test]
 fn mixed_cpu_cluster_accepts_same_logical_release_but_warns_on_real_drift(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     let temp=tempfile::tempdir().unwrap();
     let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
     let (policy,_)=fixture(&root,1);
@@ -164,6 +178,8 @@ fn mixed_cpu_cluster_accepts_same_logical_release_but_warns_on_real_drift(){
 
 #[test]
 fn live_registry_reloads_approval_without_restart_and_clears_failed_policy(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     let temp=tempfile::tempdir().unwrap();
     let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
     let policy_file=temp.path().join("policy.json");
@@ -184,6 +200,7 @@ fn live_registry_reloads_approval_without_restart_and_clears_failed_policy(){
 #[cfg(target_os="linux")]
 #[test]
 fn signed_task_execution_requires_fresh_policy_and_exact_role(){
+    let _worker = FIXTURE_PROCESSES.write().unwrap();
     use multi_backup_core::dynamic_task::Role;
     use std::time::Duration;
     let temp=tempfile::tempdir().unwrap();
@@ -201,8 +218,11 @@ fn signed_task_execution_requires_fresh_policy_and_exact_role(){
     assert_eq!(pinned(&policy.approved[name].sha256).unwrap(),serde_json::json!({"success":true}));
     assert!(run(Role::BackupInput,b"{\"case\":\"invalid-receipt\"}").is_err());
     let start=std::time::Instant::now();
-    assert!(run(Role::BackupInput,b"{\"case\":\"synthetic-orphan\"}").is_err());
+    let orphan = run(Role::BackupInput,br#"{"case":"synthetic-orphan"}"#).unwrap_err();
+    assert!(orphan.to_string().contains("open receipt channel"), "unexpected failure: {orphan}");
     assert!(start.elapsed()<Duration::from_secs(5));
+    // A genuine leak must be refused, then a different clean worker must succeed.
+    assert_eq!(run(Role::BackupInput,b"{}").unwrap(),serde_json::json!({"success":true}));
     assert!(run(Role::RestoreOutput,b"{}").is_err());
     assert!(run(Role::BackupInput,b"bad").is_err());
     assert!(run(Role::BackupInput,b"{\"case\":\"bad\"}").is_err());
@@ -218,6 +238,7 @@ fn signed_task_execution_requires_fresh_policy_and_exact_role(){
 #[cfg(target_os="linux")]
 #[test]
 fn signed_task_crash_and_role_denial_are_anonymous_and_recoverable(){
+    let _worker = FIXTURE_PROCESSES.write().unwrap();
     use std::{io::Read,time::Duration,os::unix::fs::PermissionsExt};
     use multi_backup_core::{dynamic_task::Role,plugin_diagnostics::Session};
     let temp=tempfile::tempdir().unwrap();
@@ -257,6 +278,8 @@ fn signed_task_crash_and_role_denial_are_anonymous_and_recoverable(){
 
 #[test]
 fn migrated_catalog_id_accepts_only_its_removed_roles_and_other_ids_remain_reserved(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     let temp=tempfile::tempdir().unwrap();
     let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
     let (policy,_)=named_fixture(&root,1,"mail-server",vec!["b-in".into(),"r-out".into()]);
@@ -278,6 +301,7 @@ fn migrated_catalog_id_accepts_only_its_removed_roles_and_other_ids_remain_reser
 #[cfg(target_os="linux")]
 #[test]
 fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
+    let _worker = FIXTURE_PROCESSES.write().unwrap();
     use std::os::unix::fs::PermissionsExt;
     let temp=tempfile::tempdir().unwrap();
     let root=temp.path().join("installed");let source=temp.path().join("incoming");
@@ -352,23 +376,8 @@ fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
     assert!(root.join(name).exists());
     fs2::FileExt::unlock(&lock).unwrap();
     drop(lock);
-    // Other parallel tests spawn compiler/worker children. A fork may
-    // transiently inherit a CLOEXEC descriptor until exec; the private
-    // fixture is otherwise quiescent. Keep production nonblocking and
-    // assert the busy denial above; retry ONLY the explicit OS lock error
-    // here, never a partial remove, authorization or integrity failure.
-    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(3);
-    loop{
-        match dp::lifecycle::remove(&root,&policy_file,name,&new,&remove){
-            Ok(_)=>break,
-            Err(e) if e.downcast_ref::<std::io::Error>().is_some_and(|v|v.kind()==std::io::ErrorKind::WouldBlock)
-                 && std::time::Instant::now()<deadline=>{
-                assert!(root.join(name).exists());
-                std::thread::sleep(std::time::Duration::from_millis(20));
-            }
-            Err(e)=>panic!("quiescent lifecycle removal failed: {e}"),
-        }
-    }
+    // With sibling forks excluded, a quiescent removal must succeed on its first try.
+    dp::lifecycle::remove(&root,&policy_file,name,&new,&remove).unwrap();
     assert!(!root.join(name).exists());
     let scan=dp::scan(&root,&revoked).unwrap();
     assert!(scan.modules.is_empty()&&scan.rejected==0);
@@ -376,6 +385,8 @@ fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
 
 #[test]
 fn mounted_bridge_ids_are_explicit_and_never_implicitly_qualified(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     for &name in dp::BRIDGE_CATALOG_IDS{
         let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
         let roles=if matches!(name,"vmware"|"ovirt"|"github"|"kubernetes"){vec!["b-in".into(),"r-out".into()]}else if name=="anti-ransomware-vault"{vec!["b-out".into(),"r-in".into()]}else if matches!(name,"icloud"|"hdfs"|"afs"){vec!["b-in".into(),"r-in".into()]}else{vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]};
@@ -386,6 +397,8 @@ fn mounted_bridge_ids_are_explicit_and_never_implicitly_qualified(){
 
 #[test]
 fn virtual_machine_bridge_rejects_unimplemented_archive_roles(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     for name in ["vmware","ovirt","github","kubernetes"]{
         let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
         let (policy,_)=named_fixture(&root,1,name,vec!["b-out".into()]);
@@ -395,6 +408,8 @@ fn virtual_machine_bridge_rejects_unimplemented_archive_roles(){
 
 #[test]
 fn box_signed_new_provider_manifest_is_authorized(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
     let (policy,_)=named_fixture(&root,1,"box",vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]);
     assert!(dp::verify(&root,"box",&policy).is_ok());
@@ -402,6 +417,8 @@ fn box_signed_new_provider_manifest_is_authorized(){
 
 #[test]
 fn worm_bridge_denies_plaintext_roles(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
     let (policy,_)=named_fixture(&root,1,"anti-ransomware-vault",vec!["r-out".into()]);
     assert!(dp::verify(&root,"anti-ransomware-vault",&policy).is_err());
@@ -409,6 +426,8 @@ fn worm_bridge_denies_plaintext_roles(){
 
 #[test]
 fn icloud_write_roles_require_separate_local_approval(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     for role in ["b-out","r-out"]{
         let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
         let (mut policy,_)=named_fixture(&root,1,"icloud",vec![role.into()]);
@@ -420,6 +439,8 @@ fn icloud_write_roles_require_separate_local_approval(){
 
 #[test]
 fn approved_expansion_ids_have_exact_signed_role_boundaries(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     for (id,roles) in dp::EXPANSION_CATALOG_ROLES{
         let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
         for role in ["b-in","b-out","r-in","r-out"]{
@@ -432,6 +453,8 @@ fn approved_expansion_ids_have_exact_signed_role_boundaries(){
 
 #[test]
 fn alfresco_has_only_independent_signed_role_authorization(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
     let (policy,_)=named_fixture(&root,1,"alfresco",vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]);
     assert!(dp::verify(&root,"alfresco",&policy).is_ok());
@@ -441,6 +464,8 @@ fn alfresco_has_only_independent_signed_role_authorization(){
 
 #[test]
 fn hdfs_bridge_requires_exact_signed_approval_for_all_four_roles(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
     for role in ["b-in","b-out","r-in","r-out"]{
         let (policy,_)=named_fixture(&root,1,"hdfs",vec![role.into()]);
@@ -458,6 +483,8 @@ fn hdfs_bridge_requires_exact_signed_approval_for_all_four_roles(){
 
 #[test]
 fn afs_write_roles_require_separate_local_approval(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
     for role in ["b-out","r-out"]{
         let (mut policy,_)=named_fixture(&root,1,"afs",vec![role.into()]);
@@ -470,6 +497,8 @@ fn afs_write_roles_require_separate_local_approval(){
 
 #[test]
 fn gcs_signed_four_role_package_needs_every_local_grant_and_unrevoked_identity(){
+    #[cfg(target_os="linux")]
+    let _fixture = FIXTURE_PROCESSES.read().unwrap();
     let tmp=tempfile::tempdir().unwrap();
     let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
     let roles=["b-in","b-out","r-in","r-out"];

@@ -830,9 +830,13 @@
   },
   {
     "id": "MB-12",
-    "status": "in_progress",
-    "title": "Verify the corrected pycparser 3.13 inventory. Require both full runs, Rocky 10 desktop and agent RPMs, and twelve matching archives with signed post-recovery operation reports on the same revision.",
+    "status": "done",
+    "title": "Checked the corrected pycparser inventory, Rocky Linux 10 desktop and agent jobs and all 12 original r660 archives, including 180 matching module digests and both post-recovery reports per workflow. Reverify each new candidate.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/53212009948/job/164805734624",
+      "https://github.com/desalvo/multi-backup/actions/runs/53212009948/job/164805734703",
+      "https://github.com/desalvo/multi-backup/actions/runs/53212010130",
+      "https://github.com/desalvo/multi-backup/actions/runs/53212009948",
       "https://github.com/desalvo/multi-backup/commit/569ca94617d68ef0c4413e4910f72aa708e24c41",
       "https://github.com/desalvo/multi-backup/actions/runs/53139903731",
       "https://github.com/desalvo/multi-backup/actions/runs/53139903908",
@@ -879,9 +883,10 @@
   },
   {
     "id": "MB-14",
-    "status": "in_progress",
-    "title": "r659 verified both Windows lab stages and negative controls. Foundation submission is outside scope. Require explicit acceptance of both Inno uninstallers, license review and closure of MB-58 before public signing.",
+    "status": "done",
+    "title": "Windows lab preparation passed both signing stages, seven file checks, tamper rejection and two uninstallations on r661. Public signing and Foundation onboarding remain outside the lab and blocked under MB-13.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/53227196206",
       "docs/SIGNPATH.md",
       "CODE_SIGNING.md",
       "PRIVACY.md",
@@ -899,8 +904,11 @@
   {
     "id": "MB-15",
     "status": "in_progress",
-    "title": "Verify updated Apple package checks in full CI. Reuse the imported identities. Obtain and check Intel and Apple Silicon signing and notarization receipts with owner approval.",
+    "title": "Require new first-attempt CI after the r661 worker failure, then verify both Developer ID notarization receipts with owner approval. Preserve existing identities.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/53227196652/job/164838534038",
+      "https://github.com/desalvo/multi-backup/actions/runs/53227196367",
+      "rust/tests/dynamic_plugins.rs",
       "https://github.com/desalvo/multi-backup/actions/runs/53212009948",
       "https://github.com/desalvo/multi-backup/actions/runs/53212010130",
       "https://github.com/desalvo/multi-backup/actions/runs/53212009731/attempts/3",

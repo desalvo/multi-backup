@@ -1,5 +1,15 @@
 # Security decisions for 0.1.0 / Decisioni di sicurezza per la 0.1.0
 
+## r663 · Linux plugin tests / Prove dei plugin Linux
+
+r663 isolates Linux worker tests from unrelated compiler and probe forks. A retained receipt pipe must fail for the expected reason. The next clean task and a quiescent uninstall must succeed on the first attempt.
+
+La r663 isola le prove dei processi Linux dagli avvii del compilatore e delle altre sonde. Il test richiede il rifiuto specifico di un canale lasciato aperto, poi verifica una nuova operazione valida e la rimozione immediata del modulo senza tentativi aggiuntivi.
+
+The failing receipt check is consistent with temporary file descriptor inheritance at fork, but the CI log cannot identify which process held the pipe. A test-only read/write lock keeps the other fixtures parallel while isolating the three Linux worker cases. The synthetic descendant still holds stdout after its leader exits. Require an open-channel error before the deadline, then repeat with a fresh worker. Keep the busy-lock denial. No broker code, production timeout, key, signing scope or trust policy changed. Never replay a real backup on an ambiguous receipt.
+
+Il log non identifica il processo che ha mantenuto aperta la pipe. Un descrittore può restare aperto tra fork ed exec. Il blocco è limitato ai test. Un processo figlio che conserva davvero lo standard output deve essere respinto prima della scadenza. Resta obbligatorio il rifiuto della rimozione durante un blocco. Nessun cambiamento ai processi di produzione, alle chiavi o alle autorizzazioni. Non ripetere una scrittura reale in caso di esito incerto.
+
 ## r661 · [Apple Developer ID](./APPLE_SIGNING.md)
 
 r661 checks the exact Developer ID Installer status, certificate chain and leaf fingerprint. A signing failure reports only the exception category and source locations. The first run explains how to sign with existing identities without reading secrets.

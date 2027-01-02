@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [52f5abc8aa324f1ce695a6b3ab3929c27c7e116c](https://github.com/desalvo/multi-backup/commit/52f5abc8aa324f1ce695a6b3ab3929c27c7e116c).
+Baseline source commit: [ed4b3464385999029e860108f6d281a5b7cc5c4e](https://github.com/desalvo/multi-backup/commit/ed4b3464385999029e860108f6d281a5b7cc5c4e).
 
-r661 checks the exact Developer ID Installer status, certificate chain and leaf fingerprint. A signing failure reports only the exception category and source locations. The first run explains how to sign with existing identities without reading secrets.
+r663 isolates Linux worker tests from unrelated compiler and probe forks. A retained receipt pipe must fail for the expected reason. The next clean task and a quiescent uninstall must succeed on the first attempt.
 
-Both r660 workflows passed on attempt 1. Twelve original archives and 180 module hashes matched. The owner completed registration, CSR generation and certificate import. Both signing jobs on attempt 4 stopped with ValueError. The exact cause is unknown. Require full CI on r661 and two approved Apple receipts before any distribution. Stable remains blocked.
+The r661 integrated Linux x86-64 lifecycle check failed before the installer stages. That revision cannot authorize Apple signing. Both r660 workflows, twelve original archives, 180 module identities and both Rocky 10 builds were checked independently. On r661 the Windows lab verified seven files, rejected tampering and removed both installations. Require two fresh successful first attempts on r663 and owner approval before notarization.
 
 90 independent providers and 284 candidate roles. No static, bridge or planned roles. Lab qualification does not promote live service operations. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [r661 Linux](https://github.com/desalvo/multi-backup/actions/runs/53227196652/job/164838534038) · [Production CI](https://github.com/desalvo/multi-backup/actions/runs/53227196367) · [Windows lab](https://github.com/desalvo/multi-backup/actions/runs/53227196206) · [Rocky 10 desktop](https://github.com/desalvo/multi-backup/actions/runs/53212009948/job/164805734624) · [Rocky 10 agent](https://github.com/desalvo/multi-backup/actions/runs/53212009948/job/164805734703) · [r660 integrated](https://github.com/desalvo/multi-backup/actions/runs/53212010130) · [r660 production](https://github.com/desalvo/multi-backup/actions/runs/53212009948)
 
 - r660 [Production CI](https://github.com/desalvo/multi-backup/actions/runs/53212009948) · [Integrated verification](https://github.com/desalvo/multi-backup/actions/runs/53212010130) · [Apple import](https://github.com/desalvo/multi-backup/actions/runs/53212009731/attempts/3) · [Apple signing failure](https://github.com/desalvo/multi-backup/actions/runs/53212009731/attempts/4)
 
@@ -105,9 +107,10 @@ Both r660 workflows passed on attempt 1. Twelve original archives and 180 module
 - **MB-09** (done) RC2 published to Early after full workflows and verification of package and image identities.
 - **MB-10** (done) r654 published RC3 Early after full CI, two PVE template restores and laboratory Authenticode verification.
 - **MB-11** (done) r655 passed offline operations for all 118 restricted roles on two native Linux architectures. Full CI and stable trust tracked by MB-12.
-- **MB-12** (in_progress) Verify the corrected pycparser 3.13 inventory. Require both full runs, Rocky 10 desktop and agent RPMs, and twelve matching archives with signed post-recovery operation reports on the same revision.
+- **MB-12** (done) Checked the corrected pycparser inventory, Rocky Linux 10 desktop and agent jobs and all 12 original r660 archives, including 180 matching module digests and both post-recovery reports per workflow. Reverify each new candidate.
 - **MB-13** (blocked) Stable requires 270 production records, operational scope for 118 restricted roles, resolution of MB-58 and verifiable production signing including Apple and Windows. Rust version tags remain blocked.
-- **MB-14** (in_progress) Verify the two Windows signing stages and negative controls. Foundation submission is outside the authorized scope. Require explicit acceptance of both Inno uninstallers, license review and closure of MB-58 before public signing.
+- **MB-14** (done) Windows lab preparation passed both signing stages, seven file checks, tamper rejection and two uninstallations on r661. Public signing and Foundation onboarding remain outside the lab and blocked under MB-13.
+- **MB-15** (in_progress) Require new first-attempt CI after the r661 worker failure, then verify both Developer ID notarization receipts with owner approval. Preserve existing identities.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

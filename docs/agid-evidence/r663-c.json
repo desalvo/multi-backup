@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2027-01-02",
+  "source_sha256": "e89a11e75d6026d4a14e3868d51b45b2aca0f79e198768dbc1c48afa37bb61f9",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "r663. Isolamento dei processi di prova Linux e conservazione delle misure di protezione di host e catalogo.",
+      "rationale": "Ho verificato la presenza del blocco condiviso nei quindici casi senza esecuzione di attività e di quello esclusivo nei tre che avviano i processi di lavoro. I blocchi coprono anche la preparazione e la rimozione dei file temporanei. Il controllo di EOF prima della terminazione del gruppo, i limiti di lettura e l’ambiente ridotto del processo effettivo restano invariati. Le prove Python di isolamento del database sono passate. Il controllo della replica distingue i mittenti, richiede TLS e verifica la posizione di replay sul gruppo sincrono.",
+      "required": "Ripetere la matrice Linux su entrambe le CPU. Verificare su sistemi autorizzati la protezione degli host, la replica in condizione di guasto e le regole del componente di rete. Il blocco dei test riguarda un solo eseguibile.",
+      "evidence": [
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust-server/src/cluster_durability.rs",
+        "deploy/replica-network.yaml",
+        "tests/test_db_network_isolation_r081.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "r663. Privilegi di esecuzione del modulo e separazione delle identità di servizio.",
+      "rationale": "Il test continua a richiedere il ruolo esatto, la conferma esplicita e il permesso locale corrente. Ho rieseguito i rifiuti di ruolo errato, revoca e blocco occupato. Il processo di prova verifica che i nuovi privilegi siano impediti e il dump disabilitato. La modifica non estende le autorizzazioni della CI. Il modello Helm del lettore isolato richiede un gateway identificato da pod e namespace e chiude le uscite. Le prove di rete e quelle su richiedente e ambiente Apple sono passate.",
+      "required": "Conservare il controllo del proprietario sulle due operazioni di firma. Verificare i permessi di etichettatura e le politiche di rete aggiuntive effettive prima dell’uso fuori laboratorio.",
+      "evidence": [
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/dynamic_plugins.rs",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        "tests/test_replica_network.py",
+        "scripts/ci/apple-control.py",
+        "tests/test_apple_signing.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "r663. Ciclo di installazione, sostituzione e revoca delle estensioni locali.",
+      "rationale": "Le prove rieseguite rifiutano un binario alterato, un aggiornamento senza la precedente chiave di verifica e la rimozione con file estranei o blocco ancora attivo. Dopo lo sblocco la rimozione deve riuscire subito. Il vecchio ciclo di ritentativi è stato eliminato. Ho verificato scadenza, regressione di versione, revoca e corrispondenza del pacchetto nel catalogo. I controlli delle coppie di prove e delle diverse fasi di firma restano operativi. Gli esiti delle revisioni precedenti non autorizzano la firma della nuova.",
+      "required": "Esigere due prime esecuzioni complete sullo stesso sorgente e verificare gli artefatti originali prima delle operazioni Apple. Mantenere separati i certificati di laboratorio, la fiducia di distribuzione e la qualifica dei fornitori.",
+      "evidence": [
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/plugin_catalog.rs",
+        "tests/test_verify_lab_pair.py",
+        "tests/test_apple_signing.py",
+        "tests/test_signpath.py",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "r663. Eredità dei descrittori, ricevute ambigue e rischio di doppia scrittura.",
+      "rationale": "Un descrittore ereditato prima di exec può mantenere aperto il canale. L’errore osservato non identifica chi lo tratteneva. La separazione dei test riduce le interferenze senza allentare la risposta del sistema a un risultato dubbio. Ho verificato il rifiuto prima della scadenza quando il discendente trattiene realmente il canale e il successo di una nuova operazione sintetica. La diagnostica raggruppa canale aperto e problemi di pulizia. Un esito ambiguo richiede verifica del destinatario. Superate anche le prove di partizione a tre, cinque e sette nodi, rifiuto persistente della concessione e alterazione dello stato cifrato.",
+      "required": "Resta da osservare la concorrenza in esercizio. Indagare eventuali nuove anomalie distinguendo conservazione della pipe, interferenza fra processi e pulizia del gruppo. Non ripetere una scrittura reale in base al solo errore.",
+      "evidence": [
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_offline.rs",
+        "rust/src/lease_checkpoint.rs",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "r663. Riservatezza di eventi e archivi di diagnostica, titolarità e conservazione.",
+      "rationale": "La correzione della dichiarazione C di write mantiene puntatori e lunghezze dei due buffer di prova. Dopo il crash simulato il giornale conserva eventi utili ed esclude il testo riservato, il nome del modulo di prova e l’identificativo locale. Ho ripetuto i sette test della diagnostica, compresi rifiuto delle cartelle non private, recupero dopo interruzione e protezione delle sessioni attive. I test su diritti distinti, rettifica dopo revoca della delega, WORM e rimozione selettiva sono passati. Nessun dato di produzione è richiesto dalla nuova prova.",
+      "required": "Verificare accesso e conservazione degli export separatamente dalla pulizia dei giornali locali. Evitare la registrazione di richieste originali, percorsi e metadati identificativi nei log pubblici.",
+      "evidence": [
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/plugin_diagnostics.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "rust-server/src/monitoring.rs"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}
